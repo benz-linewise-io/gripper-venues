@@ -553,9 +553,10 @@
       </div>
       <div class="card" style="padding-bottom:4px">${sec(3, t('tasks'))}<div id="taskSecs"></div></div>
       <div class="card">${sec(4, t('secContact'))}
-      <label class="f" for="c_name">${esc(t('cName'))}</label><input class="in" id="c_name" maxlength="60" autocomplete="off" placeholder="${esc(t('cNamePh'))}" value="${esc(ct.name)}">
-      <label class="f" for="c_phone">${esc(t('cPhone'))}</label><input class="in${err('c_phone')}" id="c_phone" maxlength="20" type="tel" inputmode="tel" autocomplete="off" placeholder="${esc(t('cPhonePh'))}" value="${esc(ct.phone)}">
-      ${E.errors.c_phone ? `<div class="errtxt">${esc(t('cPhoneBad'))}</div>` : ''}
+      <label class="f" for="c_name">${esc(t('cName'))} *</label><input class="in${err('c_name')}" id="c_name" maxlength="60" autocomplete="off" placeholder="${esc(t('cNamePh'))}" value="${esc(ct.name)}">
+      ${E.errors.c_name ? `<div class="errtxt">${esc(t('req'))}</div>` : ''}
+      <label class="f" for="c_phone">${esc(t('cPhone'))} *</label><input class="in${err('c_phone')}" id="c_phone" maxlength="20" type="tel" inputmode="tel" autocomplete="off" placeholder="${esc(t('cPhonePh'))}" value="${esc(ct.phone)}">
+      ${E.errors.c_phone ? `<div class="errtxt">${esc(E.errors.c_phoneBad ? t('cPhoneBad') : t('req'))}</div>` : ''}
       <label class="f" for="c_line">${esc(t('cLine'))}</label><input class="in" id="c_line" maxlength="40" autocapitalize="off" autocomplete="off" placeholder="${esc(t('cLinePh'))}" value="${esc(ct.line)}">
       </div>
       <div class="card">${sec(5, t('secMore'))}
@@ -681,7 +682,12 @@
     if (!f.projects.length) er.projects = 1;
     if (!f.region) er.region = 1;
     if (f.maps_url && !/^https:\/\/\S+$/i.test(f.maps_url)) er.maps_url = 1;
-    if (f.contact !== (E.base || {}).contact && !phoneOk(splitContact(f.contact).phone)) er.c_phone = 1;   // only check what was typed
+    const ct = splitContact(f.contact), touched = f.contact !== (E.base || {}).contact;
+    if (!E.venueUuid || touched) {   // required for new venues; for edits only when the contact is changed (old venues may have none yet)
+      if (!ct.name) er.c_name = 1;
+      if (!ct.phone) er.c_phone = 1;
+    }
+    if (touched && ct.phone && !phoneOk(ct.phone)) { er.c_phone = 1; er.c_phoneBad = 1; }
     const seen = {};
     E.tasks.forEach((tk, i) => {
       if (tk.remove || !f.projects.includes(tk.project)) return;

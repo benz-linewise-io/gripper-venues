@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.9 — 2026-12-09
+- Venue contact: name and phone number are required for new venues; LINE ID stays optional. When editing an existing venue they are required only if the contact is changed, so older venues without a contact can still get quick updates (e.g. GPS).
+
 ## 0.1.8 — 2026-12-09
 - Tutorial: the finger now taps the project, then moves to the province.
 - Tutorial: the approver-only "Review tab" step is replaced, for everyone, by "authorized personnel review and validate what you send — you don't need to check it yourself".

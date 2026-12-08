@@ -65,6 +65,8 @@ with sync_playwright() as p:
     pg.click('#tabsMob a[data-v="add"]'); pg.wait_for_timeout(500)
     pg.click('#saveBtn'); pg.wait_for_timeout(200)
     check(pg.locator('.in.err').count() >= 1 and 'กรอบสีแดง' in pg.inner_text('#formMsg'), 'required fields flagged')
+    check(pg.locator('#c_name.err').count() == 1 and pg.locator('#c_phone.err').count() == 1 and pg.locator('#c_line.err').count() == 0, 'contact name + phone required, LINE ID optional')
+    pg.fill('#c_name', 'คุณเอ'); pg.fill('#c_phone', '0800000001')
     pg.fill('#name_th', 'ร้านตัวอย่าง กล่องดี'); pg.click('#detMore summary'); pg.fill('#name_en', 'Demo Box Shop')
     pg.click('#pChips [data-p="grape"]'); pg.wait_for_timeout(200)
     pg.click('[data-add="grape"]'); pg.wait_for_timeout(200)
