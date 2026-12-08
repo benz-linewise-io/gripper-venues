@@ -81,6 +81,17 @@ var CORE = (function () {
     return null;
   }
 
+  /** Text query inside a Google Maps/Search URL (q=Name+address), or '' if it is coordinates/absent. */
+  function queryFromUrl(u) {
+    var m = str(u).match(/[?&]q=([^&#]+)/);
+    if (!m) return '';
+    var q;
+    try { q = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return ''; }
+    q = q.replace(/\s+/g, ' ').trim();
+    if (!q || /^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(q) || /^[A-Za-z0-9_-]{10,30}$/.test(q) && q.indexOf(' ') < 0) return '';
+    return q.replace(/\s*@\s*/g, ' ').slice(0, 200);
+  }
+
   /** Allowed hosts when following Maps short links. */
   var MAP_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'share.google', 'g.co', 'maps.google.com', 'www.google.com',
     'google.com', 'www.google.co.th', 'google.co.th', 'maps.google.co.th', 'consent.google.com'];
@@ -236,7 +247,7 @@ var CORE = (function () {
   return {
     str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
     isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
-    hostOf: hostOf, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
+    hostOf: hostOf, queryFromUrl: queryFromUrl, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
     unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,
     duplicateCandidates: duplicateCandidates, validateVenue: validateVenue, ENUMS: ENUMS
   };
@@ -447,7 +458,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.1.2';
+var APP_VERSION = '0.1.3';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -608,7 +619,7 @@ function resolveLinkApi_(b) {
   var url = CORE.clean(b.url, 2000);
   if (!CORE.isSafeUrl(url)) throw new AppError('invalid', 'Only https links are accepted');
   var r = resolveMapUrl_(url);
-  return { coords: r.coords, state: r.state };
+  return { coords: r.coords, state: r.state, via: r.via };
 }
 
 function submissionStatus_(b) {
@@ -1213,23 +1224,27 @@ function syncMaster_() {
 /** Resolve Maps links for venues with no coordinates. Max N per run, each link at most 3 tries, never re-tried once invalid. */
 function resolvePendingLinks_(t0) {
   var V = new Tbl('DB', 'Venues'), resolved = 0, failed = 0, budgetMs = 4 * 60 * 1000;
+  var key = function (v) { return v.maps_url || ('address:' + v.address); };
   var todo = V.filter(function (v) {
-    if (v.lat !== '' || !v.maps_url || !CORE.isSafeUrl(v.maps_url)) return false;
-    if (v.link_checked_url === v.maps_url && (v.link_state === 'invalid' || Number(v.link_attempts) >= 3)) return false;
+    if (v.lat !== '') return false;
+    var hasLink = v.maps_url && CORE.isSafeUrl(v.maps_url), hasAddr = CORE.clean(v.address).length >= 8;
+    if (!hasLink && !hasAddr) return false;
+    if (v.link_checked_url === key(v) && (['invalid', 'geocode_failed', 'no_coords'].indexOf(v.link_state) >= 0 && Number(v.link_attempts) >= 2 || Number(v.link_attempts) >= 3)) return false;
     return true;
-  }).slice(0, 25);
+  }).slice(0, 30);
   todo.forEach(function (v) {
     if (Date.now() - t0 > budgetMs) return;
-    var attempts = v.link_checked_url === v.maps_url ? (Number(v.link_attempts) || 0) + 1 : 1;
-    var r = resolveMapUrl_(v.maps_url);
+    var attempts = v.link_checked_url === key(v) ? (Number(v.link_attempts) || 0) + 1 : 1;
+    var addrText = CORE.clean(v.address) ? [CORE.clean(v.address), v.region, 'Thailand'].join(', ') : '';
+    var r = v.maps_url && CORE.isSafeUrl(v.maps_url) ? resolveMapUrl_(v.maps_url, addrText) : (function () { var g = geocodeText_(addrText); return { coords: g, state: g ? 'geocoded' : 'geocode_failed', via: g ? 'address' : '' }; })();
     withLock_(function () {
       var cur = new Tbl('DB', 'Venues').find('uuid', v.uuid);
       if (!cur || cur.lat !== '') return;   // someone captured GPS meanwhile
-      var patch = { link_state: r.state, link_attempts: attempts, link_checked_url: v.maps_url };
+      var patch = { link_state: r.state, link_attempts: attempts, link_checked_url: key(v) };
       if (r.coords) {
-        patch.lat = r.coords.lat; patch.lng = r.coords.lng; patch.gps_source = 'link'; patch.gps_accuracy_m = '';
+        patch.lat = r.coords.lat; patch.lng = r.coords.lng; patch.gps_source = r.via === 'address' ? 'address' : 'link'; patch.gps_accuracy_m = '';
         patch.gps_at = CORE.nowIso(); patch.gps_by = 'sync'; patch.gps_verified = false; patch.version = (Number(cur.version) || 1) + 1;
-        audit_('sync', 'venue.gps', 'venue', cur.uuid, null, { source: 'link', lat: r.coords.lat, lng: r.coords.lng }, 'ok');
+        audit_('sync', 'venue.gps', 'venue', cur.uuid, null, { source: patch.gps_source, via: r.via, lat: r.coords.lat, lng: r.coords.lng }, 'ok');
         resolved++;
       } else failed++;
       new Tbl('DB', 'Venues').update(cur, patch);
@@ -1238,41 +1253,72 @@ function resolvePendingLinks_(t0) {
   return { resolved: resolved, failed: failed };
 }
 /**
- * Maps.gs — follow Google Maps short links safely and extract coordinates.
- * Only https, only allow-listed Google hosts, at most 5 redirects, response bodies capped at 300 KB.
- * Returns { coords:{lat,lng}|null, state:'ok'|'no_coords'|'blocked_host'|'error'|'too_many_redirects' }.
+ * Maps.gs — turn Google Maps links (and addresses) into coordinates, safely.
+ * 1. Coordinates in the URL itself.
+ * 2. Follow redirects: only https, only allow-listed Google hosts, at most 5 hops, never fetch a Google web search
+ *    page (blocked for scripts). Use coordinates if a hop has them.
+ * 3. Otherwise geocode the place text found in the link (q=...), with the built-in Maps geocoder (no key, no cost).
+ *    Results that are only district/area level (APPROXIMATE) are rejected so a vague pin can't mislead staff.
+ * Returns { coords:{lat,lng}|null, state, via:'url'|'redirect'|'geocode' }.
  */
-function resolveMapUrl_(url) {
+function resolveMapUrl_(url, fallbackText) {
   var direct = CORE.coordsFromUrl(url);
-  if (direct) return { coords: direct, state: 'ok' };
-  var cur = url;
+  if (direct) return { coords: direct, state: 'ok', via: 'url' };
+  var cur = url, query = CORE.queryFromUrl(url);
   for (var hop = 0; hop < 5; hop++) {
-    if (!CORE.isSafeUrl(cur) || !CORE.isAllowedMapUrl(cur)) return { coords: null, state: 'blocked_host' };
+    if (!CORE.isSafeUrl(cur) || !CORE.isAllowedMapUrl(cur)) break;
+    if (/^https:\/\/(www\.)?google\.[a-z.]+\/search/i.test(cur)) break;   // web search: never fetched
     var res;
     try {
       res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true, validateHttpsCertificates: true,
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GripperVenues/1.0)' } });
-    } catch (e) { return { coords: null, state: 'error' }; }
+    } catch (e) { break; }
     var code = res.getResponseCode();
     if (code >= 300 && code < 400) {
       var h = res.getAllHeaders(), loc = h.Location || h.location;
       if (Array.isArray(loc)) loc = loc[0];
-      if (!loc) return { coords: null, state: 'error' };
+      if (!loc) break;
       if (/^\//.test(loc)) loc = 'https://' + CORE.hostOf(cur) + loc;
       var c1 = CORE.coordsFromUrl(loc);
-      if (c1) return { coords: c1, state: 'ok' };
+      if (c1) return { coords: c1, state: 'ok', via: 'redirect' };
+      query = CORE.queryFromUrl(loc) || query;
       cur = loc;
       continue;
     }
     if (code === 200) {
       var body = res.getContentText().slice(0, 300000);
-      var c2 = CORE.coordsFromUrl(body.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/) ? body.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/)[0] : '') ||
-        CORE.coordsFromUrl((body.match(/@-?\d{1,2}\.\d{4,},-?\d{1,3}\.\d{4,}/) || [''])[0]);
-      return c2 ? { coords: c2, state: 'ok' } : { coords: null, state: 'no_coords' };
+      var c2 = CORE.coordsFromUrl((body.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/) || [''])[0]);
+      if (c2) return { coords: c2, state: 'ok', via: 'redirect' };
     }
-    return { coords: null, state: code === 404 ? 'invalid' : 'error' };
+    break;
   }
-  return { coords: null, state: 'too_many_redirects' };
+  var text = query || fallbackText || '';
+  if (!text) return { coords: null, state: 'no_coords', via: '' };
+  var g = geocodeText_(text);
+  return g ? { coords: g, state: 'geocoded', via: 'geocode' } : { coords: null, state: 'geocode_failed', via: '' };
+}
+
+/** Built-in geocoder, Thailand only, cached 6 h. Returns {lat,lng} or null. */
+function geocodeText_(text) {
+  text = CORE.clean(text, 250);
+  if (!text) return null;
+  var cache = CacheService.getScriptCache(), key = 'geo_' + sha256_(text), hit = cache.get(key);
+  if (hit) return hit === 'null' ? null : JSON.parse(hit);
+  var out = null;
+  try {
+    var r = Maps.newGeocoder().setRegion('th').setLanguage('th').geocode(text);
+    var best = (r && r.results || []).filter(function (x) {
+      var lt = x.geometry && x.geometry.location_type;
+      var inTh = (x.address_components || []).some(function (a) { return a.short_name === 'TH'; });
+      return inTh && lt && lt !== 'APPROXIMATE';
+    })[0];
+    if (best) {
+      var loc = best.geometry.location;
+      if (CORE.inThailand(loc.lat, loc.lng)) out = { lat: +loc.lat.toFixed(6), lng: +loc.lng.toFixed(6) };
+    }
+  } catch (e) { console.warn('geocode failed: ' + e.message); }
+  cache.put(key, JSON.stringify(out), 21600);
+  return out;
 }
 /**
  * Admin.gs — staff access (request / approve / disable), backups.

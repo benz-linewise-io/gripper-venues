@@ -59,7 +59,7 @@ function makeEnv(opts) {
   const books = {}, props = {}, cache = new Map(), fetchLog = [];
   let nextId = 1;
   const env = {
-    books, props, cache, fetchLog, tokens: {}, urlMap: opts.urlMap || {}, failNext: {},
+    books, props, cache, fetchLog, tokens: {}, urlMap: opts.urlMap || {}, failNext: {}, geo: {},
     SpreadsheetApp: {
       openById(id) { if (!books[id]) throw new Error('no book ' + id); if (env.failNext.openById === id) { env.failNext.openById = null; throw new Error('Service unavailable'); } return books[id]; },
       create(name) { const id = 'book' + nextId++; books[id] = new Book(id, name); return books[id]; },
@@ -90,6 +90,7 @@ function makeEnv(opts) {
     },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     ScriptApp: { getProjectTriggers: () => [], deleteTrigger() { }, newTrigger: () => { const t = { timeBased: () => t, everyMinutes: () => t, atHour: () => t, everyDays: () => t, inTimezone: () => t, create: () => t }; return t; } },
+    Maps: { newGeocoder: () => { const g = { setRegion: () => g, setLanguage: () => g, geocode: t => (env.geo[t] || { results: [] }) }; return g; } },
     Logger: { log() { } },
     console: { log() { }, warn() { }, error: (...a) => env.errors.push(a.join(' ')) },
     errors: []

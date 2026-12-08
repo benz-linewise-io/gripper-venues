@@ -96,7 +96,17 @@ function callDecide(tk, sub, act, projects, roles) {
 }
 
 t('sync copies master, resolves short link, skips "Map (search)"', () => {
+  const R = (lat, lng, lt) => ({ results: [{ geometry: { location: { lat, lng }, location_type: lt }, address_components: [{ short_name: 'TH' }] }] });
+  env.urlMap['https://maps.app.goo.gl/TextOnly1'] = { redirect: 'https://maps.google.com?q=Demo+Shop+12+Rama+4' };
+  env.geo['Demo Shop 12 Rama 4'] = R(13.72, 100.53, 'ROOFTOP');
+  env.geo['Somewhere vague, Bangkok, Thailand'] = R(13.75, 100.5, 'APPROXIMATE');
+  master.shB._set(findRow('BKK-03'), COL('Google Maps'), 'https://maps.app.goo.gl/TextOnly1');
+  master.shB._set(findRow('BKK-04'), COL('Address'), 'Somewhere vague');
   ctx.syncJob();
+  let vv = call({ action: 'listVenues', idToken: ADMIN1 }).venues;
+  assert.strictEqual(vv.find(x => x.master_id === 'BKK-03').lat, 13.72, 'place text in link geocoded');
+  assert.strictEqual(vv.find(x => x.master_id === 'BKK-03').gps_verified, false);
+  assert.strictEqual(vv.find(x => x.master_id === 'BKK-04').lat, null, 'district-level result rejected');
   const v = call({ action: 'listVenues', idToken: ADMIN1 }).venues;
   assert.strictEqual(v.length, 23);
   const cm = v.find(x => x.master_id === 'BKK-02');

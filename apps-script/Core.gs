@@ -81,6 +81,17 @@ var CORE = (function () {
     return null;
   }
 
+  /** Text query inside a Google Maps/Search URL (q=Name+address), or '' if it is coordinates/absent. */
+  function queryFromUrl(u) {
+    var m = str(u).match(/[?&]q=([^&#]+)/);
+    if (!m) return '';
+    var q;
+    try { q = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return ''; }
+    q = q.replace(/\s+/g, ' ').trim();
+    if (!q || /^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(q) || /^[A-Za-z0-9_-]{10,30}$/.test(q) && q.indexOf(' ') < 0) return '';
+    return q.replace(/\s*@\s*/g, ' ').slice(0, 200);
+  }
+
   /** Allowed hosts when following Maps short links. */
   var MAP_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'share.google', 'g.co', 'maps.google.com', 'www.google.com',
     'google.com', 'www.google.co.th', 'google.co.th', 'maps.google.co.th', 'consent.google.com'];
@@ -236,7 +247,7 @@ var CORE = (function () {
   return {
     str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
     isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
-    hostOf: hostOf, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
+    hostOf: hostOf, queryFromUrl: queryFromUrl, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
     unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,
     duplicateCandidates: duplicateCandidates, validateVenue: validateVenue, ENUMS: ENUMS
   };

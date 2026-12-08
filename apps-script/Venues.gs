@@ -72,7 +72,7 @@ function resolveLinkApi_(b) {
   var url = CORE.clean(b.url, 2000);
   if (!CORE.isSafeUrl(url)) throw new AppError('invalid', 'Only https links are accepted');
   var r = resolveMapUrl_(url);
-  return { coords: r.coords, state: r.state };
+  return { coords: r.coords, state: r.state, via: r.via };
 }
 
 function submissionStatus_(b) {

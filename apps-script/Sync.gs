@@ -79,23 +79,27 @@ function syncMaster_() {
 /** Resolve Maps links for venues with no coordinates. Max N per run, each link at most 3 tries, never re-tried once invalid. */
 function resolvePendingLinks_(t0) {
   var V = new Tbl('DB', 'Venues'), resolved = 0, failed = 0, budgetMs = 4 * 60 * 1000;
+  var key = function (v) { return v.maps_url || ('address:' + v.address); };
   var todo = V.filter(function (v) {
-    if (v.lat !== '' || !v.maps_url || !CORE.isSafeUrl(v.maps_url)) return false;
-    if (v.link_checked_url === v.maps_url && (v.link_state === 'invalid' || Number(v.link_attempts) >= 3)) return false;
+    if (v.lat !== '') return false;
+    var hasLink = v.maps_url && CORE.isSafeUrl(v.maps_url), hasAddr = CORE.clean(v.address).length >= 8;
+    if (!hasLink && !hasAddr) return false;
+    if (v.link_checked_url === key(v) && (['invalid', 'geocode_failed', 'no_coords'].indexOf(v.link_state) >= 0 && Number(v.link_attempts) >= 2 || Number(v.link_attempts) >= 3)) return false;
     return true;
-  }).slice(0, 25);
+  }).slice(0, 30);
   todo.forEach(function (v) {
     if (Date.now() - t0 > budgetMs) return;
-    var attempts = v.link_checked_url === v.maps_url ? (Number(v.link_attempts) || 0) + 1 : 1;
-    var r = resolveMapUrl_(v.maps_url);
+    var attempts = v.link_checked_url === key(v) ? (Number(v.link_attempts) || 0) + 1 : 1;
+    var addrText = CORE.clean(v.address) ? [CORE.clean(v.address), v.region, 'Thailand'].join(', ') : '';
+    var r = v.maps_url && CORE.isSafeUrl(v.maps_url) ? resolveMapUrl_(v.maps_url, addrText) : (function () { var g = geocodeText_(addrText); return { coords: g, state: g ? 'geocoded' : 'geocode_failed', via: g ? 'address' : '' }; })();
     withLock_(function () {
       var cur = new Tbl('DB', 'Venues').find('uuid', v.uuid);
       if (!cur || cur.lat !== '') return;   // someone captured GPS meanwhile
-      var patch = { link_state: r.state, link_attempts: attempts, link_checked_url: v.maps_url };
+      var patch = { link_state: r.state, link_attempts: attempts, link_checked_url: key(v) };
       if (r.coords) {
-        patch.lat = r.coords.lat; patch.lng = r.coords.lng; patch.gps_source = 'link'; patch.gps_accuracy_m = '';
+        patch.lat = r.coords.lat; patch.lng = r.coords.lng; patch.gps_source = r.via === 'address' ? 'address' : 'link'; patch.gps_accuracy_m = '';
         patch.gps_at = CORE.nowIso(); patch.gps_by = 'sync'; patch.gps_verified = false; patch.version = (Number(cur.version) || 1) + 1;
-        audit_('sync', 'venue.gps', 'venue', cur.uuid, null, { source: 'link', lat: r.coords.lat, lng: r.coords.lng }, 'ok');
+        audit_('sync', 'venue.gps', 'venue', cur.uuid, null, { source: patch.gps_source, via: r.via, lat: r.coords.lat, lng: r.coords.lng }, 'ok');
         resolved++;
       } else failed++;
       new Tbl('DB', 'Venues').update(cur, patch);

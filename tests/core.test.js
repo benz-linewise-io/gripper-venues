@@ -31,6 +31,13 @@ t('coordsFromUrl', () => {
   assert.strictEqual(C.coordsFromUrl('https://maps.google.com/?q=100.5,13.7'), null, 'swapped rejected');
 });
 
+t('queryFromUrl', () => {
+  assert.strictEqual(C.queryFromUrl('https://maps.google.com?q=%E0%B8%8A%E0%B9%89%E0%B8%AD%E0%B8%A2+39/14+Bang+Bua+Thong+District'), 'ช้อย 39/14 Bang Bua Thong District');
+  assert.strictEqual(C.queryFromUrl('https://www.google.com/search?sca_esv=x&q=Based+Coffee+Roaster+@+Phaya+Thai&shem=1'), 'Based Coffee Roaster Phaya Thai');
+  assert.strictEqual(C.queryFromUrl('https://www.google.com/share.google?q=xRxSFF7NJzyAfofBX'), '', 'share id is not a place');
+  assert.strictEqual(C.queryFromUrl('https://maps.google.com/?q=13.6623,100.4371'), '');
+  assert.strictEqual(C.queryFromUrl('https://maps.app.goo.gl/abc'), '');
+});
 t('url safety', () => {
   assert.ok(C.isAllowedMapUrl('https://maps.app.goo.gl/abc'));
   assert.ok(C.isAllowedMapUrl('https://share.google/xRxSFF7NJzyAfofBX'));

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.3 — 2026-12-08
+- GPS from Maps links that hold only a place name (maps.app.goo.gl, share.google): the place text is geocoded with the built-in Apps Script geocoder; venues with an address but no link are geocoded too. Area-level results are rejected; all such pins are marked unverified.
+
 ## 0.1.2 — 2026-12-08
 - No per-person project limit: staff request access with a nickname only; approved staff see all Gripper venues and tag any project per venue. Group links still set the default filter.
 
