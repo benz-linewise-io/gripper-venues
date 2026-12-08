@@ -5,7 +5,7 @@
   if (qs.get('mock') !== '1') return;
   const as = qs.get('as') || 'admin', inClient = qs.get('client') === '1';
   const b64 = o => btoa(JSON.stringify(o)).replace(/=+$/, '');
-  const token = 'x.' + b64({ sub: 'Umock-' + as, exp: Math.floor(Date.now() / 1000) + 3600 }) + '.y';
+  const token = 'x.' + b64({ sub: 'Umock-' + as, exp: Math.floor(Date.now() / 1000) + (+new URLSearchParams(location.search).get('exp') || 3600) }) + '.y';
   const now = () => new Date().toISOString();
   const id = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
   const cfg = {

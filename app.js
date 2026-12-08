@@ -40,10 +40,20 @@
     try { return JSON.parse(decodeURIComponent(escape(atob(tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).exp * 1000; } catch (e) { return 0; }
   }
   function tokenSub(tk) { try { return JSON.parse(atob(tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''; } catch (e) { return ''; } }
+  // LINE sign-in (ID token) lasts about 1 hour. Renew it quietly and come back to the same screen with the typed data.
   function reauth() {
-    saveDraftNow();
+    if (S.reauthing) return; S.reauthing = true;
+    if (S.edit && S.edit.phase !== 'done') saveDraftNow();
+    const tries = +(sessionStorage.getItem('gv_reauth') || 0);
+    try {
+      sessionStorage.setItem('gv_reauth', tries + 1);
+      sessionStorage.setItem('gv_resume', JSON.stringify({ view: S.view, edit: S.view === 'add' ? (S.editTarget || '') : null, selected: S.selected || null, at: Date.now() }));
+    } catch (e) { }
+    banner(t('renewing'));
+    if (tries >= 2) { S.reauthing = false; banner(t('renewFail')); return; }   // never loop
+    try { LF().logout(); } catch (e) { }   // drop the expired cached token
     if (LF().isInClient()) location.reload();
-    else { LF().logout(); LF().login({ redirectUri: location.href }); }
+    else LF().login({ redirectUri: location.href });
   }
   function idToken() {
     const tk = LF().getIDToken();
@@ -216,17 +226,41 @@
     if (S.me.status !== 'active') { bootScreens(); return; }
     if (cached && cached.venues) Object.assign(S, { venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog });
     S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : 'map';
+    let resume = null; try { resume = JSON.parse(sessionStorage.getItem('gv_resume') || 'null'); sessionStorage.removeItem('gv_resume'); if (tokenExpMs(LF().getIDToken()) > Date.now() + 10 * 60000) sessionStorage.removeItem('gv_reauth'); } catch (e) { }
+    if (resume && Date.now() - resume.at < 10 * 60000) {   // back from a sign-in renewal: same screen, typed data restored from the draft
+      if (resume.view === 'add') { S.view = 'add'; S.editTarget = resume.edit || null; }
+      else if (resume.view === 'review' && (isRole('venue_approver') || isRole('user_approver'))) S.view = 'review';
+      else S.selected = resume.selected || null;
+    }
     renderShell(); render();
     if (!ls.get('gv_tour_v1:' + S.sub, 0) && qs.get('tour') !== '0') openTour(0);
     await refreshData();
     if (isRole('venue_approver') || isRole('user_approver')) countReview();
     window.addEventListener('online', () => { if (S.offline) refreshData(); });
+    startKeepFresh();
+  }
+  // ---------------- long-open app: keep sign-in and data fresh ----------------
+  const busyNow = () => !!($('busy') || $('confirmSheet') || $('tour'));
+  function startKeepFresh() {
+    const REFRESH_MS = (CFG.REFRESH_MIN || 5) * 60000;
+    const tick = () => {
+      if (document.hidden || busyNow()) return;
+      let tk = ''; try { tk = LF().getIDToken(); } catch (e) { }
+      const exp = tk ? tokenExpMs(tk) : 0;
+      const typing = S.view === 'add' && Date.now() - (S.lastInput || 0) < 60000;
+      if (exp < Date.now() + 5 * 60000 && (!typing || exp < Date.now() + 90000)) { reauth(); return; }   // renew before it runs out, not mid-typing
+      if (Date.now() - (S.lastRefresh || 0) >= REFRESH_MS && S.view !== 'add') refreshData();
+    };
+    document.addEventListener('input', () => { S.lastInput = Date.now(); }, true);
+    setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) tick(); });
   }
   async function refreshData() {
     const had = S.venues.length > 0;
     const r = await api('listVenues');
     if (!r.ok) { if (r.code === 'network') { S.offline = true; renderSync(); } return false; }
-    S.offline = false; S.venues = r.venues; S.tasks = r.tasks; S.catalog = r.catalog; S.sync = r.sync || S.sync;
+    S.offline = false; S.lastRefresh = Date.now(); S.venues = r.venues; S.tasks = r.tasks; S.catalog = r.catalog; S.sync = r.sync || S.sync;
     ls.set('gv_data_v1:' + S.sub, { me: S.me, config: S.config, venues: S.venues, tasks: S.tasks, catalog: S.catalog, sync: S.sync, at: Date.now() });
     renderSync();
     if (S.view === 'map') { if (S.map && $('map')) drawList(!S.userMoved && !S.selected); else renderMap(); }

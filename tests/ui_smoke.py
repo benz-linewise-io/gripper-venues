@@ -148,6 +148,31 @@ with sync_playwright() as p:
     check(pg.input_value('#contact') == 'คุณดี 089-999-9999', 'conflict keeps typed input')
     save(pg)
     check('สำเร็จ' in pg.inner_text('main'), 'save works after conflict')
+    # ---- app left open: sign-in about to expire -> renews and returns to the form with typed data ----
+    pg = page(b, 390, 844, 'mock=1&as=staff&client=1&p=grape&tour=0&exp=200', mobile=True)
+    pg.click('#tabsMob a[data-v="add"]'); pg.wait_for_timeout(400)
+    pg.fill('#name_th', 'ร้านเปิดค้างไว้'); pg.wait_for_timeout(600)
+    pg.evaluate("() => { window.__S = 1; }")
+    pg.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(300)
+    check(pg.evaluate("() => window.__S") == 1, 'no renewal while staff is typing')
+    pg.evaluate("() => { document.querySelector('#name_th').blur(); }")
+    pg.evaluate("() => { const d = new Date(Date.now() + 61000); const N = Date.now; Date.now = () => N() + 61000; }")
+    with pg.expect_navigation(timeout=5000):
+        pg.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_timeout(1200)
+    check(pg.locator('#name_th').count() == 1 and pg.input_value('#name_th') == 'ร้านเปิดค้างไว้', 'after renewal: back on the form, typed data kept')
+    for _ in range(2):
+        try:
+            with pg.expect_navigation(timeout=2500):
+                pg.evaluate("() => { const N = Date.now; Date.now = () => N() + 61000; document.dispatchEvent(new Event('visibilitychange')); }")
+            pg.wait_for_timeout(1000)
+        except Exception: pass
+    check('ไม่สำเร็จ' in pg.inner_text('#banner'), 'renewal never loops (gives a clear message)')
+    # ---- data refreshes when coming back to the app ----
+    pg = page(b, 390, 844, 'mock=1&as=staff&client=1&p=grape&tour=0', mobile=True)
+    pg.evaluate("() => { GV_MOCK._venues[0].name_en = 'Renamed While Away'; const N = Date.now; Date.now = () => N() + 6 * 60000; document.dispatchEvent(new Event('visibilitychange')); }")
+    pg.wait_for_timeout(1000)
+    check('Renamed While Away' in pg.inner_text('#list'), 'map data refreshes when returning after a while')
     # ---- walkthrough on first login ----
     pg = page(b, 390, 844, 'mock=1&as=staff&client=1&p=grape', mobile=True)
     check(pg.locator('#tour').count() == 1, 'walkthrough shown on first login')
