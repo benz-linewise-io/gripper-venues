@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.1 — 2026-12-08
+- "All" now means every Project Gripper project (Guava, Grape, Rose). Rose added to Config.
+- All 77 provinces can be approved: provinces outside Bangkok area / Ubon / Sakon go to an "Other provinces" master tab with OTH- IDs (`addOtherProvincesTab()`).
+- Staff approvers set per deployment (no names in code).
+- LINE post ends with a configurable plain-text reviewer name (LIFF can't send real mentions).
+
+## 0.1.0 — 2026-12-08 (first draft, for review)
+- Map and nearby list (Leaflet) with search, filters, "you are here?", straight-line distances and a no-GPS list.
+- Add or update a venue: GPS from the phone, a Maps link or a map pin; projects Guava, Grape or All; task checklist per project (posture, movement, spot); drafts kept on the device; duplicate warning.
+- Saves confirmed by the server, with idempotent retries; the LINE group post is sent only after the save is confirmed; Copy message as a fallback on any device.
+- Review: approve or reject venues against the Leads master (old vs new values, conflict check, safe retry, formulas and Rose kept); approve or disable staff.
+- Staff registry with roles; every call checks the LINE token and the registry on the server.
+- 15-minute master sync, Maps link resolver, health record, daily backup.
+- Laptop layout, which removes the phone-only block from the Orange pages. TH/EN.

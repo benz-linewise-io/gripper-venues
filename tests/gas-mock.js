@@ -1,0 +1,102 @@
+// Minimal in-memory mock of the Google Apps Script services used by the backend.
+const crypto = require('crypto');
+
+function colRef(s) { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
+
+class Sheet {
+  constructor(name) { this.name = name; this.cells = []; this.frozen = 0; this.prot = null; }
+  _cell(r, c) { this.cells[r - 1] = this.cells[r - 1] || []; this.cells[r - 1][c - 1] = this.cells[r - 1][c - 1] || { v: '', f: '' }; return this.cells[r - 1][c - 1]; }
+  _get(r, c) { return (this.cells[r - 1] && this.cells[r - 1][c - 1]) || { v: '', f: '' }; }
+  getName() { return this.name; }
+  getLastRow() { for (let r = this.cells.length; r > 0; r--) if ((this.cells[r - 1] || []).some(x => x && (x.v !== '' || x.f))) return r; return 0; }
+  getLastColumn() { let m = 0; this.cells.forEach(row => (row || []).forEach((x, i) => { if (x && (x.v !== '' || x.f)) m = Math.max(m, i + 1); })); return m; }
+  getMaxRows() { return Math.max(1000, this.cells.length); }
+  getRange(r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); }
+  appendRow(vals) { const r = this.getLastRow() + 1; vals.forEach((v, i) => this._set(r, i + 1, v)); }
+  _set(r, c, v) {
+    const cell = this._cell(r, c);
+    if (typeof v === 'string' && v.startsWith('=')) { cell.f = v; cell.v = 'calc'; }
+    else { cell.f = ''; cell.v = (typeof v === 'string' && v.startsWith("'")) ? v.slice(1) : v; cell.raw = v; }
+  }
+  insertRowAfter(r) { this.cells.splice(r, 0, []); }
+  deleteRows(r, n) { this.cells.splice(r - 1, n); }
+  setName(n) { this.name = n; return this; }
+  copyTo(book) { const s = new Sheet(this.name + ' copy'); s.cells = JSON.parse(JSON.stringify(this.cells)); book.sheets.push(s); return s; }
+  setFrozenRows(n) { this.frozen = n; }
+  getProtections() { return this.prot ? [this.prot] : []; }
+  protect() { const p = { setDescription() { return p; }, setWarningOnly() { return p; } }; this.prot = p; return p; }
+}
+class Range {
+  constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
+  _map(fn) { const out = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(fn(this.sh._get(this.r + i, this.c + j), i, j)); out.push(row); } return out; }
+  getValues() { return this._map(x => x.v === undefined ? '' : x.v); }
+  getValue() { return this.getValues()[0][0]; }
+  getDisplayValues() { return this._map(x => x.v === undefined || x.v === null ? '' : String(x.v)); }
+  getFormulas() { return this._map(x => x.f || ''); }
+  setValues(rows) { rows.forEach((row, i) => row.forEach((v, j) => this.sh._set(this.r + i, this.c + j, v))); return this; }
+  setValue(v) { this.sh._set(this.r, this.c, v); return this; }
+  copyTo(dest) {
+    const off = dest.r - this.r;
+    for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) {
+      const s = this.sh._get(this.r + i, this.c + j), d = dest.sh._cell(dest.r + i, dest.c + j);
+      d.v = s.v; d.f = s.f ? s.f.replace(/([A-Z]+)(\d+)/g, (m, col, row) => col + (Number(row) + off)) : '';
+      d.fmt = s.fmt; d.validation = s.validation;
+    }
+  }
+  setNumberFormat() { return this; } setFontWeight() { return this; } clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh._set(this.r + i, this.c + j, ''); return this; }
+}
+class Book {
+  constructor(id, name) { this.id = id; this.name = name; this.sheets = [new Sheet('Sheet1')]; }
+  getId() { return this.id; }
+  getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
+  insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; }
+  getSheets() { return this.sheets; }
+  deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); }
+  setSpreadsheetTimeZone() { }
+}
+
+function makeEnv(opts) {
+  const books = {}, props = {}, cache = new Map(), fetchLog = [];
+  let nextId = 1;
+  const env = {
+    books, props, cache, fetchLog, tokens: {}, urlMap: opts.urlMap || {}, failNext: {},
+    SpreadsheetApp: {
+      openById(id) { if (!books[id]) throw new Error('no book ' + id); if (env.failNext.openById === id) { env.failNext.openById = null; throw new Error('Service unavailable'); } return books[id]; },
+      create(name) { const id = 'book' + nextId++; books[id] = new Book(id, name); return books[id]; },
+      flush() { if (env.failNext.flush) { env.failNext.flush--; if (!env.failNext.flush) throw new Error('flush failed'); } },
+      ProtectionType: { SHEET: 'SHEET' }
+    },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() { } }) },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      computeDigest: (a, s) => Array.from(crypto.createHash('sha256').update(s).digest()).map(b => b > 127 ? b - 256 : b),
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }
+    },
+    UrlFetchApp: {
+      fetch(url, o) {
+        fetchLog.push(url);
+        if (url === 'https://api.line.me/oauth2/v2.1/verify') {
+          const tk = env.tokens[o.payload.id_token];
+          if (!tk) return resp(400, '{"error":"invalid_request"}');
+          return resp(200, JSON.stringify({ sub: tk.sub, name: tk.name, aud: props.LINE_CHANNEL_ID, exp: Math.floor(Date.now() / 1000) + (tk.expIn || 3600) }));
+        }
+        const m = env.urlMap[url];
+        if (!m) return resp(404, '');
+        if (m.redirect) return resp(302, '', { Location: m.redirect });
+        return resp(200, m.body || '');
+      }
+    },
+    ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
+    ScriptApp: { getProjectTriggers: () => [], deleteTrigger() { }, newTrigger: () => { const t = { timeBased: () => t, everyMinutes: () => t, atHour: () => t, everyDays: () => t, inTimezone: () => t, create: () => t }; return t; } },
+    Logger: { log() { } },
+    console: { log() { }, warn() { }, error: (...a) => env.errors.push(a.join(' ')) },
+    errors: []
+  };
+  function resp(code, body, headers) { return { getResponseCode: () => code, getContentText: () => body, getAllHeaders: () => headers || {} }; }
+  env.addBook = (name) => { const id = 'book' + nextId++; books[id] = new Book(id, name); return books[id]; };
+  return env;
+}
+
+module.exports = { makeEnv, Sheet };

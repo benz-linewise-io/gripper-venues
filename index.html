@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Gripper Venues</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top" id="top">
+  <div class="brand"><span id="badge" class="badge">…</span><b id="title"></b></div>
+  <nav class="tabs desk" id="tabsDesk"></nav>
+  <div class="top-r">
+    <span id="syncNote" class="sync"></span>
+    <button type="button" id="langBtn" class="chip" aria-label="Language">EN</button>
+    <button type="button" id="outBtn" class="chip hide"></button>
+  </div>
+</header>
+<div id="banner" class="banner hide" role="status" aria-live="polite"></div>
+<main id="main"><div class="center pad" id="boot">กำลังโหลด…</div></main>
+<nav class="tabs mob" id="tabsMob"></nav>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1497 @@
+/**
+ * Core.gs — pure helpers (no Google services). Also loaded by tests/core.test.js in Node.
+ */
+
+var CORE = (function () {
+  var MANAGED_SEP = /\s*,\s*/;
+
+  function str(v) { return v == null ? '' : String(v); }
+
+  /** Trim, collapse spaces, cut to max length. */
+  function clean(v, max) {
+    var s = str(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+    return max ? s.slice(0, max) : s;
+  }
+
+  /** Multi-line text (notes): keep newlines, strip control chars. */
+  function cleanText(v, max) {
+    var s = str(v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+    return max ? s.slice(0, max) : s;
+  }
+
+  /** Spreadsheet formula-injection guard: text starting with = + - @ (or tab/CR) is stored as literal text. */
+  function sheetSafe(v) {
+    if (typeof v !== 'string') return v;
+    return /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+  }
+
+  /** Name normalisation for duplicate checks (Thai + Latin, case/space/punctuation-insensitive). */
+  function norm(v) {
+    return str(v).toLowerCase()
+      .replace(/^(ร้าน|บริษัท|บจก\.?|หจก\.?)\s*/, '')
+      .replace(/(จำกัด|co\.?,?\s*ltd\.?|company limited)$/i, '')
+      .replace(/[^a-z0-9฀-๿]/g, '');
+  }
+
+  function uuid() {
+    if (typeof Utilities !== 'undefined') return Utilities.getUuid();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+    });
+  }
+
+  /** ISO timestamp with +07:00 (Asia/Bangkok). */
+  function nowIso(d) {
+    d = d || new Date();
+    var t = new Date(d.getTime() + 7 * 3600 * 1000);
+    return t.toISOString().replace('Z', '+07:00');
+  }
+
+  function isLat(x) { return typeof x === 'number' && isFinite(x) && x >= -90 && x <= 90; }
+  function isLng(x) { return typeof x === 'number' && isFinite(x) && x >= -180 && x <= 180; }
+  /** Thailand bounding box (with margin) — catches swapped or typo coordinates. */
+  function inThailand(lat, lng) { return lat >= 5 && lat <= 21 && lng >= 97 && lng <= 106.5; }
+
+  function haversineM(a, b) {
+    var R = 6371000, r = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+
+  /** Pull coordinates out of a (long) Google Maps URL. Returns {lat,lng} or null. */
+  function coordsFromUrl(u) {
+    u = str(u);
+    try { u = decodeURIComponent(u); } catch (e) { }
+    var pats = [
+      /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,       // place data (most precise)
+      /[?&](?:q|query|ll|destination|center)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+      /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/,
+      /\/search\/(-?\d{1,2}\.\d+),\+?(-?\d{1,3}\.\d+)/,
+      /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/  // pasted "13.75, 100.5"
+    ];
+    for (var i = 0; i < pats.length; i++) {
+      var m = u.match(pats[i]);
+      if (m) {
+        var lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+        if (isLat(lat) && isLng(lng) && inThailand(lat, lng)) return { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+      }
+    }
+    return null;
+  }
+
+  /** Allowed hosts when following Maps short links. */
+  var MAP_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'share.google', 'g.co', 'maps.google.com', 'www.google.com',
+    'google.com', 'www.google.co.th', 'google.co.th', 'maps.google.co.th', 'consent.google.com'];
+  function hostOf(u) { var m = str(u).match(/^https:\/\/([^\/?#:]+)(?::\d+)?(?:[\/?#]|$)/i); return m ? m[1].toLowerCase() : ''; }
+  function isAllowedMapUrl(u) { return MAP_HOSTS.indexOf(hostOf(u)) >= 0; }
+  /** Accept only https links, max 2,000 chars. */
+  function isSafeUrl(u) { return /^https:\/\/[^\s<>"']+$/i.test(str(u)) && str(u).length <= 2000; }
+
+  /** Projects cell merge: keep tokens the app doesn't manage (e.g. Rose); replace managed ones. */
+  function mergeProjects(existingCell, proposedManagedTokens, managedTokens) {
+    var ex = str(existingCell).split(MANAGED_SEP).filter(Boolean);
+    var lowerManaged = managedTokens.map(function (t) { return t.toLowerCase(); });
+    var keep = ex.filter(function (t) { return lowerManaged.indexOf(t.toLowerCase()) < 0; });
+    var all = proposedManagedTokens.concat(keep);
+    var seen = {}, out = [];
+    all.forEach(function (t) { var k = t.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(t); } });
+    // stable order: managed tokens as listed in config, then others alphabetically (master uses "Grape, Guava, Rose")
+    return out.sort(function (a, b) { return a.localeCompare(b); }).join(', ');
+  }
+
+  /** Comma list union (never removes). Used for Task types. */
+  function unionList(existingCell, add, sep) {
+    sep = sep || ', ';
+    var splitter = sep.trim() === ';' ? /\s*;\s*/ : MANAGED_SEP;
+    var cur = str(existingCell).split(splitter).filter(Boolean);
+    var have = {}; cur.forEach(function (t) { have[norm(t)] = 1; });
+    add.forEach(function (t) { t = clean(t); if (t && !have[norm(t)]) { have[norm(t)] = 1; cur.push(t); } });
+    return cur.join(sep);
+  }
+
+  /** Example tasks: append new task names (by normalised text) separated by "; ". Never removes. */
+  function appendTasks(existingCell, names) {
+    var cur = str(existingCell);
+    var n = norm(cur);
+    var add = [];
+    names.forEach(function (t) { t = clean(t); if (t && n.indexOf(norm(t)) < 0 && add.map(norm).indexOf(norm(t)) < 0) add.push(t); });
+    if (!add.length) return cur;
+    return cur ? cur.replace(/[;\s]+$/, '') + '; ' + add.join('; ') : add.join('; ');
+  }
+
+  /** Next Venue ID for a prefix, e.g. ["BKK-01","BKK-19","WH-01"], "BKK" -> "BKK-20". */
+  function nextVenueId(existingIds, prefix) {
+    var re = new RegExp('^' + prefix.replace(/[^A-Za-z0-9]/g, '') + '-(\\d+)$', 'i');
+    var max = 0;
+    existingIds.forEach(function (id) { var m = str(id).trim().match(re); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+    var n = String(max + 1);
+    while (n.length < 2) n = '0' + n;
+    return prefix + '-' + n;
+  }
+
+  /** Compare normalised cell values (ignores whitespace/case differences that Sheets introduces). */
+  function sameVal(a, b) { return clean(a).toLowerCase() === clean(b).toLowerCase(); }
+
+  /** Field-level conflict check for approvals. base = values when proposed; current = master now. */
+  function conflicts(fields, base, current) {
+    var out = [];
+    fields.forEach(function (f) {
+      if (!sameVal(base[f], current[f])) out.push({ field: f, base: str(base[f]), current: str(current[f]) });
+    });
+    return out;
+  }
+
+  /** Duplicate candidates for a proposed venue. venues: [{uuid,name_th,name_en,maps_url,lat,lng,master_id}] */
+  function duplicateCandidates(p, venues, radiusM) {
+    radiusM = radiusM || 150;
+    var nTh = norm(p.name_th), nEn = norm(p.name_en), out = [];
+    venues.forEach(function (v) {
+      if (p.uuid && v.uuid === p.uuid) return;
+      var why = [];
+      var a = norm(v.name_th), b = norm(v.name_en);
+      if (nTh && (nTh === a || nTh === b || (nTh.length >= 4 && (a.indexOf(nTh) >= 0 || nTh.indexOf(a) >= 0) && a.length >= 4))) why.push('name');
+      else if (nEn && (nEn === a || nEn === b || (nEn.length >= 4 && b.length >= 4 && (b.indexOf(nEn) >= 0 || nEn.indexOf(b) >= 0)))) why.push('name');
+      if (p.maps_url && v.maps_url && clean(p.maps_url) === clean(v.maps_url)) why.push('link');
+      if (isLat(p.lat) && isLat(v.lat)) {
+        var d = haversineM({ lat: p.lat, lng: p.lng }, { lat: v.lat, lng: v.lng });
+        if (d <= radiusM) why.push('near ' + Math.round(d) + ' m');
+      }
+      if (why.length) out.push({ uuid: v.uuid, master_id: v.master_id || '', name: v.name_th || v.name_en, why: why });
+    });
+    return out.slice(0, 5);
+  }
+
+  var ENUMS = {
+    posture: ['standing', 'sitting'],
+    movement: ['stationary', 'ambulatory']
+  };
+
+  /**
+   * Validate a venue submission payload. cfg = { projects:[keys], taskTypes:[...], regions:[...], statuses:[...] }.
+   * Returns { ok, errors:[{field,code}], value } with cleaned values.
+   */
+  function validateVenue(input, cfg) {
+    var e = [], v = {};
+    input = input || {};
+    v.name_th = clean(input.name_th, 120);
+    v.name_en = clean(input.name_en, 120);
+    if (!v.name_th && !v.name_en) e.push({ field: 'name_th', code: 'required' });
+    v.region = clean(input.region, 60);
+    if (!v.region) e.push({ field: 'region', code: 'required' });
+    else if (cfg.regions.indexOf(v.region) < 0) e.push({ field: 'region', code: 'invalid' });
+    v.projects = (Array.isArray(input.projects) ? input.projects : []).map(function (p) { return clean(p, 20).toLowerCase(); })
+      .filter(function (p, i, a) { return cfg.projects.indexOf(p) >= 0 && a.indexOf(p) === i; });
+    if (!v.projects.length) e.push({ field: 'projects', code: 'required' });
+    v.industry = clean(input.industry, 80);
+    v.environment_type = clean(input.environment_type, 60);
+    if (v.environment_type && cfg.environmentTypes.indexOf(v.environment_type) < 0) e.push({ field: 'environment_type', code: 'invalid' });
+    v.contact = clean(input.contact, 160);
+    v.address = clean(input.address, 300);
+    v.notes = cleanText(input.notes, 1000);
+    v.maps_url = clean(input.maps_url, 2000);
+    if (v.maps_url && !isSafeUrl(v.maps_url)) e.push({ field: 'maps_url', code: 'invalid' });
+    v.op_status = clean(input.op_status, 40);
+    if (v.op_status && cfg.statuses.indexOf(v.op_status) < 0) e.push({ field: 'op_status', code: 'invalid' });
+
+    if (input.gps) {
+      var g = input.gps, lat = Number(g.lat), lng = Number(g.lng);
+      if (!isLat(lat) || !isLng(lng) || !inThailand(lat, lng)) e.push({ field: 'gps', code: 'invalid' });
+      else {
+        var src = clean(g.source, 20);
+        if (['gps', 'link', 'map', 'manual'].indexOf(src) < 0) e.push({ field: 'gps', code: 'invalid' });
+        var acc = g.accuracy == null || g.accuracy === '' ? '' : Math.round(Number(g.accuracy));
+        if (acc !== '' && !(acc >= 0 && acc < 100000)) acc = '';
+        v.gps = { lat: +lat.toFixed(6), lng: +lng.toFixed(6), source: src, accuracy: acc };
+      }
+    }
+
+    v.tasks = [];
+    var seen = {};
+    (Array.isArray(input.tasks) ? input.tasks : []).slice(0, 60).forEach(function (t, i) {
+      var tv = {
+        uuid: clean(t.uuid, 40),
+        project: clean(t.project, 20).toLowerCase(),
+        task_type: clean(t.task_type, 60),
+        name: clean(t.name, 120),
+        posture: clean(t.posture, 20).toLowerCase(),
+        movement: clean(t.movement, 20).toLowerCase(),
+        spot: clean(t.spot, 80),
+        remove: !!t.remove
+      };
+      if (cfg.projects.indexOf(tv.project) < 0 || v.projects.indexOf(tv.project) < 0) e.push({ field: 'tasks.' + i + '.project', code: 'invalid' });
+      if (cfg.taskTypes.indexOf(tv.task_type) < 0) e.push({ field: 'tasks.' + i + '.task_type', code: 'invalid' });
+      if (!tv.name) e.push({ field: 'tasks.' + i + '.name', code: 'required' });
+      if (ENUMS.posture.indexOf(tv.posture) < 0) e.push({ field: 'tasks.' + i + '.posture', code: 'required' });
+      if (ENUMS.movement.indexOf(tv.movement) < 0) e.push({ field: 'tasks.' + i + '.movement', code: 'required' });
+      var k = tv.project + '|' + norm(tv.name) + '|' + norm(tv.spot);
+      if (!tv.remove && seen[k]) e.push({ field: 'tasks.' + i + '.name', code: 'duplicate' });
+      seen[k] = 1;
+      v.tasks.push(tv);
+    });
+    return { ok: !e.length, errors: e, value: v };
+  }
+
+  return {
+    str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
+    isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
+    hostOf: hostOf, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
+    unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,
+    duplicateCandidates: duplicateCandidates, validateVenue: validateVenue, ENUMS: ENUMS
+  };
+})();
+
+/**
+ * Db.gs — schema and a small table layer over Google Sheets.
+ * Two spreadsheets:
+ *   DB    (shared with the team, view/edit):  Venues, VenueTasks, TaskCatalog, Changes
+ *   ADMIN (owner only):                         Users, Config, RegionMap, Audit, Submissions, Health
+ * IDs live in Script Properties: DB_ID, ADMIN_ID, MASTER_ID, LINE_CHANNEL_ID.
+ */
+
+var SCHEMA = {
+  DB: {
+    Venues: ['uuid', 'master_id', 'master_tab', 'name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type',
+      'task_types', 'example_tasks', 'op_status', 'approval_status', 'pending_change', 'lead', 'contact', 'address', 'maps_url', 'notes',
+      'lat', 'lng', 'gps_source', 'gps_accuracy_m', 'gps_at', 'gps_by', 'gps_verified',
+      'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
+      'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
+    VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
+      'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
+    TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
+    Changes: ['uuid', 'submission_id', 'venue_uuid', 'kind', 'proposed_json', 'base_json', 'status', 'decision_reason',
+      'target_master_id', 'target_tab', 'attempts', 'error', 'created_by', 'created_at', 'decided_by', 'decided_at', 'version']
+  },
+  ADMIN: {
+    Users: ['line_user_id', 'display_name', 'nickname', 'roles', 'projects', 'status', 'requested_at', 'decided_by', 'decided_at',
+      'last_seen_at', 'notes'],
+    Config: ['key', 'value', 'notes'],
+    RegionMap: ['province_th', 'province_en', 'master_tab', 'id_prefix', 'sort'],
+    Audit: ['ts', 'actor', 'action', 'entity', 'entity_id', 'before_json', 'after_json', 'outcome'],
+    Submissions: ['submission_id', 'actor', 'action', 'result_json', 'created_at'],
+    Health: ['key', 'value', 'updated_at']
+  }
+};
+
+var _ssCache = {};
+function ss_(which) {
+  if (_ssCache[which]) return _ssCache[which];
+  var key = which === 'DB' ? 'DB_ID' : which === 'ADMIN' ? 'ADMIN_ID' : 'MASTER_ID';
+  var id = PropertiesService.getScriptProperties().getProperty(key);
+  if (!id) throw new AppError('setup', key + ' is not set in Script Properties');
+  return (_ssCache[which] = SpreadsheetApp.openById(id));
+}
+
+function AppError(code, msg, extra) { this.code = code; this.message = msg || code; this.extra = extra || null; }
+AppError.prototype = Object.create(Error.prototype);
+
+/** Table wrapper. Header row 1, data from row 2. */
+function Tbl(which, name) {
+  this.which = which; this.name = name; this.cols = SCHEMA[which][name];
+  this.sh = ss_(which).getSheetByName(name);
+  if (!this.sh) throw new AppError('setup', 'Missing tab ' + which + '/' + name + '. Run setup().');
+  var head = this.sh.getRange(1, 1, 1, this.cols.length).getValues()[0];
+  for (var i = 0; i < this.cols.length; i++) {
+    if (String(head[i]).trim() !== this.cols[i]) throw new AppError('schema', name + ' header mismatch at column ' + (i + 1) + ': expected ' + this.cols[i]);
+  }
+  this._rows = null;
+}
+Tbl.prototype.all = function () {
+  if (this._rows) return this._rows;
+  var n = this.sh.getLastRow() - 1, cols = this.cols, out = [];
+  if (n > 0) {
+    var vals = this.sh.getRange(2, 1, n, cols.length).getValues();
+    for (var r = 0; r < vals.length; r++) {
+      if (vals[r].join('') === '') continue;
+      var o = { _row: r + 2 };
+      for (var c = 0; c < cols.length; c++) o[cols[c]] = vals[r][c] instanceof Date ? CORE.nowIso(vals[r][c]) : vals[r][c];
+      out.push(o);
+    }
+  }
+  return (this._rows = out);
+};
+Tbl.prototype.find = function (col, val) {
+  var rows = this.all();
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][col]) === String(val)) return rows[i];
+  return null;
+};
+Tbl.prototype.filter = function (fn) { return this.all().filter(fn); };
+Tbl.prototype._toRow = function (o) {
+  return this.cols.map(function (c) { var v = o[c]; return v == null ? '' : CORE.sheetSafe(typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v); });
+};
+Tbl.prototype.insert = function (o) {
+  var row = this._toRow(o);
+  this.sh.appendRow(row);
+  o._row = this.sh.getLastRow();
+  if (this._rows) this._rows.push(o);
+  return o;
+};
+Tbl.prototype.update = function (rowObj, patch) {
+  var merged = {};
+  for (var k in rowObj) merged[k] = rowObj[k];
+  for (var p in patch) merged[p] = patch[p];
+  this.sh.getRange(rowObj._row, 1, 1, this.cols.length).setValues([this._toRow(merged)]);
+  for (var q in patch) rowObj[q] = patch[q];
+  return rowObj;
+};
+
+/** Config (ADMIN/Config): JSON values. Cached 5 min. */
+function cfg_() {
+  var c = CacheService.getScriptCache(), hit = c.get('cfg_v1');
+  if (hit) return JSON.parse(hit);
+  var rows = new Tbl('ADMIN', 'Config').all(), out = {};
+  rows.forEach(function (r) { try { out[r.key] = JSON.parse(r.value); } catch (e) { out[r.key] = r.value; } });
+  var regions = new Tbl('ADMIN', 'RegionMap').all().sort(function (a, b) { return (a.sort || 999) - (b.sort || 999); });
+  out.regionMap = regions.map(function (r) { return { th: r.province_th, en: r.province_en, tab: r.master_tab, prefix: r.id_prefix }; });
+  out.regions = out.regionMap.map(function (r) { return r.en; });
+  c.put('cfg_v1', JSON.stringify(out), 300);
+  return out;
+}
+function cfgFlush_() { CacheService.getScriptCache().remove('cfg_v1'); }
+
+function health_(key, value) {
+  var t = new Tbl('ADMIN', 'Health'), r = t.find('key', key), v = typeof value === 'string' ? value : JSON.stringify(value);
+  if (r) t.update(r, { value: v, updated_at: CORE.nowIso() });
+  else t.insert({ key: key, value: v, updated_at: CORE.nowIso() });
+}
+function healthAll_() {
+  var out = {};
+  new Tbl('ADMIN', 'Health').all().forEach(function (r) { out[r.key] = { value: r.value, at: r.updated_at }; });
+  return out;
+}
+
+/** Audit log. Never pass tokens. Values are trimmed to keep cells small. */
+function audit_(actor, action, entity, entityId, before, after, outcome) {
+  try {
+    new Tbl('ADMIN', 'Audit').insert({
+      ts: CORE.nowIso(), actor: actor || 'system', action: action, entity: entity, entity_id: entityId || '',
+      before_json: before == null ? '' : JSON.stringify(before).slice(0, 45000),
+      after_json: after == null ? '' : JSON.stringify(after).slice(0, 45000), outcome: outcome || 'ok'
+    });
+  } catch (e) { console.error('audit failed: ' + e.message); }
+}
+/**
+ * Auth.gs — LINE ID-token verification + staff registry (ADMIN/Users).
+ * Identity comes only from the verified token. Roles come only from the Users tab.
+ * Tokens are never stored: only a SHA-256 hash is used as a short-lived cache key.
+ */
+
+var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin' };
+
+function sha256_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+/** Verify a LINE ID token. Returns { sub, name }. Throws AppError('auth'). */
+function verifyIdToken_(idToken) {
+  if (!idToken || typeof idToken !== 'string' || idToken.length > 4000) throw new AppError('auth', 'missing token');
+  var cache = CacheService.getScriptCache(), key = 'tok_' + sha256_(idToken), hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var channelId = PropertiesService.getScriptProperties().getProperty('LINE_CHANNEL_ID');
+  if (!channelId) throw new AppError('setup', 'LINE_CHANNEL_ID not set');
+  var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
+    method: 'post', payload: { id_token: idToken, client_id: channelId }, muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) throw new AppError('auth', 'token rejected');
+  var j = JSON.parse(res.getContentText());
+  var nowS = Math.floor(Date.now() / 1000);
+  if (!j.sub || String(j.aud) !== String(channelId) || !(j.exp > nowS)) throw new AppError('auth', 'token invalid');
+  var who = { sub: String(j.sub), name: CORE.clean(j.name, 80) };
+  var ttl = Math.min(1800, j.exp - nowS - 30);
+  if (ttl > 30) cache.put(key, JSON.stringify(who), ttl);
+  return who;
+}
+
+/** Load the registry row (short cache so revocation applies within 30 s; app-side changes flush it at once). */
+function userRow_(sub) {
+  var cache = CacheService.getScriptCache(), key = 'usr_' + sub, hit = cache.get(key);
+  if (hit) return hit === 'null' ? null : JSON.parse(hit);
+  var r = new Tbl('ADMIN', 'Users').find('line_user_id', sub);
+  var u = r ? {
+    sub: sub, nickname: r.nickname, display_name: r.display_name, status: String(r.status || '').toLowerCase(),
+    roles: String(r.roles || '').toLowerCase().split(/\s*,\s*/).filter(Boolean),
+    projects: String(r.projects || '').toLowerCase().split(/\s*,\s*/).filter(Boolean)
+  } : null;
+  cache.put(key, JSON.stringify(u), 30);
+  return u;
+}
+function userFlush_(sub) { CacheService.getScriptCache().remove('usr_' + sub); }
+
+function hasRole_(u, role) {
+  return !!u && u.status === 'active' && (u.roles.indexOf(role) >= 0 || u.roles.indexOf(ROLES.ADMIN) >= 0);
+}
+
+/** Resolve the caller. opts.needActive: require an active account. opts.role: require a role. */
+function caller_(idToken, opts) {
+  opts = opts || {};
+  var who = verifyIdToken_(idToken);
+  var u = userRow_(who.sub);
+  var me = u || { sub: who.sub, status: 'new', roles: [], projects: [], nickname: '' };
+  me.display_name = me.display_name || who.name;
+  if (opts.needActive && me.status !== 'active') throw new AppError('forbidden', 'account not active');
+  if (opts.role && !hasRole_(me, opts.role)) throw new AppError('forbidden', 'role required: ' + opts.role);
+  return me;
+}
+
+/** Projects the user may see/tag. Admins and 'all' see every project. */
+function userProjects_(me) {
+  var all = cfg_().projects.map(function (p) { return p.key; });
+  if (hasRole_(me, ROLES.ADMIN) || me.projects.indexOf('all') >= 0) return all;
+  return me.projects.filter(function (p) { return all.indexOf(p) >= 0; });
+}
+/**
+ * Main.gs — web app entry. Deploy as: Execute as "Me", Who has access "Anyone".
+ * Every call is a POST with a text/plain JSON body { action, idToken, ... } (a CORS "simple request": no preflight).
+ * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
+ */
+
+var APP_VERSION = '0.1.1';
+
+var ACTIONS = {
+  bootstrap: function (b) { return bootstrap_(b); },
+  requestAccess: function (b) { return requestAccess_(b); },
+  listVenues: function (b) { return listVenues_(b); },
+  checkDuplicates: function (b) { return checkDuplicates_(b); },
+  resolveLink: function (b) { return resolveLinkApi_(b); },
+  submitVenue: function (b) { return submitVenue_(b); },
+  submissionStatus: function (b) { return submissionStatus_(b); },
+  listReview: function (b) { return listReview_(b); },
+  decideChange: function (b) { return decideChange_(b); },
+  listUsers: function (b) { return listUsers_(b); },
+  decideUser: function (b) { return decideUser_(b); },
+  syncNow: function (b) { return syncNowApi_(b); }
+};
+
+function doPost(e) {
+  var body = {}, action = '';
+  try {
+    if (!e || !e.postData || e.postData.length > 200000) throw new AppError('bad_request', 'empty or too large');
+    body = JSON.parse(e.postData.contents);
+    action = String(body.action || '');
+    if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
+    var out = ACTIONS[action](body);
+    out.ok = out.ok !== false;
+    out.serverVersion = APP_VERSION;
+    return json_(out);
+  } catch (err) {
+    var code = err instanceof AppError ? err.code : 'server';
+    if (code === 'server' || code === 'setup' || code === 'schema') {
+      console.error(action + ' failed: ' + (err && err.stack || err));
+      try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
+    }
+    return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
+  }
+}
+
+/** GET only answers a health ping (no data). */
+function doGet() { return json_({ ok: true, app: 'gripper-venues', serverVersion: APP_VERSION }); }
+
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/** Run fn under the script lock. */
+function withLock_(fn, ms) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(ms || 20000)) throw new AppError('busy', 'Server is busy, try again');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/** Idempotency: same submission_id + actor returns the stored result instead of acting twice. */
+function idemGet_(id, actor) {
+  if (!id) return null;
+  var r = new Tbl('ADMIN', 'Submissions').find('submission_id', id);
+  if (!r) return null;
+  if (r.actor !== actor) throw new AppError('bad_request', 'submission id in use');
+  return JSON.parse(r.result_json);
+}
+function idemPut_(id, actor, action, result) {
+  if (!id) return;
+  new Tbl('ADMIN', 'Submissions').insert({ submission_id: id, actor: actor, action: action, result_json: JSON.stringify(result), created_at: CORE.nowIso() });
+}
+function checkSubmissionId_(id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) throw new AppError('bad_request', 'submissionId must be a UUID');
+}
+
+function bootstrap_(b) {
+  var me = caller_(b.idToken);
+  var c = cfg_();
+  if (me.status === 'active') {
+    try { var t = new Tbl('ADMIN', 'Users'), r = t.find('line_user_id', me.sub); if (r) t.update(r, { last_seen_at: CORE.nowIso() }); } catch (e) { }
+  }
+  var h = healthAll_();
+  return {
+    me: { status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
+    config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },
+    sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '', staleAfterMin: c.staleAfterMin || 45 }
+  };
+}
+
+function publicConfig_(c) {
+  return {
+    projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
+    defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
+    reviewerMention: c.reviewerMention || '', hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+  };
+}
+/**
+ * Venues.gs — list, duplicate check, link resolve, submit (add/update).
+ *
+ * Field ownership (see README "Source of truth"):
+ *   Master-owned  -> proposed as a Change, written to the Leads master only on approval:
+ *                    name_th, name_en, region, projects, industry, environment_type, op_status, contact,
+ *                    address, maps_url, notes(append), task_types(append), example_tasks(append)
+ *   App-owned     -> applied immediately: GPS fields, venue tasks (posture/movement/spot), task catalog
+ */
+
+var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url'];
+
+/** Public shape sent to the browser. */
+function venueOut_(v) {
+  return {
+    uuid: v.uuid, master_id: v.master_id, name_th: v.name_th, name_en: v.name_en, region: v.region,
+    projects: String(v.projects || '').split(',').filter(Boolean), industry: v.industry, environment_type: v.environment_type,
+    task_types: v.task_types, op_status: v.op_status, approval_status: v.approval_status, pending: !!v.pending_change,
+    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+    lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
+    gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
+    in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at
+  };
+}
+
+/** Which venues a user may see. */
+function visibleTo_(me, c) {
+  var ups = userProjects_(me);
+  var regions = {};
+  c.projects.forEach(function (p) { if (ups.indexOf(p.key) >= 0) (p.regions || []).forEach(function (r) { regions[r] = 1; }); });
+  var managed = c.projects.map(function (p) { return p.key; });
+  return function (v) {
+    var vp = String(v.projects || '').split(',').filter(Boolean);
+    var mine = vp.filter(function (p) { return ups.indexOf(p) >= 0; }).length > 0;
+    var unassigned = vp.filter(function (p) { return managed.indexOf(p) >= 0; }).length === 0;
+    return mine || (unassigned && regions[v.region]);
+  };
+}
+
+function listVenues_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var c = cfg_(), see = visibleTo_(me, c), ups = userProjects_(me);
+  var approver = hasRole_(me, ROLES.VENUE_APPROVER);
+  var venues = new Tbl('DB', 'Venues').filter(function (v) {
+    if (v.approval_status === 'rejected' && !(approver && b.includeRejected)) return false;
+    return see(v);
+  });
+  var ids = {}; venues.forEach(function (v) { ids[v.uuid] = 1; });
+  var tasks = new Tbl('DB', 'VenueTasks').filter(function (t) {
+    return ids[t.venue_uuid] && String(t.active) !== 'FALSE' && ups.indexOf(t.project) >= 0;
+  }).map(function (t) {
+    return { uuid: t.uuid, venue_uuid: t.venue_uuid, project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot, version: Number(t.version) || 1 };
+  });
+  var catalog = new Tbl('DB', 'TaskCatalog').filter(function (t) { return String(t.active) !== 'FALSE'; })
+    .map(function (t) { return { uuid: t.uuid, task_type: t.task_type, name: t.name, projects: String(t.projects || '').split(',').filter(Boolean) }; });
+  var h = healthAll_();
+  return { venues: venues.map(venueOut_), tasks: tasks, catalog: catalog, sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '' } };
+}
+
+function checkDuplicates_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var p = b.venue || {};
+  var cand = CORE.duplicateCandidates({
+    uuid: CORE.clean(p.uuid, 40), name_th: CORE.clean(p.name_th, 120), name_en: CORE.clean(p.name_en, 120),
+    maps_url: CORE.clean(p.maps_url, 2000), lat: Number(p.lat), lng: Number(p.lng)
+  }, new Tbl('DB', 'Venues').filter(function (v) { return v.approval_status !== 'rejected'; }).map(venueOut_), cfg_().duplicateRadiusM || 150);
+  return { candidates: cand };
+}
+
+function resolveLinkApi_(b) {
+  caller_(b.idToken, { needActive: true });
+  var url = CORE.clean(b.url, 2000);
+  if (!CORE.isSafeUrl(url)) throw new AppError('invalid', 'Only https links are accepted');
+  var r = resolveMapUrl_(url);
+  return { coords: r.coords, state: r.state };
+}
+
+function submissionStatus_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  checkSubmissionId_(b.submissionId);
+  var r = idemGet_(b.submissionId, me.sub);
+  return { found: !!r, result: r };
+}
+
+/**
+ * Add or update a venue.
+ * body: { submissionId, venueUuid?, baseVersion?, venue:{...}, tasks:[...], gps?, confirmNotDuplicate? }
+ */
+function submitVenue_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub);
+  if (prior) return prior;
+
+  var c = cfg_(), ups = userProjects_(me);
+  var input = b.venue || {};
+  input.tasks = b.tasks || [];
+  input.gps = b.gps || null;
+  var val = CORE.validateVenue(input, {
+    projects: ups, taskTypes: c.taskTypes, regions: c.regions, statuses: c.statuses, environmentTypes: c.environmentTypes
+  });
+  if (!val.ok) throw new AppError('invalid', 'Some fields need fixing', { errors: val.errors });
+  var v = val.value;
+
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub);   // a retry that raced us
+    if (again) return again;
+
+    var V = new Tbl('DB', 'Venues'), now = CORE.nowIso(), who = me.nickname || me.display_name;
+    var venue = b.venueUuid ? V.find('uuid', CORE.clean(b.venueUuid, 40)) : null;
+    if (b.venueUuid && !venue) throw new AppError('not_found', 'Venue not found');
+    if (venue && venue.approval_status === 'rejected') throw new AppError('invalid', 'This venue was rejected');
+    if (venue && Number(b.baseVersion) !== Number(venue.version)) {
+      throw new AppError('conflict', 'Someone else changed this venue. Reload and try again.', { current: venueOut_(venue) });
+    }
+
+    if (venue) {   // keep project tags this user may not manage (e.g. a Grape-only user editing a Grape+Guava venue)
+      String(venue.projects || '').split(',').filter(Boolean).forEach(function (p) {
+        if (ups.indexOf(p) < 0 && v.projects.indexOf(p) < 0) v.projects.push(p);
+      });
+    }
+
+    if (!venue && !b.confirmNotDuplicate) {
+      var cand = CORE.duplicateCandidates({ name_th: v.name_th, name_en: v.name_en, maps_url: v.maps_url, lat: v.gps && v.gps.lat, lng: v.gps && v.gps.lng },
+        V.filter(function (x) { return x.approval_status !== 'rejected'; }).map(venueOut_), c.duplicateRadiusM || 150);
+      if (cand.length) return { ok: false, code: 'duplicate', candidates: cand };   // nothing saved, not recorded
+    }
+
+    var isNew = !venue;
+    if (isNew) {
+      venue = V.insert({
+        uuid: CORE.uuid(), master_id: '', master_tab: '', approval_status: 'pending_new', pending_change: '',
+        name_th: v.name_th, name_en: v.name_en, region: v.region, projects: v.projects.join(','), industry: v.industry,
+        environment_type: v.environment_type, task_types: '', example_tasks: '', op_status: v.op_status || c.defaultStatus,
+        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+        lat: '', lng: '', gps_source: '', gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false,
+        link_state: '', link_attempts: 0, link_checked_url: '', in_master: false, master_synced_at: '',
+        created_by: me.sub, created_at: now, updated_by: me.sub, updated_at: now, version: 1
+      });
+      audit_(me.sub, 'venue.create', 'venue', venue.uuid, null, v, 'ok');
+    }
+
+    // ---- app-owned: GPS (applied now) ----
+    var gpsChanged = false;
+    if (v.gps) {
+      var before = { lat: venue.lat, lng: venue.lng, source: venue.gps_source };
+      var verified = v.gps.source === 'gps' && v.gps.accuracy !== '' && v.gps.accuracy <= (c.verifiedAccuracyM || 100);
+      // a phone GPS fix never gets replaced by a less reliable source without the user choosing to
+      venue.lat = v.gps.lat; venue.lng = v.gps.lng; venue.gps_source = v.gps.source; venue.gps_accuracy_m = v.gps.accuracy;
+      venue.gps_at = now; venue.gps_by = me.sub; venue.gps_verified = verified;
+      gpsChanged = true;
+      audit_(me.sub, 'venue.gps', 'venue', venue.uuid, before, v.gps, 'ok');
+    }
+
+    // ---- app-owned: tasks + catalog (applied now) ----
+    var taskRes = saveTasks_(venue, v.tasks, me, now);
+
+    // ---- master-owned: proposal ----
+    var proposed = {}, base = {};
+    if (isNew) {
+      MASTER_FIELDS.forEach(function (f) { proposed[f] = f === 'projects' ? v.projects : v[f]; });
+      if (!proposed.op_status) proposed.op_status = c.defaultStatus;
+      if (v.notes) proposed.notes_add = v.notes;
+    } else {
+      MASTER_FIELDS.forEach(function (f) {
+        var cur = f === 'projects' ? String(venue.projects || '').split(',').filter(Boolean).sort().join(',') : venue[f];
+        var nv = f === 'projects' ? v.projects.slice().sort().join(',') : v[f];
+        if (f === 'op_status' && !nv) return;
+        if (!CORE.sameVal(cur, nv)) { proposed[f] = f === 'projects' ? v.projects : nv; base[f] = f === 'projects' ? String(venue.projects || '').split(',').filter(Boolean) : venue[f]; }
+      });
+      if (v.notes && !CORE.sameVal(v.notes, venue.notes)) proposed.notes_add = v.notes;
+    }
+    if (taskRes.newTypes.length) proposed.task_types_add = taskRes.newTypes;
+    if (taskRes.newNames.length) proposed.example_tasks_add = taskRes.newNames;
+    if (v.gps && !v.maps_url && !venue.maps_url) proposed.maps_url = 'https://maps.google.com/?q=' + v.gps.lat + ',' + v.gps.lng;
+
+    var changeId = '';
+    if (Object.keys(proposed).length) changeId = upsertChange_(venue, isNew, proposed, base, me, now, b.submissionId);
+
+    // pending new venues show the proposed values; approved venues keep master values until approval
+    var patch = { updated_by: me.sub, updated_at: now, version: (Number(venue.version) || 1) + (isNew ? 0 : 1) };
+    if (gpsChanged) { patch.lat = venue.lat; patch.lng = venue.lng; patch.gps_source = venue.gps_source; patch.gps_accuracy_m = venue.gps_accuracy_m; patch.gps_at = venue.gps_at; patch.gps_by = venue.gps_by; patch.gps_verified = venue.gps_verified; }
+    if (changeId) patch.pending_change = changeId;
+    if (!isNew && venue.approval_status === 'pending_new') {
+      MASTER_FIELDS.forEach(function (f) { if (proposed[f] !== undefined) patch[f] = f === 'projects' ? proposed[f].join(',') : proposed[f]; });
+    }
+    if (taskRes.typesAll && venue.approval_status === 'pending_new') patch.task_types = taskRes.typesAll;
+    V.update(venue, patch);
+
+    var result = {
+      ok: true, venue: venueOut_(venue), changeId: changeId, isNew: isNew,
+      changed: Object.keys(proposed).concat(gpsChanged ? ['gps'] : []).concat(taskRes.changed ? ['tasks'] : []),
+      tasksAdded: taskRes.added, savedAt: now
+    };
+    idemPut_(b.submissionId, me.sub, 'submitVenue', result);
+    return result;
+  });
+}
+
+/** Insert/update/deactivate venue tasks; add new names to the catalog. */
+function saveTasks_(venue, tasks, me, now) {
+  var T = new Tbl('DB', 'VenueTasks'), C = new Tbl('DB', 'TaskCatalog');
+  var existing = T.filter(function (t) { return t.venue_uuid === venue.uuid; });
+  var catalog = C.all();
+  var out = { newTypes: [], newNames: [], added: [], changed: false, typesAll: '' };
+  var masterTypes = String(venue.task_types || ''), masterEx = String(venue.example_tasks || '');
+
+  tasks.forEach(function (t) {
+    var cat = null;
+    for (var i = 0; i < catalog.length; i++) {
+      if (catalog[i].task_type === t.task_type && catalog[i].name_norm === CORE.norm(t.name)) { cat = catalog[i]; break; }
+    }
+    if (!cat && !t.remove) {
+      cat = C.insert({ uuid: CORE.uuid(), task_type: t.task_type, name: t.name, name_norm: CORE.norm(t.name), projects: t.project, active: true, created_by: me.sub, created_at: now });
+      audit_(me.sub, 'catalog.add', 'task_catalog', cat.uuid, null, { task_type: t.task_type, name: t.name }, 'ok');
+    } else if (cat && String(cat.projects).split(',').indexOf(t.project) < 0) {
+      C.update(cat, { projects: String(cat.projects || '').split(',').filter(Boolean).concat([t.project]).join(',') });
+    }
+    var row = t.uuid ? existing.filter(function (x) { return x.uuid === t.uuid; })[0] : null;
+    if (!row) {   // also match by project + name + spot so a resend doesn't duplicate
+      row = existing.filter(function (x) { return x.project === t.project && CORE.norm(x.task_name) === CORE.norm(t.name) && CORE.norm(x.spot) === CORE.norm(t.spot) && String(x.active) !== 'FALSE'; })[0] || null;
+    }
+    if (t.remove) {
+      if (row && String(row.active) !== 'FALSE') { T.update(row, { active: false, updated_by: me.sub, updated_at: now, version: (Number(row.version) || 1) + 1 }); out.changed = true; audit_(me.sub, 'task.remove', 'venue_task', row.uuid, row.task_name, null, 'ok'); }
+      return;
+    }
+    var rec = { project: t.project, task_type: t.task_type, task_name: t.name, catalog_uuid: cat.uuid, posture: t.posture, movement: t.movement, spot: t.spot, active: true };
+    if (row) {
+      var diff = Object.keys(rec).some(function (k) { return !CORE.sameVal(row[k], rec[k]); });
+      if (diff) { rec.updated_by = me.sub; rec.updated_at = now; rec.version = (Number(row.version) || 1) + 1; T.update(row, rec); out.changed = true; }
+    } else {
+      rec.uuid = CORE.uuid(); rec.venue_uuid = venue.uuid; rec.created_by = me.sub; rec.created_at = now; rec.updated_by = me.sub; rec.updated_at = now; rec.version = 1;
+      T.insert(rec); out.changed = true; out.added.push(rec.uuid);
+    }
+    if (CORE.unionList(masterTypes, [t.task_type]) !== masterTypes && out.newTypes.indexOf(t.task_type) < 0) out.newTypes.push(t.task_type);
+    if (CORE.appendTasks(masterEx, [t.name]) !== masterEx && out.newNames.indexOf(t.name) < 0) out.newNames.push(t.name);
+  });
+  var active = T.filter(function (t) { return t.venue_uuid === venue.uuid && String(t.active) !== 'FALSE'; });
+  out.typesAll = CORE.unionList(masterTypes, active.map(function (t) { return t.task_type; }));
+  if (out.typesAll === masterTypes) out.typesAll = '';
+  return out;
+}
+
+/** One open change per venue: merge into it if there is one. */
+function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
+  var Ch = new Tbl('DB', 'Changes');
+  var open = venue.pending_change ? Ch.find('uuid', venue.pending_change) : null;
+  if (open && ['pending', 'failed'].indexOf(open.status) >= 0) {
+    var p = JSON.parse(open.proposed_json || '{}'), bs = JSON.parse(open.base_json || '{}');
+    Object.keys(proposed).forEach(function (k) {
+      if (/_add$/.test(k) && Array.isArray(proposed[k]) && Array.isArray(p[k])) p[k] = p[k].concat(proposed[k].filter(function (x) { return p[k].indexOf(x) < 0; }));
+      else if (k === 'notes_add' && p[k]) p[k] = p[k] + '\n' + proposed[k];
+      else p[k] = proposed[k];
+      if (base[k] !== undefined && bs[k] === undefined) bs[k] = base[k];   // keep the earliest base
+    });
+    p._contributors = (p._contributors || []).concat([me.nickname || me.sub]).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    Ch.update(open, { proposed_json: JSON.stringify(p), base_json: JSON.stringify(bs), status: 'pending', error: '', version: (Number(open.version) || 1) + 1 });
+    audit_(me.sub, 'change.merge', 'change', open.uuid, null, proposed, 'ok');
+    return open.uuid;
+  }
+  proposed._contributors = [me.nickname || me.sub];
+  var ch = Ch.insert({
+    uuid: CORE.uuid(), submission_id: submissionId, venue_uuid: venue.uuid, kind: isNew ? 'new' : 'update',
+    proposed_json: JSON.stringify(proposed), base_json: JSON.stringify(base), status: 'pending', decision_reason: '',
+    target_master_id: '', target_tab: '', attempts: 0, error: '', created_by: me.sub, created_at: now, decided_by: '', decided_at: '', version: 1
+  });
+  audit_(me.sub, 'change.create', 'change', ch.uuid, null, proposed, 'ok');
+  return ch.uuid;
+}
+/**
+ * Master.gs — read/write the Leads master by header name.
+ * Writes happen ONLY from an approval (Approvals.gs) and only to the columns in cfg.master.writableHeaders.
+ * Formula cells are never written. If required headers are missing, all writes stop (AppError 'schema').
+ */
+
+var FIELD_HEADER = {
+  master_id: 'Venue ID', name_th: 'Venue', name_en: 'Venue (English)', region: 'City', projects: 'Projects',
+  industry: 'Industry', environment_type: 'Environment type', task_types: 'Task types', op_status: 'Status',
+  lead: 'Lead (our side)', contact: 'Venue contact', address: 'Address', maps_url: 'Google Maps',
+  example_tasks: 'Example tasks', notes: 'Notes'
+};
+
+function masterCfg_() {
+  var c = cfg_().master || {};
+  return {
+    headerRow: c.headerRow || 4,
+    tabs: c.tabs || ['Bangkok', 'UBON', 'SNO'],
+    optionalTabs: c.optionalTabs || [],
+    writable: c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
+      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes']
+  };
+}
+
+/** Read one master tab. Returns { sh, idx:{header:colIndex0}, lastCol, rows:[{row, id, cells:{header:value}, formulas:{header:bool}}], lastIdRow } */
+function readMasterTab_(tab) {
+  var mc = masterCfg_();
+  var sh = ss_('MASTER').getSheetByName(tab);
+  if (!sh) throw new AppError('schema', 'Leads master tab "' + tab + '" not found');
+  var lastCol = sh.getLastColumn(), lastRow = sh.getLastRow();
+  var head = sh.getRange(mc.headerRow, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
+  var idx = {};
+  head.forEach(function (h, i) { if (h && idx[h] === undefined) idx[h] = i; });
+  var missing = Object.keys(FIELD_HEADER).map(function (k) { return FIELD_HEADER[k]; }).filter(function (h) { return idx[h] === undefined; });
+  if (missing.length) throw new AppError('schema', 'Leads master "' + tab + '" is missing columns: ' + missing.join(', '));
+  var out = { tab: tab, sh: sh, idx: idx, head: head, lastCol: lastCol, rows: [], lastIdRow: mc.headerRow };
+  var n = lastRow - mc.headerRow;
+  if (n > 0) {
+    var rng = sh.getRange(mc.headerRow + 1, 1, n, lastCol);
+    var vals = rng.getDisplayValues(), forms = rng.getFormulas();
+    for (var r = 0; r < n; r++) {
+      var id = String(vals[r][idx['Venue ID']] || '').trim();
+      if (!id) continue;
+      var cells = {}, f = {};
+      head.forEach(function (h, i) { if (h) { cells[h] = vals[r][i]; f[h] = !!forms[r][i]; } });
+      out.rows.push({ row: mc.headerRow + 1 + r, id: id, cells: cells, formulas: f });
+      out.lastIdRow = mc.headerRow + 1 + r;
+    }
+  }
+  return out;
+}
+
+function readMasterAll_() {
+  var mc = masterCfg_(), book = ss_('MASTER');
+  var tabs = mc.tabs.concat(mc.optionalTabs.filter(function (t) { return !!book.getSheetByName(t); }));
+  return tabs.map(readMasterTab_);
+}
+
+/** Master row -> app field values. */
+function masterToFields_(cells) {
+  var c = cfg_(), out = {};
+  Object.keys(FIELD_HEADER).forEach(function (f) { out[f] = CORE.clean(cells[FIELD_HEADER[f]]); });
+  out.projects = projectsFromCell_(out.projects, c);
+  if (/^map \(search\)$/i.test(out.maps_url) || !CORE.isSafeUrl(out.maps_url)) out.maps_url = '';
+  return out;
+}
+/** "Grape, Guava, Rose" -> "grape,guava" (managed only) */
+function projectsFromCell_(cell, c) {
+  var toks = String(cell || '').split(/\s*,\s*/).map(function (t) { return t.toLowerCase(); });
+  return c.projects.filter(function (p) { return toks.indexOf(String(p.masterToken || p.label).toLowerCase()) >= 0; })
+    .map(function (p) { return p.key; }).join(',');
+}
+function projectTokens_(keys, c) {
+  return c.projects.filter(function (p) { return keys.indexOf(p.key) >= 0; }).map(function (p) { return p.masterToken || p.label; });
+}
+
+/** Write a set of {header:value} into a master row, skipping formula cells and non-writable headers. */
+function writeMasterCells_(mt, row, values, formulas) {
+  var mc = masterCfg_(), written = {};
+  Object.keys(values).forEach(function (h) {
+    if (mc.writable.indexOf(h) < 0) throw new AppError('config', 'Column not writable: ' + h);
+    if (mt.idx[h] === undefined) throw new AppError('schema', 'Missing column ' + h);
+    if (formulas && formulas[h]) return;   // never overwrite a formula
+    mt.sh.getRange(row, mt.idx[h] + 1).setValue(CORE.sheetSafe(String(values[h])));
+    written[h] = values[h];
+  });
+  return written;
+}
+
+/**
+ * Append a new venue row after the last row with a Venue ID.
+ * Copies the template row (formats, data validation, formulas), then clears its plain values and writes ours.
+ */
+function appendMasterRow_(mt, values) {
+  var mc = masterCfg_();
+  var tmpl = mt.lastIdRow > mc.headerRow ? mt.lastIdRow : null;
+  var newRow;
+  var firstRowFree = !tmpl && mt.sh.getLastRow() >= mc.headerRow + 1 &&
+    !String(mt.sh.getRange(mc.headerRow + 1, mt.idx['Venue ID'] + 1).getValue()).trim();
+  if (firstRowFree) {
+    newRow = mc.headerRow + 1;   // empty template row left by addOtherProvincesTab()
+  } else if (tmpl) {
+    mt.sh.insertRowAfter(tmpl);
+    newRow = tmpl + 1;
+    mt.sh.getRange(tmpl, 1, 1, mt.lastCol).copyTo(mt.sh.getRange(newRow, 1, 1, mt.lastCol));
+  } else {
+    newRow = mc.headerRow + 1;
+  }
+  var rng = mt.sh.getRange(newRow, 1, 1, mt.lastCol);
+  var forms = rng.getFormulas()[0];
+  var row = forms.map(function (f) { return f || ''; });
+  Object.keys(values).forEach(function (h) {
+    if (mc.writable.indexOf(h) < 0) throw new AppError('config', 'Column not writable: ' + h);
+    var i = mt.idx[h];
+    if (i === undefined) throw new AppError('schema', 'Missing column ' + h);
+    if (!forms[i]) row[i] = CORE.sheetSafe(String(values[h]));
+  });
+  rng.setValues([row]);
+  SpreadsheetApp.flush();
+  return newRow;
+}
+
+function findMasterRow_(id, tabsData) {
+  for (var t = 0; t < tabsData.length; t++) {
+    for (var r = 0; r < tabsData[t].rows.length; r++) if (tabsData[t].rows[r].id === id) return { mt: tabsData[t], rec: tabsData[t].rows[r] };
+  }
+  return null;
+}
+/**
+ * Approvals.gs — review queue and approve/reject.
+ * Change status: pending -> approving -> approved | failed (retryable) ; pending -> rejected
+ */
+
+function contributorsMap_() {
+  var m = {};
+  new Tbl('ADMIN', 'Users').all().forEach(function (u) { m[u.line_user_id] = u.nickname || u.display_name || 'unknown'; });
+  return m;
+}
+
+function listReview_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.VENUE_APPROVER });
+  var c = cfg_();
+  var open = new Tbl('DB', 'Changes').filter(function (x) { return ['pending', 'failed', 'approving'].indexOf(x.status) >= 0; });
+  var V = new Tbl('DB', 'Venues'), T = new Tbl('DB', 'VenueTasks');
+  var names = contributorsMap_();
+  var tabs = null, masterErr = '';
+  try { tabs = readMasterAll_(); } catch (e) { masterErr = e.message; }
+  var items = open.map(function (ch) {
+    var v = V.find('uuid', ch.venue_uuid);
+    var p = JSON.parse(ch.proposed_json || '{}'), base = JSON.parse(ch.base_json || '{}');
+    var current = null, conflicts = [];
+    if (v && v.master_id && tabs) {
+      var hit = findMasterRow_(v.master_id, tabs);
+      if (hit) { current = masterToFields_(hit.rec.cells); conflicts = changeConflicts_(p, base, current); }
+    }
+    return {
+      changeId: ch.uuid, kind: ch.kind, status: ch.status, error: ch.error, createdAt: ch.created_at, by: names[ch.created_by] || '',
+      contributors: p._contributors || [], venue: v ? venueOut_(v) : null, proposed: p, base: base, current: current, conflicts: conflicts,
+      version: Number(ch.version) || 1,
+      tasks: v ? T.filter(function (t) { return t.venue_uuid === v.uuid && String(t.active) !== 'FALSE'; })
+        .map(function (t) { return { project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot }; }) : [],
+      duplicates: v && ch.kind === 'new' ? CORE.duplicateCandidates(venueOut_(v), V.filter(function (x) { return x.approval_status === 'approved'; }).map(venueOut_), c.duplicateRadiusM || 150) : []
+    };
+  });
+  return { items: items, masterError: masterErr, statuses: c.statuses };
+}
+
+/** Field conflicts between what the proposer saw (base) and the master now. Projects compare managed tokens only. */
+function changeConflicts_(p, base, current) {
+  var fields = Object.keys(p).filter(function (k) { return MASTER_FIELDS.indexOf(k) >= 0 && base[k] !== undefined; });
+  var out = [];
+  fields.forEach(function (f) {
+    var b = f === 'projects' ? [].concat(base[f]).sort().join(',') : base[f];
+    var cur = f === 'projects' ? String(current.projects).split(',').filter(Boolean).sort().join(',') : current[f];
+    if (!CORE.sameVal(b, cur)) out.push({ field: f, base: String(b), current: String(cur) });
+  });
+  return out;
+}
+
+/** body: { submissionId, changeId, decision:'approve'|'reject', reason?, opStatus?, overwrite? } */
+function decideChange_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.VENUE_APPROVER });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub);
+  if (prior) return prior;
+  var c = cfg_();
+  if (b.opStatus && c.statuses.indexOf(b.opStatus) < 0) throw new AppError('invalid', 'Unknown status');
+  var reason = CORE.clean(b.reason, 300);
+  if (b.decision === 'reject' && !reason) throw new AppError('invalid', 'A reason is required to reject');
+
+  return withLock_(function () {
+    var Ch = new Tbl('DB', 'Changes'), V = new Tbl('DB', 'Venues');
+    var ch = Ch.find('uuid', CORE.clean(b.changeId, 40));
+    if (!ch) throw new AppError('not_found', 'Change not found');
+    if (ch.status === 'approved' || ch.status === 'rejected') {
+      var done = { ok: true, already: ch.status, changeId: ch.uuid };
+      idemPut_(b.submissionId, me.sub, 'decideChange', done);
+      return done;
+    }
+    if (b.expectVersion && Number(b.expectVersion) !== Number(ch.version)) {
+      throw new AppError('conflict', 'This item changed while you were reviewing. Reload.');
+    }
+    var v = V.find('uuid', ch.venue_uuid);
+    if (!v) throw new AppError('not_found', 'Venue not found');
+    var now = CORE.nowIso(), result;
+
+    if (b.decision === 'reject') {
+      Ch.update(ch, { status: 'rejected', decision_reason: reason, decided_by: me.sub, decided_at: now });
+      V.update(v, ch.kind === 'new'
+        ? { approval_status: 'rejected', pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 }
+        : { pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 });
+      audit_(me.sub, 'change.reject', 'change', ch.uuid, null, { reason: reason }, 'ok');
+      result = { ok: true, changeId: ch.uuid, status: 'rejected' };
+    } else if (b.decision === 'approve') {
+      try {
+        result = approve_(ch, v, b, me, now, c, Ch, V);
+      } catch (err) {
+        if (err instanceof AppError && (err.code === 'conflict' || err.code === 'duplicate_master')) throw err;   // nothing written
+        Ch.update(ch, { status: 'failed', error: String(err.message).slice(0, 500), attempts: (Number(ch.attempts) || 0) + 1 });
+        audit_(me.sub, 'change.approve', 'change', ch.uuid, null, null, 'failed: ' + err.message);
+        health_('last_approval_error', { at: now, change: ch.uuid, msg: String(err.message).slice(0, 300) });
+        throw err;
+      }
+    } else throw new AppError('invalid', 'decision must be approve or reject');
+
+    idemPut_(b.submissionId, me.sub, 'decideChange', result);
+    return result;
+  }, 30000);
+}
+
+function approve_(ch, v, b, me, now, c, Ch, V) {
+  var p = JSON.parse(ch.proposed_json || '{}'), base = JSON.parse(ch.base_json || '{}');
+  var tabs = readMasterAll_();   // fresh read right before writing
+  var managedTokens = c.projects.map(function (x) { return x.masterToken || x.label; });
+  var who = me.nickname || me.display_name;
+  var noteLine = function (txt) { return '[App ' + now.slice(0, 10) + ' ' + ((p._contributors || [])[0] || '') + '] ' + txt; };
+  var status = b.opStatus || p.op_status || '';
+
+  if (ch.kind === 'new') {
+    var region = (c.regionMap || []).filter(function (r) { return r.en === v.region; })[0];
+    if (!region || !region.tab || !region.prefix) throw new AppError('config', 'No master tab/prefix set for region "' + v.region + '". Ask the admin to set it in RegionMap.');
+    var mt = tabs.filter(function (t) { return t.tab === region.tab; })[0];
+    if (!mt) throw new AppError('config', 'The Leads master has no "' + region.tab + '" tab yet. Ask the admin to run addOtherProvincesTab() (needs the venue owner\'s OK).');
+
+    // retry after a partial failure: the row may already be there
+    var existing = ch.target_master_id ? findMasterRow_(ch.target_master_id, tabs) : null;
+    if (existing && CORE.norm(existing.rec.cells['Venue']) === CORE.norm(v.name_th || v.name_en)) {
+      return finalizeNew_(ch, v, existing.rec.id, existing.mt.tab, masterToFields_(existing.rec.cells), me, now, Ch, V);
+    }
+    if (!b.overwrite) {   // same venue already typed into the master by hand?
+      var dup = [];
+      tabs.forEach(function (t) { t.rows.forEach(function (r) {
+        if ((v.name_th && CORE.norm(r.cells['Venue']) === CORE.norm(v.name_th)) || (v.name_en && CORE.norm(r.cells['Venue (English)']) === CORE.norm(v.name_en))) dup.push(r.id);
+      }); });
+      if (dup.length) throw new AppError('duplicate_master', 'A venue with this name is already in the Leads master: ' + dup.join(', '), { ids: dup });
+    }
+    var allIds = []; tabs.forEach(function (t) { t.rows.forEach(function (r) { allIds.push(r.id); }); });
+    var newId = CORE.nextVenueId(allIds, region.prefix);
+    Ch.update(ch, { status: 'approving', target_master_id: newId, target_tab: region.tab, attempts: (Number(ch.attempts) || 0) + 1, error: '' });
+
+    var tasks = new Tbl('DB', 'VenueTasks').filter(function (t) { return t.venue_uuid === v.uuid && String(t.active) !== 'FALSE'; });
+    var vals = {};
+    vals['Venue ID'] = newId;
+    vals['Venue'] = v.name_th || v.name_en;
+    vals['Venue (English)'] = v.name_en || '';
+    vals['City'] = v.region;
+    vals['Projects'] = CORE.mergeProjects('', projectTokens_(String(v.projects).split(',').filter(Boolean), c), managedTokens);
+    vals['Industry'] = v.industry || '';
+    vals['Environment type'] = v.environment_type || '';
+    vals['Task types'] = CORE.unionList('', tasks.map(function (t) { return t.task_type; }));
+    vals['Status'] = status || c.defaultStatus;
+    vals['Lead (our side)'] = v.lead || '';
+    vals['Venue contact'] = v.contact || '';
+    vals['Address'] = v.address || '';
+    vals['Google Maps'] = v.maps_url || (v.lat !== '' ? 'https://maps.google.com/?q=' + v.lat + ',' + v.lng : '');
+    vals['Example tasks'] = CORE.appendTasks('', tasks.map(function (t) { return t.task_name; }));
+    vals['Notes'] = p.notes_add ? noteLine(p.notes_add) : '';
+    Object.keys(vals).forEach(function (k) { if (vals[k] === '') delete vals[k]; });
+    appendMasterRow_(mt, vals);
+    audit_(me.sub, 'master.append', 'master_row', newId, null, vals, 'ok');
+    var fresh = findMasterRow_(newId, [readMasterTab_(region.tab)]);
+    if (!fresh) throw new AppError('server', 'Row written but not found on re-read; retry approval');
+    return finalizeNew_(ch, v, newId, region.tab, masterToFields_(fresh.rec.cells), me, now, Ch, V);
+  }
+
+  // ---- update an existing master venue ----
+  if (!v.master_id) throw new AppError('invalid', 'Venue has no Venue ID');
+  var hit = findMasterRow_(v.master_id, tabs);
+  if (!hit) throw new AppError('not_in_master', v.master_id + ' is no longer in the Leads master');
+  var cur = masterToFields_(hit.rec.cells);
+  var confl = changeConflicts_(p, base, cur);
+  if (confl.length && !b.overwrite) throw new AppError('conflict', 'The Leads master was edited after this was proposed', { conflicts: confl });
+
+  var cells = hit.rec.cells, w = {};
+  MASTER_FIELDS.forEach(function (f) {
+    if (p[f] === undefined || f === 'op_status') return;
+    if (f === 'projects') w['Projects'] = CORE.mergeProjects(cells['Projects'], projectTokens_(p.projects, c), managedTokens);
+    else w[FIELD_HEADER[f]] = p[f];
+  });
+  if (status) w['Status'] = status;
+  if (p.task_types_add) w['Task types'] = CORE.unionList(cells['Task types'], p.task_types_add);
+  if (p.example_tasks_add) w['Example tasks'] = CORE.appendTasks(cells['Example tasks'], p.example_tasks_add);
+  if (p.notes_add) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + noteLine(p.notes_add);
+  Object.keys(w).forEach(function (h) { if (CORE.sameVal(w[h], cells[h])) delete w[h]; });
+
+  Ch.update(ch, { status: 'approving', target_master_id: v.master_id, target_tab: hit.mt.tab, attempts: (Number(ch.attempts) || 0) + 1, error: '' });
+  var before = {}; Object.keys(w).forEach(function (h) { before[h] = cells[h]; });
+  var written = writeMasterCells_(hit.mt, hit.rec.row, w, hit.rec.formulas);
+  SpreadsheetApp.flush();
+  audit_(me.sub, 'master.update', 'master_row', v.master_id, before, written, 'ok');
+
+  var after = masterToFields_(findMasterRow_(v.master_id, [readMasterTab_(hit.mt.tab)]).rec.cells);
+  var patch = { pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1, master_synced_at: now };
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f]; });
+  V.update(v, patch);
+  Ch.update(ch, { status: 'approved', decided_by: me.sub, decided_at: now, error: '' });
+  audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: v.master_id }, 'ok');
+  return { ok: true, changeId: ch.uuid, status: 'approved', masterId: v.master_id, written: Object.keys(written) };
+}
+
+function finalizeNew_(ch, v, newId, tab, fields, me, now, Ch, V) {
+  var patch = { master_id: newId, master_tab: tab, approval_status: 'approved', pending_change: '', in_master: true,
+    master_synced_at: now, updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 };
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f]; });
+  V.update(v, patch);
+  Ch.update(ch, { status: 'approved', target_master_id: newId, target_tab: tab, decided_by: me.sub, decided_at: now, error: '' });
+  audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: newId, tab: tab }, 'ok');
+  return { ok: true, changeId: ch.uuid, status: 'approved', masterId: newId };
+}
+/**
+ * Sync.gs — every 15 min: copy the Leads master into DB/Venues, resolve Maps links, record health.
+ * Never deletes: a venue missing from the master is flagged in_master = FALSE.
+ * If the master can't be read or its schema changed, nothing is updated (last good data stays).
+ */
+
+function syncJob() {
+  var t0 = Date.now();
+  try {
+    var r = withLock_(function () { return syncMaster_(); }, 60000);
+    var links = resolvePendingLinks_(t0);
+    health_('last_sync_ok', CORE.nowIso());
+    health_('last_sync_stats', { venuesFromMaster: r.seen, added: r.added, updated: r.updated, missing: r.missing, linksResolved: links.resolved, linksFailed: links.failed, ms: Date.now() - t0 });
+    health_('sync_error', '');
+  } catch (e) {
+    health_('sync_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 300) });
+    console.error('sync failed: ' + (e.stack || e));
+  }
+  try {
+    var pend = new Tbl('DB', 'Changes').filter(function (x) { return ['pending', 'failed', 'approving'].indexOf(x.status) >= 0; });
+    health_('pending_changes', { pending: pend.filter(function (x) { return x.status === 'pending'; }).length, failed: pend.filter(function (x) { return x.status !== 'pending'; }).length });
+    health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
+  } catch (e2) { }
+}
+
+function syncNowApi_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.ADMIN });
+  syncJob();
+  audit_(me.sub, 'sync.manual', 'system', '', null, null, 'ok');
+  return { health: healthAll_() };
+}
+
+function syncMaster_() {
+  var tabs = readMasterAll_();   // throws on schema change -> nothing written
+  var V = new Tbl('DB', 'Venues'), now = CORE.nowIso();
+  var byId = {};
+  V.all().forEach(function (v) { if (v.master_id) byId[v.master_id] = v; });
+  var seen = {}, added = 0, updated = 0, missing = 0, count = 0;
+  tabs.forEach(function (mt) {
+    mt.rows.forEach(function (r) {
+      count++;
+      if (seen[r.id]) { console.warn('Duplicate Venue ID in master: ' + r.id); return; }
+      seen[r.id] = 1;
+      var f = masterToFields_(r.cells);
+      var v = byId[r.id];
+      if (!v) {
+        V.insert({
+          uuid: CORE.uuid(), master_id: r.id, master_tab: mt.tab, name_th: f.name_th, name_en: f.name_en, region: f.region,
+          projects: f.projects, industry: f.industry, environment_type: f.environment_type, task_types: f.task_types,
+          example_tasks: f.example_tasks, op_status: f.op_status, approval_status: 'approved', pending_change: '', lead: f.lead,
+          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, lat: '', lng: '', gps_source: '',
+          gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false, link_state: '', link_attempts: 0, link_checked_url: '',
+          in_master: true, master_synced_at: now, created_by: 'sync', created_at: now, updated_by: 'sync', updated_at: now, version: 1
+        });
+        added++;
+        return;
+      }
+      var patch = {}, changed = false;
+      ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'task_types', 'example_tasks', 'op_status', 'lead', 'contact', 'address', 'maps_url', 'notes']
+        .forEach(function (k) { if (String(v[k]) !== String(f[k])) { patch[k] = f[k]; changed = true; } });
+      if (v.master_tab !== mt.tab) { patch.master_tab = mt.tab; changed = true; }
+      if (String(v.in_master) === 'FALSE' || v.in_master === false) { patch.in_master = true; changed = true; }
+      if (changed) {
+        patch.version = (Number(v.version) || 1) + 1; patch.updated_by = 'sync'; patch.updated_at = now; patch.master_synced_at = now;
+        V.update(v, patch); updated++;
+      }
+    });
+  });
+  V.all().forEach(function (v) {
+    if (v.master_id && !seen[v.master_id] && !(String(v.in_master) === 'FALSE' || v.in_master === false)) {
+      V.update(v, { in_master: false, updated_by: 'sync', updated_at: now, version: (Number(v.version) || 1) + 1 });
+      audit_('sync', 'venue.missing_in_master', 'venue', v.uuid, { master_id: v.master_id }, null, 'flagged');
+      missing++;
+    }
+  });
+  return { seen: count, added: added, updated: updated, missing: missing };
+}
+
+/** Resolve Maps links for venues with no coordinates. Max N per run, each link at most 3 tries, never re-tried once invalid. */
+function resolvePendingLinks_(t0) {
+  var V = new Tbl('DB', 'Venues'), resolved = 0, failed = 0, budgetMs = 4 * 60 * 1000;
+  var todo = V.filter(function (v) {
+    if (v.lat !== '' || !v.maps_url || !CORE.isSafeUrl(v.maps_url)) return false;
+    if (v.link_checked_url === v.maps_url && (v.link_state === 'invalid' || Number(v.link_attempts) >= 3)) return false;
+    return true;
+  }).slice(0, 25);
+  todo.forEach(function (v) {
+    if (Date.now() - t0 > budgetMs) return;
+    var attempts = v.link_checked_url === v.maps_url ? (Number(v.link_attempts) || 0) + 1 : 1;
+    var r = resolveMapUrl_(v.maps_url);
+    withLock_(function () {
+      var cur = new Tbl('DB', 'Venues').find('uuid', v.uuid);
+      if (!cur || cur.lat !== '') return;   // someone captured GPS meanwhile
+      var patch = { link_state: r.state, link_attempts: attempts, link_checked_url: v.maps_url };
+      if (r.coords) {
+        patch.lat = r.coords.lat; patch.lng = r.coords.lng; patch.gps_source = 'link'; patch.gps_accuracy_m = '';
+        patch.gps_at = CORE.nowIso(); patch.gps_by = 'sync'; patch.gps_verified = false; patch.version = (Number(cur.version) || 1) + 1;
+        audit_('sync', 'venue.gps', 'venue', cur.uuid, null, { source: 'link', lat: r.coords.lat, lng: r.coords.lng }, 'ok');
+        resolved++;
+      } else failed++;
+      new Tbl('DB', 'Venues').update(cur, patch);
+    }, 20000);
+  });
+  return { resolved: resolved, failed: failed };
+}
+/**
+ * Maps.gs — follow Google Maps short links safely and extract coordinates.
+ * Only https, only allow-listed Google hosts, at most 5 redirects, response bodies capped at 300 KB.
+ * Returns { coords:{lat,lng}|null, state:'ok'|'no_coords'|'blocked_host'|'error'|'too_many_redirects' }.
+ */
+function resolveMapUrl_(url) {
+  var direct = CORE.coordsFromUrl(url);
+  if (direct) return { coords: direct, state: 'ok' };
+  var cur = url;
+  for (var hop = 0; hop < 5; hop++) {
+    if (!CORE.isSafeUrl(cur) || !CORE.isAllowedMapUrl(cur)) return { coords: null, state: 'blocked_host' };
+    var res;
+    try {
+      res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true, validateHttpsCertificates: true,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GripperVenues/1.0)' } });
+    } catch (e) { return { coords: null, state: 'error' }; }
+    var code = res.getResponseCode();
+    if (code >= 300 && code < 400) {
+      var h = res.getAllHeaders(), loc = h.Location || h.location;
+      if (Array.isArray(loc)) loc = loc[0];
+      if (!loc) return { coords: null, state: 'error' };
+      if (/^\//.test(loc)) loc = 'https://' + CORE.hostOf(cur) + loc;
+      var c1 = CORE.coordsFromUrl(loc);
+      if (c1) return { coords: c1, state: 'ok' };
+      cur = loc;
+      continue;
+    }
+    if (code === 200) {
+      var body = res.getContentText().slice(0, 300000);
+      var c2 = CORE.coordsFromUrl(body.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/) ? body.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/)[0] : '') ||
+        CORE.coordsFromUrl((body.match(/@-?\d{1,2}\.\d{4,},-?\d{1,3}\.\d{4,}/) || [''])[0]);
+      return c2 ? { coords: c2, state: 'ok' } : { coords: null, state: 'no_coords' };
+    }
+    return { coords: null, state: code === 404 ? 'invalid' : 'error' };
+  }
+  return { coords: null, state: 'too_many_redirects' };
+}
+/**
+ * Admin.gs — staff access (request / approve / disable), backups.
+ * Roles: staff, user_approver (activates staff), venue_approver (approves venues), admin (everything, grants roles).
+ */
+
+function requestAccess_(b) {
+  var me = caller_(b.idToken);
+  if (me.status === 'active') return { status: 'active' };
+  if (me.status === 'disabled') throw new AppError('forbidden', 'This account is disabled. Contact your supervisor.');
+  var nick = CORE.clean(b.nickname, 30);
+  if (nick.length < 1) throw new AppError('invalid', 'Nickname required', { errors: [{ field: 'nickname', code: 'required' }] });
+  var keys = cfg_().projects.map(function (p) { return p.key; });
+  var want = (Array.isArray(b.projects) ? b.projects : []).map(function (p) { return String(p).toLowerCase(); })
+    .filter(function (p) { return p === 'all' || keys.indexOf(p) >= 0; });
+  return withLock_(function () {
+    var U = new Tbl('ADMIN', 'Users'), r = U.find('line_user_id', me.sub), now = CORE.nowIso();
+    var rec = { display_name: me.display_name, nickname: nick, notes: 'requested: ' + (want.join(',') || '-') };
+    if (r) U.update(r, rec);
+    else U.insert({ line_user_id: me.sub, display_name: rec.display_name, nickname: nick, roles: 'staff', projects: '', status: 'requested',
+      requested_at: now, decided_by: '', decided_at: '', last_seen_at: now, notes: rec.notes });
+    userFlush_(me.sub);
+    audit_(me.sub, 'user.request', 'user', me.sub, null, { nickname: nick, projects: want }, 'ok');
+    return { status: 'requested' };
+  });
+}
+
+function listUsers_(b) {
+  caller_(b.idToken, { needActive: true, role: ROLES.USER_APPROVER });
+  var order = { requested: 0, active: 1, disabled: 2 };
+  var rows = new Tbl('ADMIN', 'Users').all().map(function (u) {
+    return { line_user_id: u.line_user_id, nickname: u.nickname, display_name: u.display_name, roles: String(u.roles || ''), projects: String(u.projects || ''),
+      status: String(u.status || '').toLowerCase(), requested_at: u.requested_at, last_seen_at: u.last_seen_at, notes: u.notes };
+  }).sort(function (a, b) { return (order[a.status] || 9) - (order[b.status] || 9) || String(b.requested_at).localeCompare(String(a.requested_at)); });
+  return { users: rows };
+}
+
+/** body: { submissionId, lineUserId, userAction:'approve'|'disable'|'reactivate'|'update', projects:[...], roles:[...] } */
+function decideUser_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.USER_APPROVER });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub);
+  if (prior) return prior;
+  var isAdmin = hasRole_(me, ROLES.ADMIN);
+  var keys = cfg_().projects.map(function (p) { return p.key; }).concat(['all']);
+  return withLock_(function () {
+    var U = new Tbl('ADMIN', 'Users'), r = U.find('line_user_id', CORE.clean(b.lineUserId, 64));
+    if (!r) throw new AppError('not_found', 'User not found');
+    if (r.line_user_id === me.sub && !isAdmin) throw new AppError('forbidden', 'You cannot change your own access');
+    var curRoles = String(r.roles || '').toLowerCase().split(/\s*,\s*/).filter(Boolean);
+    if (!isAdmin && curRoles.some(function (x) { return x !== ROLES.STAFF; })) throw new AppError('forbidden', 'Only an admin can change approvers');
+    var patch = { decided_by: me.sub, decided_at: CORE.nowIso() };
+    if (b.projects) {
+      var pr = b.projects.map(function (p) { return String(p).toLowerCase(); }).filter(function (p) { return keys.indexOf(p) >= 0; });
+      if (!pr.length && b.userAction !== 'disable') throw new AppError('invalid', 'Pick at least one project');
+      patch.projects = pr.join(',');
+    }
+    if (b.roles) {
+      var valid = [ROLES.STAFF, ROLES.USER_APPROVER, ROLES.VENUE_APPROVER, ROLES.ADMIN];
+      var roles = b.roles.map(function (x) { return String(x).toLowerCase(); }).filter(function (x) { return valid.indexOf(x) >= 0; });
+      if (roles.some(function (x) { return x !== ROLES.STAFF; }) && !isAdmin) throw new AppError('forbidden', 'Only an admin can grant approver roles');
+      patch.roles = (roles.length ? roles : [ROLES.STAFF]).join(',');
+    }
+    var act = String(b.userAction || '');
+    if (act === 'approve' || act === 'reactivate') patch.status = 'active';
+    else if (act === 'disable') patch.status = 'disabled';
+    else if (act !== 'update') throw new AppError('invalid', 'Unknown action');
+    if (patch.status === 'active' && !(patch.projects || r.projects)) throw new AppError('invalid', 'Pick at least one project');
+    var before = { status: r.status, roles: r.roles, projects: r.projects };
+    U.update(r, patch);
+    userFlush_(r.line_user_id);
+    audit_(me.sub, 'user.' + act, 'user', r.line_user_id, before, { status: r.status, roles: r.roles, projects: r.projects }, 'ok');
+    var out = { ok: true, user: { line_user_id: r.line_user_id, status: r.status, roles: r.roles, projects: r.projects } };
+    idemPut_(b.submissionId, me.sub, 'decideUser', out);
+    return out;
+  });
+}
+
+/** Daily: copy DB and ADMIN into the backup folder, keep the newest N, prune old idempotency rows. */
+function backupJob() {
+  var props = PropertiesService.getScriptProperties();
+  var folderId = props.getProperty('BACKUP_FOLDER_ID');
+  if (!folderId) { health_('backup_error', 'BACKUP_FOLDER_ID not set'); return; }
+  var folder = DriveApp.getFolderById(folderId), stamp = CORE.nowIso().slice(0, 16).replace(/[:T]/g, '-');
+  ['DB_ID', 'ADMIN_ID'].forEach(function (k) {
+    DriveApp.getFileById(props.getProperty(k)).makeCopy('backup ' + k.replace('_ID', '') + ' ' + stamp, folder);
+  });
+  var keep = (cfg_().backupKeep || 14) * 2, files = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (/^backup (DB|ADMIN) /.test(f.getName())) files.push(f); }
+  files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  files.slice(keep).forEach(function (f) { f.setTrashed(true); });
+  pruneSubmissions_(30);
+  health_('last_backup_ok', CORE.nowIso());
+}
+
+function pruneSubmissions_(days) {
+  withLock_(function () {
+    var sh = ss_('ADMIN').getSheetByName('Submissions'), n = sh.getLastRow() - 1;
+    if (n < 1) return;
+    var cutoff = CORE.nowIso(new Date(Date.now() - days * 86400000));
+    var vals = sh.getRange(2, 1, n, SCHEMA.ADMIN.Submissions.length).getValues();
+    var keepRows = vals.filter(function (r) { return String(r[4]) >= cutoff; });
+    if (keepRows.length === vals.length) return;
+    sh.getRange(2, 1, n, vals[0].length).clearContent();
+    if (keepRows.length) sh.getRange(2, 1, keepRows.length, vals[0].length).setValues(keepRows);
+  }, 60000);
+}
+/**
+ * Setup.gs — run once from the Apps Script editor (as the owner account).
+ *   1. Set Script Properties: MASTER_ID (use a COPY of the Leads master for testing), LINE_CHANNEL_ID, BACKUP_FOLDER_ID.
+ *   2. Run setup(). It creates the DB and ADMIN spreadsheets (if DB_ID / ADMIN_ID are not set), tabs, headers,
+ *      plain-text formatting, seed config, and the 15-min sync + daily backup triggers.
+ *   3. Deploy > New deployment > Web app: Execute as Me, Who has access: Anyone. Put the URL in web/config.js.
+ * Safe to re-run: existing tabs/rows are kept; missing tabs and config keys are added.
+ */
+
+var PROVINCES = [
+  ['กรุงเทพมหานคร', 'Bangkok', 'Bangkok', 'BKK', 1], ['สมุทรสาคร', 'Samut Sakhon', 'Bangkok', 'BKK', 2],
+  ['อุบลราชธานี', 'Ubon Ratchathani', 'UBON', 'UBN', 3], ['สกลนคร', 'Sakon Nakhon', 'SNO', 'SKN', 4],
+  ['นนทบุรี', 'Nonthaburi', 'Bangkok', 'BKK', 10], ['ปทุมธานี', 'Pathum Thani', 'Bangkok', 'BKK', 10],
+  ['สมุทรปราการ', 'Samut Prakan', 'Bangkok', 'BKK', 10], ['นครปฐม', 'Nakhon Pathom', 'Bangkok', 'BKK', 10],
+  ['อำนาจเจริญ', 'Amnat Charoen'], ['อ่างทอง', 'Ang Thong'], ['บึงกาฬ', 'Bueng Kan'], ['บุรีรัมย์', 'Buriram'],
+  ['ฉะเชิงเทรา', 'Chachoengsao'], ['ชัยนาท', 'Chai Nat'], ['ชัยภูมิ', 'Chaiyaphum'], ['จันทบุรี', 'Chanthaburi'],
+  ['เชียงใหม่', 'Chiang Mai'], ['เชียงราย', 'Chiang Rai'], ['ชลบุรี', 'Chonburi'], ['ชุมพร', 'Chumphon'],
+  ['กาฬสินธุ์', 'Kalasin'], ['กำแพงเพชร', 'Kamphaeng Phet'], ['กาญจนบุรี', 'Kanchanaburi'], ['ขอนแก่น', 'Khon Kaen'],
+  ['กระบี่', 'Krabi'], ['ลำปาง', 'Lampang'], ['ลำพูน', 'Lamphun'], ['เลย', 'Loei'], ['ลพบุรี', 'Lopburi'],
+  ['แม่ฮ่องสอน', 'Mae Hong Son'], ['มหาสารคาม', 'Maha Sarakham'], ['มุกดาหาร', 'Mukdahan'], ['นครนายก', 'Nakhon Nayok'],
+  ['นครพนม', 'Nakhon Phanom'], ['นครราชสีมา', 'Nakhon Ratchasima'], ['นครสวรรค์', 'Nakhon Sawan'],
+  ['นครศรีธรรมราช', 'Nakhon Si Thammarat'], ['น่าน', 'Nan'], ['นราธิวาส', 'Narathiwat'], ['หนองบัวลำภู', 'Nong Bua Lamphu'],
+  ['หนองคาย', 'Nong Khai'], ['ปัตตานี', 'Pattani'], ['พังงา', 'Phang Nga'], ['พัทลุง', 'Phatthalung'], ['พะเยา', 'Phayao'],
+  ['เพชรบูรณ์', 'Phetchabun'], ['เพชรบุรี', 'Phetchaburi'], ['พิจิตร', 'Phichit'], ['พิษณุโลก', 'Phitsanulok'],
+  ['พระนครศรีอยุธยา', 'Phra Nakhon Si Ayutthaya'], ['แพร่', 'Phrae'], ['ภูเก็ต', 'Phuket'], ['ปราจีนบุรี', 'Prachinburi'],
+  ['ประจวบคีรีขันธ์', 'Prachuap Khiri Khan'], ['ระนอง', 'Ranong'], ['ราชบุรี', 'Ratchaburi'], ['ระยอง', 'Rayong'],
+  ['ร้อยเอ็ด', 'Roi Et'], ['สระแก้ว', 'Sa Kaeo'], ['สมุทรสงคราม', 'Samut Songkhram'], ['สระบุรี', 'Saraburi'], ['สตูล', 'Satun'],
+  ['สิงห์บุรี', 'Sing Buri'], ['ศรีสะเกษ', 'Sisaket'], ['สงขลา', 'Songkhla'], ['สุโขทัย', 'Sukhothai'], ['สุพรรณบุรี', 'Suphan Buri'],
+  ['สุราษฎร์ธานี', 'Surat Thani'], ['สุรินทร์', 'Surin'], ['ตาก', 'Tak'], ['ตรัง', 'Trang'], ['ตราด', 'Trat'],
+  ['อุดรธานี', 'Udon Thani'], ['อุทัยธานี', 'Uthai Thani'], ['อุตรดิตถ์', 'Uttaradit'], ['ยะลา', 'Yala'], ['ยโสธร', 'Yasothon']
+];
+
+var SEED_CONFIG = {
+  projects: [
+    { key: 'guava', label: 'Guava', masterToken: 'Guava', color: '#1D9E75', regions: ['Bangkok', 'Samut Sakhon', 'Ubon Ratchathani', 'Sakon Nakhon'] },
+    { key: 'grape', label: 'Grape', masterToken: 'Grape', color: '#7F77DD', regions: ['Bangkok', 'Samut Sakhon'] },
+    { key: 'rose', label: 'Rose', masterToken: 'Rose', color: '#D4537E', regions: ['Bangkok', 'Ubon Ratchathani'] }
+  ],
+  taskTypes: ['Packing and bagging', 'Labelling', 'Sorting and grading', 'Folding', 'Assembly and fastening', 'Inspection',
+    'Cleaning and wiping', 'Stocking and shelving', 'Picking orders', 'Counting and inventory', 'Weighing', 'Checkout', 'Loading and moving'],
+  statuses: ['TBC', 'Shortlisted', 'OK to go in', 'Contract pending', 'Scheduled', 'Active', 'Filmed', 'Dropped'],
+  environmentTypes: ['Real environment, real task', 'Real environment, staged task'],
+  defaultStatus: 'TBC',
+  master: { headerRow: 4, tabs: ['Bangkok', 'UBON', 'SNO'], optionalTabs: ['Other provinces'] },
+  reviewerMention: '',
+  staleAfterMin: 45, hereRadiusM: 200, duplicateRadiusM: 150, verifiedAccuracyM: 100, backupKeep: 14, minClientVersion: ''
+};
+
+function setup() {
+  var props = PropertiesService.getScriptProperties();
+  ['MASTER_ID', 'LINE_CHANNEL_ID'].forEach(function (k) { if (!props.getProperty(k)) throw new Error('Set Script Property ' + k + ' first'); });
+  ['DB', 'ADMIN'].forEach(function (which) {
+    var key = which + '_ID';
+    if (!props.getProperty(key)) {
+      var ss = SpreadsheetApp.create(which === 'DB' ? 'Gripper Venues DB' : 'Gripper Venues ADMIN (restricted)');
+      ss.setSpreadsheetTimeZone('Asia/Bangkok');
+      props.setProperty(key, ss.getId());
+    }
+    var book = SpreadsheetApp.openById(props.getProperty(key));
+    Object.keys(SCHEMA[which]).forEach(function (tab) {
+      var sh = book.getSheetByName(tab) || book.insertSheet(tab);
+      var cols = SCHEMA[which][tab];
+      if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@');   // plain text: no date/number auto-conversion
+      if (which === 'DB') {
+        var prot = sh.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0] || sh.protect();
+        prot.setDescription('Written by the Gripper Venues app. Edit venues in the app, not here.').setWarningOnly(true);
+      }
+    });
+    var s1 = book.getSheetByName('Sheet1'); if (s1 && book.getSheets().length > 1) book.deleteSheet(s1);
+  });
+  _ssCache = {};
+  var C = new Tbl('ADMIN', 'Config'), have = {};
+  C.all().forEach(function (r) { have[r.key] = 1; });
+  Object.keys(SEED_CONFIG).forEach(function (k) { if (!have[k]) C.insert({ key: k, value: JSON.stringify(SEED_CONFIG[k]), notes: '' }); });
+  var R = new Tbl('ADMIN', 'RegionMap');
+  if (!R.all().length) PROVINCES.forEach(function (p) { R.insert({ province_th: p[0], province_en: p[1], master_tab: p[2] || 'Other provinces', id_prefix: p[3] || 'OTH', sort: p[4] || 50 }); });
+  cfgFlush_();
+
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (['syncJob', 'backupJob'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncJob').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('backupJob').timeBased().atHour(2).everyDays(1).inTimezone('Asia/Bangkok').create();
+  Logger.log('DB: ' + props.getProperty('DB_ID') + '\nADMIN: ' + props.getProperty('ADMIN_ID'));
+}
+
+/** After you open the app once (your row appears in ADMIN/Users as "requested"), run this with your nickname to make yourself admin. */
+function makeAdmin(nickname) {
+  var U = new Tbl('ADMIN', 'Users'), r = U.filter(function (u) { return u.nickname === nickname; })[0];
+  if (!r) throw new Error('No user with nickname ' + nickname);
+  U.update(r, { status: 'active', roles: 'admin,staff', projects: 'all', decided_by: 'setup', decided_at: CORE.nowIso() });
+  userFlush_(r.line_user_id);
+  audit_('setup', 'user.make_admin', 'user', r.line_user_id, null, { nickname: nickname }, 'ok');
+}
+
+/**
+ * Adds an "Other provinces" tab to the Leads master (for venues outside Bangkok area / Ubon / Sakon), copying the
+ * SNO tab's layout: title rows, header row, formats and validation, no venue rows. Run on the TEST COPY first;
+ * on the real master only with the venue owner's OK. Safe to re-run (does nothing if the tab exists).
+ */
+function addOtherProvincesTab() {
+  var book = ss_('MASTER');
+  if (book.getSheetByName('Other provinces')) return 'exists';
+  var src = book.getSheetByName('SNO');
+  var sh = src.copyTo(book).setName('Other provinces');
+  var head = masterCfg_().headerRow, last = sh.getLastRow();
+  if (last > head + 1) sh.deleteRows(head + 2, last - head - 1);   // keep one template row (formulas/format) ...
+  if (last > head) {                                               // ... but clear its plain values
+    var rng = sh.getRange(head + 1, 1, 1, sh.getLastColumn()), f = rng.getFormulas()[0];
+    rng.setValues([f.map(function (x) { return x || ''; })]);
+  }
+  sh.getRange(1, 1).setValue('Other provinces venues');
+  audit_('setup', 'master.add_tab', 'master_tab', 'Other provinces', null, null, 'ok');
+  return 'created';
+}

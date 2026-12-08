@@ -1,0 +1,274 @@
+// End-to-end backend test against mocked Google services. Run: node tests/backend.test.js
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const { makeEnv } = require('./gas-mock');
+
+const HEAD = ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type', 'Task types', 'Status', 'Lead (our side)',
+  'Venue contact', 'Address', 'Google Maps', 'Operators allowed (max)', 'Guava operators', 'Grape operators', 'Target hours', 'Rose planned hours',
+  'Venue fee (THB)', 'Fee basis', 'Total payment to venue (THB)', 'Start date', 'End date', 'Days', 'Hours per day', 'Max operator-hours',
+  'Example tasks', 'Tasks as originally listed', 'Rose environment ID', 'Notes'];
+const COL = h => HEAD.indexOf(h) + 1;
+
+function buildMaster(env) {
+  const book = env.addBook('Leads master COPY');
+  book.sheets = [];
+  const mk = (tab, rows) => {
+    const sh = book.insertSheet(tab);
+    sh._set(1, 1, tab + ' venues'); sh._set(2, 1, 'One row per venue.');
+    HEAD.forEach((h, i) => sh._set(4, i + 1, h));
+    rows.forEach((r, k) => {
+      const row = 5 + k;
+      HEAD.forEach((h, i) => { if (r[h] !== undefined) sh._set(row, i + 1, r[h]); });
+      sh._set(row, COL('Total payment to venue (THB)'), `=S${row}*Q${row}`);
+      sh._set(row, COL('Days'), `=W${row}-V${row}+1`);
+    });
+    return sh;
+  };
+  const bkk = [];
+  for (let i = 1; i <= 19; i++) bkk.push({ 'Venue ID': 'BKK-' + String(i).padStart(2, '0'), 'Venue': 'Venue ' + i, 'City': 'Bangkok', 'Status': 'TBC' });
+  Object.assign(bkk[1], { 'Venue': 'Demo Mart', 'Venue (English)': 'Demo Mart', 'Projects': 'Grape, Guava, Rose', 'Venue contact': 'K.Demo 0800000000',
+    'Google Maps': 'https://maps.app.goo.gl/DemoLink123', 'Task types': 'Packing and bagging, Labelling', 'Example tasks': 'Packing; demo labelling', 'Notes': 'Demo note', 'Status': 'Active' });
+  Object.assign(bkk[4], { 'Venue': 'ร้านกรองตัวอย่าง', 'Venue (English)': 'Demo Filter', 'Projects': 'Grape, Guava, Rose', 'Google Maps': 'Map (search)' });
+  bkk.push({ 'Venue ID': 'WH-01', 'Venue': 'โกดังตัวอย่าง 1', 'City': 'Samut Sakhon', 'Projects': 'Grape', 'Status': 'Contract pending' });
+  bkk.push({ 'Venue ID': 'WH-02', 'Venue': 'โกดังตัวอย่าง 2', 'City': 'Samut Sakhon', 'Projects': 'Guava', 'Status': 'Contract pending' });
+  const shB = mk('Bangkok', bkk);
+  mk('UBON', [{ 'Venue ID': 'UBN-01', 'Venue': 'ร้านวัสดุตัวอย่าง', 'Venue (English)': 'Demo supply', 'City': 'Ubon Ratchathani', 'Status': 'OK to go in' }]);
+  mk('SNO', [{ 'Venue ID': 'SKN-01', 'Venue': 'Demo nails', 'City': 'Sakon Nakhon', 'Status': 'OK to go in' }]);
+  return { book, shB };
+}
+
+const env = makeEnv({ urlMap: {
+  'https://maps.app.goo.gl/DemoLink123': { redirect: 'https://www.google.com/maps/place/Choice+Mart/@13.9100,100.4000,17z/data=!3d13.91012!4d100.40034' }
+} });
+const master = buildMaster(env);
+env.props.MASTER_ID = master.book.id;
+env.props.LINE_CHANNEL_ID = '2011743278';
+
+const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
+}
+const call = (body) => { const s = JSON.stringify(body); return JSON.parse(ctx.doPost({ postData: { contents: s, length: s.length } }).s); };
+const uuid = () => require('crypto').randomUUID();
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+const user = (tok, sub, name) => { env.tokens[tok] = { sub, name }; return tok; };
+const ADMIN1 = user('tk-admin1', 'Uadmin1', 'Admin1'), STAFF1 = user('tk-staff1', 'Ustaff1', 'Staff1'), APPROVER1 = user('tk-approver1', 'Uapprover1', 'Approver1'), SUPER1 = user('tk-super1', 'Usuper1', 'Super1');
+const bkkCell = (row, h) => master.shB._get(row, COL(h));
+const findRow = (id) => { for (let r = 5; r <= master.shB.getLastRow(); r++) if (bkkCell(r, 'Venue ID').v === id) return r; return 0; };
+
+t('setup creates DB and ADMIN', () => {
+  ctx.setup();
+  assert.ok(env.props.DB_ID && env.props.ADMIN_ID);
+  assert.ok(env.books[env.props.ADMIN_ID].getSheetByName('Users'));
+});
+
+t('forged and unknown tokens', () => {
+  assert.strictEqual(call({ action: 'bootstrap', idToken: 'forged' }).code, 'auth');
+  assert.strictEqual(call({ action: 'nope', idToken: ADMIN1 }).code, 'bad_request');
+  const r = call({ action: 'bootstrap', idToken: ADMIN1 });
+  assert.strictEqual(r.me.status, 'new');
+  assert.strictEqual(r.config.taskTypes, undefined, 'no config before approval');
+});
+
+t('access request -> no data until approved', () => {
+  for (const [tk, nick] of [[ADMIN1, 'Admin1'], [STAFF1, 'Staff1'], [APPROVER1, 'Approver1'], [SUPER1, 'Super1']]) assert.strictEqual(call({ action: 'requestAccess', idToken: tk, nickname: nick, projects: ['grape'] }).status, 'requested');
+  assert.strictEqual(call({ action: 'listVenues', idToken: STAFF1 }).code, 'forbidden');
+  ctx.makeAdmin('Admin1');
+  assert.strictEqual(call({ action: 'bootstrap', idToken: ADMIN1 }).me.status, 'active');
+});
+
+t('roles: only admin grants approver roles; user_approver activates staff', () => {
+  let r;
+  r = callDecide(ADMIN1, 'Usuper1', 'approve', ['all'], ['staff', 'user_approver']);
+  assert.ok(r.ok, JSON.stringify(r));
+  r = callDecide(SUPER1, 'Uapprover1', 'approve', ['all'], ['staff', 'venue_approver']);
+  assert.strictEqual(r.code, 'forbidden', 'Super1 cannot grant approver role');
+  assert.ok(callDecide(SUPER1, 'Ustaff1', 'approve', ['grape']).ok, 'Super1 activates staff');
+  assert.ok(callDecide(ADMIN1, 'Uapprover1', 'approve', ['all'], ['staff', 'venue_approver']).ok);
+  assert.strictEqual(callDecide(SUPER1, 'Usuper1', 'disable').code, 'forbidden', 'no self change');
+});
+function callDecide(tk, sub, act, projects, roles) {
+  return call({ action: 'decideUser', idToken: tk, submissionId: uuid(), lineUserId: sub, userAction: act, projects, roles });
+}
+
+t('sync copies master, resolves short link, skips "Map (search)"', () => {
+  ctx.syncJob();
+  const v = call({ action: 'listVenues', idToken: ADMIN1 }).venues;
+  assert.strictEqual(v.length, 23);
+  const cm = v.find(x => x.master_id === 'BKK-02');
+  assert.deepStrictEqual(cm.projects.sort(), ['grape', 'guava', 'rose']);
+  assert.strictEqual(cm.lat, 13.91012); assert.strictEqual(cm.gps_source, 'link'); assert.strictEqual(cm.gps_verified, false);
+  assert.strictEqual(v.find(x => x.master_id === 'BKK-05').maps_url, '');
+  const staff1Sees = call({ action: 'listVenues', idToken: STAFF1 }).venues;
+  assert.ok(!staff1Sees.find(x => x.master_id === 'UBN-01'), 'grape user does not see Ubon');
+  assert.ok(staff1Sees.find(x => x.master_id === 'BKK-01'), 'grape user sees unassigned Bangkok venue');
+});
+
+const T1 = { project: 'grape', task_type: 'Folding', name: 'Folding boxes', posture: 'standing', movement: 'stationary', spot: 'Back room' };
+let newVenue, sub1 = uuid();
+t('submit new venue: duplicate guard, idempotent retry', () => {
+  let r = call({ action: 'submitVenue', idToken: STAFF1, submissionId: uuid(), venue: { name_en: 'Demo filter', region: 'Bangkok', projects: ['grape'] }, tasks: [] });
+  assert.strictEqual(r.code, 'duplicate');
+  const body = { action: 'submitVenue', idToken: STAFF1, submissionId: sub1,
+    venue: { name_th: '=IMPORTXML("http://x")', name_en: 'Box Shop', region: 'Bangkok', projects: ['grape'], contact: '+66 81 111 2222' },
+    tasks: [T1], gps: { lat: 13.70001, lng: 100.60001, source: 'gps', accuracy: 12 } };
+  r = call(body);
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.strictEqual(r.venue.approval_status, 'pending_new');
+  assert.strictEqual(r.venue.gps_verified, true);
+  const again = call(body);
+  assert.strictEqual(again.venue.uuid, r.venue.uuid, 'same result on retry');
+  const db = env.books[env.props.DB_ID];
+  assert.strictEqual(db.getSheetByName('Venues').getLastRow() - 1, 24, 'no duplicate row');
+  assert.strictEqual(db.getSheetByName('VenueTasks').getLastRow() - 1, 1);
+  const nameCell = db.getSheetByName('Venues')._get(25, 4);
+  assert.strictEqual(nameCell.raw, '\'=IMPORTXML("http://x")', 'formula injection neutralised');
+  newVenue = r.venue;
+  assert.strictEqual(call({ action: 'submissionStatus', idToken: STAFF1, submissionId: sub1 }).found, true);
+  assert.strictEqual(call({ action: 'submissionStatus', idToken: APPROVER1, submissionId: sub1 }).code, 'bad_request', 'other user cannot read it');
+});
+
+t('pending venue visible on map, staff cannot review', () => {
+  assert.ok(call({ action: 'listVenues', idToken: STAFF1 }).venues.find(v => v.uuid === newVenue.uuid && v.pending));
+  assert.strictEqual(call({ action: 'listReview', idToken: STAFF1 }).code, 'forbidden');
+});
+
+let changeNew;
+t('approve new venue -> master row with next ID, formulas kept', () => {
+  const rv = call({ action: 'listReview', idToken: APPROVER1 });
+  assert.ok(rv.ok, JSON.stringify(rv));
+  changeNew = rv.items.find(i => i.kind === 'new');
+  const lastBefore = master.shB.getLastRow();
+  const r = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: changeNew.changeId, decision: 'approve', opStatus: 'OK to go in' });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.strictEqual(r.masterId, 'BKK-20');
+  const row = findRow('BKK-20');
+  assert.strictEqual(row, findRow('WH-02') + 1, 'inserted after last ID row');
+  assert.strictEqual(master.shB.getLastRow(), lastBefore + 1);
+  assert.strictEqual(bkkCell(row, 'Total payment to venue (THB)').f, `=S${row}*Q${row}`, 'formula initialised for new row');
+  assert.strictEqual(bkkCell(row, 'Projects').v, 'Grape');
+  assert.strictEqual(bkkCell(row, 'Status').v, 'OK to go in');
+  assert.strictEqual(bkkCell(row, 'Task types').v, 'Folding');
+  assert.strictEqual(bkkCell(row, 'Example tasks').v, 'Folding boxes');
+  assert.strictEqual(bkkCell(row, 'Venue contact').raw, "'+66 81 111 2222");
+  assert.strictEqual(bkkCell(row, 'Lead (our side)').v, 'Staff1');
+  assert.strictEqual(bkkCell(row, 'Google Maps').v, 'https://maps.google.com/?q=13.70001,100.60001');
+  assert.strictEqual(bkkCell(row, 'Notes').v, '');
+  assert.strictEqual(bkkCell(findRow('WH-02'), 'Venue').v, 'โกดังตัวอย่าง 2', 'neighbour untouched');
+  const again = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: changeNew.changeId, decision: 'approve' });
+  assert.strictEqual(again.already, 'approved');
+  assert.ok(!findRow('BKK-21'), 'no second row');
+  const v = call({ action: 'listVenues', idToken: STAFF1 }).venues.find(x => x.uuid === newVenue.uuid);
+  assert.strictEqual(v.master_id, 'BKK-20'); assert.strictEqual(v.approval_status, 'approved'); assert.strictEqual(v.uuid, newVenue.uuid, 'uuid permanent');
+});
+
+t('update with conflicting manual master edit; projects keep Rose and Guava', () => {
+  ctx.syncJob();
+  const cm = call({ action: 'listVenues', idToken: STAFF1 }).venues.find(x => x.master_id === 'BKK-02');
+  const r = call({ action: 'submitVenue', idToken: STAFF1, submissionId: uuid(), venueUuid: cm.uuid, baseVersion: cm.version,
+    venue: Object.assign({}, cm, { contact: 'K.Demo 080-000-0001 (new)', projects: ['grape'] }), tasks: [T1] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const stale = call({ action: 'submitVenue', idToken: STAFF1, submissionId: uuid(), venueUuid: cm.uuid, baseVersion: cm.version, venue: cm, tasks: [] });
+  assert.strictEqual(stale.code, 'conflict', 'stale version rejected');
+  master.shB._set(findRow('BKK-02'), COL('Venue contact'), 'Approver1 typed this');
+  const item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.master_id === 'BKK-02');
+  assert.deepStrictEqual(item.conflicts.map(c => c.field), ['contact']);
+  let d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve' });
+  assert.strictEqual(d.code, 'conflict');
+  assert.strictEqual(bkkCell(findRow('BKK-02'), 'Venue contact').v, 'Approver1 typed this', 'nothing written on conflict');
+  d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve', overwrite: true });
+  assert.ok(d.ok, JSON.stringify(d));
+  const row = findRow('BKK-02');
+  assert.strictEqual(bkkCell(row, 'Venue contact').v, 'K.Demo 080-000-0001 (new)');
+  assert.strictEqual(bkkCell(row, 'Projects').v, 'Grape, Guava, Rose', 'Guava (not Staff1\'s project) and Rose kept');
+  assert.strictEqual(bkkCell(row, 'Task types').v, 'Packing and bagging, Labelling, Folding');
+  assert.strictEqual(bkkCell(row, 'Example tasks').v, 'Packing; demo labelling; Folding boxes');
+  assert.strictEqual(bkkCell(row, 'Notes').v, 'Demo note');
+  assert.strictEqual(bkkCell(row, 'Total payment to venue (THB)').f, `=S${row}*Q${row}`, 'formula untouched');
+});
+
+t('reject new venue hides it from the map, keeps audit', () => {
+  const r = call({ action: 'submitVenue', idToken: STAFF1, submissionId: uuid(), venue: { name_th: 'ร้านทดสอบ', region: 'Samut Sakhon', projects: ['grape'] }, tasks: [] });
+  const item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.uuid === r.venue.uuid);
+  assert.strictEqual(call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'reject' }).code, 'invalid', 'reason required');
+  assert.ok(call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'reject', reason: 'Test entry' }).ok);
+  assert.ok(!call({ action: 'listVenues', idToken: STAFF1 }).venues.find(v => v.uuid === r.venue.uuid));
+  assert.ok(call({ action: 'listVenues', idToken: APPROVER1, includeRejected: true }).venues.find(v => v.uuid === r.venue.uuid));
+});
+
+t('partial approval failure then retry: no duplicate master row', () => {
+  const r = call({ action: 'submitVenue', idToken: STAFF1, submissionId: uuid(), venue: { name_th: 'ร้านรีทราย', region: 'Bangkok', projects: ['grape'] }, tasks: [] });
+  const item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.uuid === r.venue.uuid);
+  env.failNext.flush = 1;   // the flush right after writing the row throws
+  const d1 = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve' });
+  assert.strictEqual(d1.ok, false);
+  assert.ok(findRow('BKK-21'), 'row was written before the failure');
+  const failed = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.changeId === item.changeId);
+  assert.strictEqual(failed.status, 'failed');
+  const d2 = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve' });
+  assert.ok(d2.ok, JSON.stringify(d2));
+  assert.strictEqual(d2.masterId, 'BKK-21');
+  assert.ok(!findRow('BKK-22'), 'retry reused the row');
+});
+
+t('region without master tab blocks approval clearly', () => {
+  const r = call({ action: 'submitVenue', idToken: ADMIN1, submissionId: uuid(), venue: { name_th: 'ร้านเชียงใหม่', region: 'Chiang Mai', projects: ['guava'] }, tasks: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.uuid === r.venue.uuid);
+  const d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve' });
+  assert.strictEqual(d.code, 'config', 'no Other provinces tab yet');
+  assert.strictEqual(ctx.addOtherProvincesTab(), 'created');
+  const oth = master.book.getSheetByName('Other provinces');
+  assert.strictEqual(oth._get(4, 1).v, 'Venue ID', 'header copied');
+  assert.strictEqual(oth._get(5, 1).v, '', 'no SNO venue copied');
+  const d2 = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve' });
+  assert.ok(d2.ok, JSON.stringify(d2));
+  assert.strictEqual(d2.masterId, 'OTH-01');
+  assert.strictEqual(oth._get(5, COL('City')).v, 'Chiang Mai');
+  assert.strictEqual(oth._get(5, COL('Total payment to venue (THB)')).f, '=S5*Q5', 'formula kept on first row');
+  ctx.syncJob();
+  assert.ok(call({ action: 'listVenues', idToken: ADMIN1 }).venues.find(v => v.master_id === 'OTH-01'), 'optional tab synced');
+});
+
+t('"All" on a venue tags every project in the master', () => {
+  const r = call({ action: 'submitVenue', idToken: ADMIN1, submissionId: uuid(), venue: { name_th: 'ร้านทุกโปรเจกต์', region: 'Nonthaburi', projects: ['guava', 'grape', 'rose'] }, tasks: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.uuid === r.venue.uuid);
+  const d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: item.changeId, decision: 'approve' });
+  assert.strictEqual(d.masterId, 'BKK-22');
+  assert.strictEqual(bkkCell(findRow('BKK-22'), 'Projects').v, 'Grape, Guava, Rose');
+});
+
+t('schema change stops sync and approvals; last good data kept', () => {
+  master.shB._set(4, COL('Venue contact'), 'Contact person');
+  ctx.syncJob();
+  const h = call({ action: 'syncNow', idToken: ADMIN1 }).health;
+  assert.ok(String(h.sync_error.value).includes('missing columns'));
+  assert.strictEqual(call({ action: 'listVenues', idToken: STAFF1 }).venues.find(v => v.master_id === 'BKK-02').contact, 'K.Demo 080-000-0001 (new)');
+  master.shB._set(4, COL('Venue contact'), 'Venue contact');
+  ctx.syncJob();
+  assert.strictEqual(call({ action: 'syncNow', idToken: ADMIN1 }).health.sync_error.value, '');
+});
+
+t('missing master row is flagged, not deleted', () => {
+  const row = findRow('BKK-19');
+  master.shB._set(row, 1, '');
+  ctx.syncJob();
+  const v = call({ action: 'listVenues', idToken: ADMIN1 }).venues.find(x => x.master_id === 'BKK-19');
+  assert.ok(v && v.in_master === false);
+  master.shB._set(row, 1, 'BKK-19');
+});
+
+t('disable revokes access immediately; expired token rejected', () => {
+  assert.ok(callDecide(SUPER1, 'Ustaff1', 'disable').ok);
+  assert.strictEqual(call({ action: 'listVenues', idToken: STAFF1 }).code, 'forbidden');
+  env.tokens['tk-old'] = { sub: 'Ustaff1', name: 'Staff1', expIn: -10 };
+  assert.strictEqual(call({ action: 'bootstrap', idToken: 'tk-old' }).code, 'auth');
+});
+
+t('no tokens stored anywhere', () => {
+  const dump = JSON.stringify(Object.values(env.books).map(b => b.sheets.map(s => s.cells)));
+  ['tk-admin1', 'tk-staff1', 'tk-approver1', 'tk-super1'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
+  assert.strictEqual(env.errors.filter(e => /tk-/.test(e)).length, 0);
+});
+
+console.log(`\n${n} backend tests passed`);
