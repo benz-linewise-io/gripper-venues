@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5 — 2026-12-08
+- Thai text revised by the team; app name "Gripper Venues" in both languages.
+- Form: essentials first (name, project, province, GPS, tasks); paste-link/pin and optional fields folded away; no duplicate title.
+- Map refits after data loads unless the user moved it; "My location" is the first filter pill; wider search on phones (sign-out on desktop only).
+- GPS wording: "ได้รับพิกัดแล้ว" when captured, "บันทึกพิกัดแล้ว" only after the server saved it.
+- Edit conflict: everything typed is kept, and the other person's changes are listed before saving again.
+- Sign-up wait text no longer promises approval on the first day.
+
 ## 0.1.4 — 2026-12-08
 - Map screen redone in the Orange layout: slim green bar (project picker, search, TH|EN, help), one thin row of filter pills, fixed map, and only the list scrolls. Compact numbered cards that open in place; numbered pins match the list.
 - Picking a province, project, status, task type or search zooms the map to those venues ("Show all" button too).

@@ -142,3 +142,12 @@ h3.sec { margin: 12px 10px 0; font-size: 14px; color: var(--mut); }
   main.mapmode #map { height: auto; max-height: none; border-bottom: 0; border-right: 1px solid var(--bd); }
   .tour { align-items: center; }
 }
+
+@media (max-width: 599px) {
+  #outBtn { display: none !important; }
+  .bar select.ib { max-width: 92px; }
+  .lang button { padding: 0 7px; }
+  .bar .ib { min-width: 32px; padding: 0 7px; }
+}
+.sbox { min-width: 90px; }
+details > summary { list-style: none; color: var(--blue); } details > summary::-webkit-details-marker { display: none; } details > summary::before { content: '▸ '; } details[open] > summary::before { content: '▾ '; }

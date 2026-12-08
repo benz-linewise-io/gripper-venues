@@ -84,7 +84,7 @@
     const active = S.me && S.me.status === 'active' && S.config;
     const projOpts = active ? ['all'].concat(S.me.projects) : [];
     $('projSel').innerHTML = projOpts.map(p => `<option value="${p}" ${S.project === p ? 'selected' : ''}>${esc(p === 'all' ? t('allProjects') : projLabel(p))}</option>`).join('');
-    $('projSel').classList.toggle('hide', !active || projOpts.length < 2);
+    $('projSel').classList.toggle('hide', !active || projOpts.length < 2 || S.view !== 'map');
     $('projSel').onchange = e => { S.project = e.target.value; try { sessionStorage.setItem('gv_p', S.project); } catch (x) { } if (S.view === 'map') drawList(true); };
     const mid = $('barMid');
     if (active && S.view === 'map') {
@@ -136,12 +136,12 @@
   // ---------------- first-time walkthrough ----------------
   const TOUR = {
     th: [
-      ['🗺️ ดูร้านบนแผนที่', 'ร้านทั้งหมดอยู่บนแผนที่และรายการด้านล่าง เลื่อนรายการได้ แผนที่อยู่กับที่ แตะร้านเพื่อดูรายละเอียดและกดนำทาง', 'map'],
-      ['🔎 เลือกโปรเจกต์และจังหวัด', 'ใช้ปุ่มด้านบนเลือกโปรเจกต์ จังหวัด สถานะ หรือประเภทงาน แผนที่จะซูมไปที่ร้านเหล่านั้นให้อัตโนมัติ', 'filter'],
-      ['📍 ยืนอยู่ที่ร้าน แล้วบันทึกพิกัด', 'ไปที่แท็บ "เพิ่มร้าน" ใส่ชื่อร้าน แล้วกด "ใช้ตำแหน่งปัจจุบัน" ขณะยืนอยู่ที่ร้าน', 'gps'],
-      ['✋ บอกว่าถ่ายงานอะไรได้', 'เพิ่มงาน เลือกประเภทงาน แล้วเลือก ยืน/นั่ง และ อยู่กับที่/เดินไปมา', 'task'],
-      ['✅ กดบันทึก ระบบส่งเข้ากลุ่มให้', 'เมื่อบันทึกแล้ว สรุปจะถูกส่งเข้ากลุ่ม LINE และผู้อนุมัติจะตรวจให้ ถ้าเปิดจากคอมพิวเตอร์ ให้กดคัดลอกข้อความ', 'line'],
-      ['🌐 เปลี่ยนภาษาได้ตลอด', 'กดปุ่ม TH | EN ด้านบนขวา และกด ? เพื่อดูคำแนะนำนี้อีกครั้ง', 'lang']
+      ['🗺️ ค้นหาสถานที่บนแผนที่', 'ดูสถานที่บนแผนที่หรือจากรายการด้านล่าง แตะสถานที่เพื่อดูรายละเอียดหรือกดนำทาง สถานที่ที่ยังไม่มีพิกัดจะอยู่ในรายการเท่านั้น', 'map'],
+      ['🔎 เลือกโปรเจกต์และจังหวัด', 'ใช้ตัวกรองด้านบนเพื่อเลือกโปรเจกต์ จังหวัด สถานะ หรือประเภทงานที่ต้องการ แผนที่จะแสดงสถานที่ตามที่เลือก', 'filter'],
+      ['📍 บันทึกพิกัดเมื่อถึงสถานที่จริง', 'ไปที่แท็บ "เพิ่มสถานที่" กรอกชื่อสถานที่ แล้วกด "ใช้ตำแหน่งปัจจุบัน" เมื่อคุณอยู่ที่สถานที่นั้น', 'gps'],
+      ['✋ ระบุงานที่สามารถถ่ายได้', 'กด "เพิ่มงาน" เลือกประเภทงาน ระบุชื่องาน แล้วเลือกว่าทำงานในท่ายืนหรือนั่ง และอยู่กับที่หรือเดินเคลื่อนที่', 'task'],
+      ['✅ บันทึกข้อมูลและแจ้งทีม', 'เมื่อบันทึกสำเร็จ ระบบจะส่งข้อมูลเข้ากลุ่ม LINE หากส่งอัตโนมัติไม่ได้ ให้กด "คัดลอกข้อความ" แล้วนำไปส่งในกลุ่ม ข้อมูลที่ต้องอนุมัติจะถูกส่งให้ผู้อนุมัติตรวจสอบ', 'line'],
+      ['🌐 เปลี่ยนภาษาได้ตลอดเวลา', 'กดปุ่ม TH / EN ที่มุมขวาบนเพื่อเปลี่ยนภาษา หรือกดปุ่ม ? เพื่อดูวิธีใช้งานอีกครั้ง', 'lang']
     ],
     en: [
       ['🗺️ Venues on the map', 'Every venue is on the map and in the list below. The map stays put while the list scrolls. Tap a venue for details and directions.', 'map'],
@@ -229,7 +229,7 @@
     S.offline = false; S.venues = r.venues; S.tasks = r.tasks; S.catalog = r.catalog; S.sync = r.sync || S.sync;
     ls.set('gv_data_v1:' + S.sub, { me: S.me, config: S.config, venues: S.venues, tasks: S.tasks, catalog: S.catalog, sync: S.sync, at: Date.now() });
     renderSync();
-    if (S.view === 'map') { if (S.map && $('map')) drawList(!had); else renderMap(); }
+    if (S.view === 'map') { if (S.map && $('map')) drawList(!S.userMoved && !S.selected); else renderMap(); }
     return true;
   }
   async function countReview() {
@@ -309,11 +309,11 @@
       const regions = [...new Set(S.venues.map(v => v.region).filter(Boolean))].sort();
       const sel = (id, label, opts, cur) => `<select class="pill ${cur ? 'on' : ''}" id="${id}" aria-label="${esc(label)}"><option value="">${esc(label)}</option>${opts.map(o => `<option value="${esc(o)}" ${cur === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       m.innerHTML = `<div class="sub">
+          <button type="button" class="pill me" id="locBtn">📍 ${esc(S.pos ? t('nearMe') : t('useMyLocation'))}</button>
           ${sel('fRegion', t('anyRegion'), regions, S.filters.region)}
           ${sel('fStatus', t('anyStatus'), S.config.statuses || [], S.filters.status)}
           ${sel('fType', t('anyTask'), S.config.taskTypes || [], S.filters.type)}
           <button type="button" class="pill ${S.filters.noGps ? 'on' : ''}" id="fNoGps">⌀ ${esc(t('noGps'))}</button>
-          <button type="button" class="pill me" id="locBtn">📍 ${esc(S.pos ? t('nearMe') : t('useMyLocation'))}</button>
           <span class="sync" id="syncNote"></span></div>
         <div id="map"></div>
         <div class="scroll" id="scroll"><div id="hereBox"></div><div id="list"></div><div class="count" id="cnt"></div><div class="count">${esc(t('distNote'))}</div></div>`;
@@ -325,6 +325,7 @@
       S.map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(S.map);
       S.layer = L.layerGroup().addTo(S.map);
+      S.userMoved = false; S.map.on('dragstart', () => { S.userMoved = true; });
       const Fit = L.Control.extend({ options: { position: 'topright' }, onAdd: () => { const b = L.DomUtil.create('button', 'fitb'); b.type = 'button'; b.textContent = t('showAll'); L.DomEvent.on(b, 'click', ev => { L.DomEvent.stop(ev); drawList(true); }); return b; } });
       S.map.addControl(new Fit());
       if (!S.pos && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => { });
@@ -438,7 +439,7 @@
       const body = { submissionId: uuid(), venueUuid: v.uuid, baseVersion: v.version, venue: venuePayload(v), tasks: [], gps };
       msg.textContent = t('saving');
       const r = await submitWithConfirm(body);
-      if (r.ok) { msg.textContent = t('gpsOk', gps.accuracy, gps.accuracy <= 100); await refreshData(); }
+      if (r.ok) { msg.textContent = t('gpsSaved', gps.accuracy); await refreshData(); }
       else msg.textContent = errText(r);
     }, () => { msg.textContent = t('gpsDenied'); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   }
@@ -475,7 +476,7 @@
     const lastRegion = ls.get('gv_region', '');
     const projDefRegion = ((S.config.projects.find(p => p.key === defP[0]) || {}).regions || [])[0] || 'Bangkok';
     if (!v) return { venueUuid: '', baseVersion: 0, f: { name_th: '', name_en: '', region: lastRegion || projDefRegion, projects: defP, industry: '', environment_type: '', op_status: S.config.defaultStatus || 'TBC', contact: '', address: '', maps_url: '', notes: '' }, tasks: [], gps: null, submissionId: '', errors: {} };
-    return { venueUuid: v.uuid, baseVersion: v.version, f: Object.assign(venuePayload(v), { notes: '' }), origNotes: v.notes, tasks: venueTasks(v).map(tk => Object.assign({}, tk)), gps: null, submissionId: '', errors: {}, masterId: v.master_id, pendingNew: v.approval_status === 'pending_new' };
+    return { venueUuid: v.uuid, baseVersion: v.version, base: venuePayload(v), f: Object.assign(venuePayload(v), { notes: '' }), origNotes: v.notes, tasks: venueTasks(v).map(tk => Object.assign({}, tk)), gps: null, submissionId: '', errors: {}, masterId: v.master_id, pendingNew: v.approval_status === 'pending_new' };
   }
   function renderForm() {
     const target = S.editTarget ? S.venues.find(v => v.uuid === S.editTarget) : null;
@@ -492,29 +493,39 @@
     const allOn = myP.length > 1 && myP.every(p => f.projects.includes(p));
     const err = k => E.errors[k] ? ' err' : '';
     const industries = [...new Set(S.venues.map(v => v.industry).filter(Boolean))].sort();
-    m.innerHTML = `<div class="formwrap"><div class="card">
-      <h2 style="margin:0">${esc(target ? t('editVenue') : t('newVenue'))}</h2>${target ? `<div class="muted small">${esc(target.master_id || t('pending'))}</div>` : ''}
-      ${S.draftNote ? `<div class="warnbox">${esc(t('draftRestored'))} <button class="chip" id="discard">${esc(t('discardDraft'))}</button></div>` : ''}
+    const sec = (n, txt) => `<div class="small" style="font-weight:800;color:var(--g-dk);margin:2px 0 4px">${n} · ${esc(txt)}</div>`;
+    m.innerHTML = `<div class="formwrap">
+      ${target ? `<div class="card small"><b>${esc(target.master_id || t('pending'))}</b> · ${esc(vName(target))}</div>` : ''}
+      ${S.draftNote ? `<div class="card warnbox" style="margin:8px">${esc(t('draftRestored'))} <button class="chip" id="discard">${esc(t('discardDraft'))}</button></div>` : ''}
+      <div class="card">${sec(1, t('secVenue'))}
       <label class="f" for="name_th">${esc(t('nameTh'))} *</label><input class="in${err('name_th')}" id="name_th" maxlength="120" value="${esc(f.name_th)}">
-      <label class="f" for="name_en">${esc(t('nameEn'))}</label><input class="in" id="name_en" maxlength="120" value="${esc(f.name_en)}">
       <label class="f">${esc(t('project'))} *</label><div class="row${err('projects')}" id="pChips">
         ${myP.map(p => `<button type="button" class="chip ${f.projects.includes(p) && !allOn ? 'on' : ''}" data-p="${p}">${esc(projLabel(p))}</button>`).join('')}
         ${myP.length > 1 ? `<button type="button" class="chip ${allOn ? 'on' : ''}" data-p="__all">${esc(t('all'))}</button>` : ''}</div>
       ${E.errors.projects ? `<div class="errtxt">${esc(t('req'))}</div>` : ''}
       <label class="f" for="region">${esc(t('region'))} *</label><select class="in${err('region')}" id="region">${regs.slice(0, 4).map(regOpt).join('')}<option disabled>──────</option>${regs.slice(4).sort((a, b) => a.en.localeCompare(b.en)).map(regOpt).join('')}</select>
-      <label class="f">${esc(t('location'))}</label>
-      <button type="button" class="btn big" id="gpsBtn">${esc(t('gpsBtn'))}</button>
+      </div>
+      <div class="card">${sec(2, t('location'))}
+      <button type="button" class="btn green big" id="gpsBtn">${esc(t('gpsBtn'))}</button>
       <div class="gpsnote" id="gpsNote">${esc(gpsNoteText())}</div>
-      <label class="f small" for="maps_url">${esc(t('orPaste'))}</label><input class="in${err('maps_url')}" id="maps_url" inputmode="url" placeholder="${esc(t('pasteHint'))}" value="${esc(f.maps_url)}">
-      <div class="small muted" style="margin-top:8px">${esc(t('orPick'))}</div><div id="mini" class="mini"></div>
-      <label class="f" for="industry">${esc(t('industry'))} <span class="opt"></span></label><input class="in" id="industry" list="dlInd" maxlength="80" value="${esc(f.industry)}"><datalist id="dlInd">${industries.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-      <label class="f" for="environment_type">${esc(t('envType'))}</label><select class="in" id="environment_type"><option value="">${esc(t('envNone'))}</option>${(S.config.environmentTypes || []).map(x => `<option ${f.environment_type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-      <label class="f" for="op_status">${esc(t('statusLbl'))}</label><select class="in" id="op_status">${(S.config.statuses || []).map(x => `<option ${f.op_status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <details id="locMore" ${E.showLoc ? 'open' : ''} style="margin-top:8px"><summary class="small" style="font-weight:700;cursor:pointer">${esc(t('otherLoc'))}</summary>
+        <label class="f small" for="maps_url">${esc(t('orPaste'))}</label><input class="in${err('maps_url')}" id="maps_url" inputmode="url" placeholder="${esc(t('pasteHint'))}" value="${esc(f.maps_url)}">
+        <div class="small muted" style="margin-top:8px">${esc(t('orPick'))}</div><div id="mini" class="mini"></div></details>
+      </div>
+      <div class="card" style="padding-bottom:4px">${sec(3, t('tasks'))}<div id="taskSecs"></div></div>
+      <div class="card">${sec(4, t('secMore'))}
+      <details id="detMore" ${E.showMore || target ? 'open' : ''}><summary class="small" style="font-weight:700;cursor:pointer">${esc(t('showMore'))}</summary>
+      <label class="f" for="name_en">${esc(t('nameEn'))}</label><input class="in" id="name_en" maxlength="120" value="${esc(f.name_en)}">
       <label class="f" for="contact">${esc(t('contact'))}</label><input class="in" id="contact" maxlength="160" placeholder="${esc(t('contactPh'))}" value="${esc(f.contact)}">
+      <label class="f" for="op_status">${esc(t('statusLbl'))}</label><select class="in" id="op_status">${(S.config.statuses || []).map(x => `<option ${f.op_status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <label class="f" for="industry">${esc(t('industry'))}</label><input class="in" id="industry" list="dlInd" maxlength="80" value="${esc(f.industry)}"><datalist id="dlInd">${industries.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <label class="f" for="environment_type">${esc(t('envType'))}</label><select class="in" id="environment_type"><option value="">${esc(t('envNone'))}</option>${(S.config.environmentTypes || []).map(x => `<option ${f.environment_type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <label class="f" for="address">${esc(t('address'))}</label><input class="in" id="address" maxlength="300" placeholder="${esc(t('addressPh'))}" value="${esc(f.address)}">
       <label class="f" for="notes">${esc(t('notes'))}</label>${E.origNotes ? `<div class="small muted" style="white-space:pre-wrap">${esc(E.origNotes)}</div>` : ''}<textarea class="in" id="notes" maxlength="1000" placeholder="${esc(t('notesPh'))}">${esc(f.notes)}</textarea>
-    </div><div id="taskSecs"></div>
+      </details></div>
     <div class="sticky"><div id="formMsg"></div><button class="btn primary big" id="saveBtn">${esc(t('save'))}</button></div></div>`;
+    $('locMore').ontoggle = () => { E.showLoc = $('locMore').open; if (E.showLoc) drawMini(); };
+    $('detMore').ontoggle = () => { E.showMore = $('detMore').open; };
     if ($('discard')) $('discard').onclick = () => { ls.del(draftKey(E.venueUuid)); S.draftNote = false; S.edit = null; renderForm(); };
     ['name_th', 'name_en', 'industry', 'contact', 'address', 'notes', 'region', 'environment_type', 'op_status'].forEach(id => $(id).oninput = $(id).onchange = e => { f[id] = e.target.value; if (id === 'region') ls.set('gv_region', f.region); saveDraftSoon(); });
     $('maps_url').onchange = onMapsUrl;
@@ -525,7 +536,8 @@
     });
     $('gpsBtn').onclick = captureGps;
     $('saveBtn').onclick = () => submitForm(false);
-    drawTasks(); drawMini();
+    drawTasks(); if (E.showLoc) drawMini();
+    if (!E.f.projects.length) $('taskSecs').innerHTML = `<div class="small muted" style="padding-bottom:8px">${esc(t('pickProjectFirst'))}</div>`;
   }
   function gpsNoteText() {
     const E = S.edit, g = E.gps;
@@ -560,7 +572,7 @@
     else $('gpsNote').textContent = t('linkFail');
   }
   function drawMini() {
-    const E = S.edit, el = $('mini'); if (!el) return;
+    const E = S.edit, el = $('mini'); if (!el || !el.offsetParent) return;
     if (S.mini) { S.mini.remove(); S.mini = null; }
     const v = E.venueUuid && S.venues.find(x => x.uuid === E.venueUuid);
     const cur = E.gps || (v && hasGps(v) ? { lat: v.lat, lng: v.lng } : null);
@@ -574,7 +586,7 @@
     const spots = [...new Set(E.tasks.map(x => x.spot).filter(Boolean))];
     box.innerHTML = E.f.projects.map(p => {
       const rows = E.tasks.map((tk, i) => [tk, i]).filter(([tk]) => tk.project === p && !tk.remove);
-      return `<div class="card"><b><span class="tag ${p}">${esc(projLabel(p))}</span> ${esc(t('tasksFor', projLabel(p)))}</b>
+      return `<div style="margin-bottom:8px"><b class="small"><span class="tag ${p}">${esc(projLabel(p))}</span> ${esc(t('tasksFor', projLabel(p)))}</b>
         ${rows.map(([tk, i]) => taskCard(tk, i, spots)).join('')}
         <button type="button" class="btn" data-add="${p}">${esc(t('addTask'))}</button></div>`;
     }).join('');
@@ -627,7 +639,7 @@
   }
   async function submitForm(confirmDup) {
     const E = S.edit;
-    if (!validateForm()) { renderForm(); formState('', `<div class="badbox">${esc(t('errFix'))}</div>`); const first = document.querySelector('.err'); first && first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (!validateForm()) { if (E.errors.maps_url) E.showLoc = true; renderForm(); formState('', `<div class="badbox">${esc(t('errFix'))}</div>`); const first = document.querySelector('.err'); first && first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     E.submissionId = E.submissionId || uuid();   // same id on every retry of this entry -> no duplicates
     saveDraftNow();
     const tasks = E.tasks.filter(tk => E.f.projects.includes(tk.project) || tk.remove).map(tk => ({ uuid: tk.uuid || '', project: tk.project, task_type: tk.task_type, name: tk.name, posture: tk.posture, movement: tk.movement, spot: tk.spot || '', remove: !!tk.remove }));
@@ -642,9 +654,14 @@
     }
     if (!r.ok) {
       if (r.code === 'conflict') {
-        await refreshData(); const keep = E.f; const v = S.venues.find(x => x.uuid === E.venueUuid);
-        E.baseVersion = v ? v.version : E.baseVersion; E.submissionId = ''; E.f = Object.assign({}, keep);
-        formState('failed', `<div class="warnbox">${esc(t('conflict'))}</div>`); return;
+        // Keep everything the staff member typed; only show what the other person changed.
+        const keepF = Object.assign({}, E.f), keepTasks = E.tasks.map(x => Object.assign({}, x));
+        await refreshData(); const v = S.venues.find(x => x.uuid === E.venueUuid);
+        const latest = v ? venuePayload(v) : null, base = E.base || {};
+        const changed = latest ? Object.keys(latest).filter(k => k !== 'notes' && JSON.stringify(latest[k]) !== JSON.stringify(base[k])) : [];
+        if (v) { E.baseVersion = v.version; E.base = latest; E.origNotes = v.notes; }
+        E.submissionId = ''; E.f = keepF; E.tasks = keepTasks; saveDraftNow();
+        formState('failed', `<div class="warnbox">${esc(t('conflict'))}${changed.length ? '<br>' + changed.map(k => `${esc(t('f_' + k))}: “${esc(fieldVal(k, latest[k]))}”`).join('<br>') : ''}</div>`); return;
       }
       if (r.code === 'invalid' && r.extra && r.extra.errors) {
         E.submissionId = '';

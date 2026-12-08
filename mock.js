@@ -54,6 +54,7 @@
   const out = v => Object.assign({}, v);
 
   window.GV_MOCK = {
+    _venues: venues,   // test hook
     liff: {
       init: async () => { }, isLoggedIn: () => true, isInClient: () => inClient, login() { }, logout() { },
       getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: () => true,
