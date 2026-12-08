@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.2 — 2026-12-08
+- No per-person project limit: staff request access with a nickname only; approved staff see all Gripper venues and tag any project per venue. Group links still set the default filter.
+
 ## 0.1.1 — 2026-12-08
 - "All" now means every Project Gripper project (Guava, Grape, Rose). Rose added to Config.
 - All 77 provinces can be approved: provinces outside Bangkok area / Ubon / Sakon go to an "Other provinces" master tab with OTH- IDs (`addOtherProvincesTab()`).

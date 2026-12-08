@@ -14,10 +14,10 @@ function requestAccess_(b) {
     .filter(function (p) { return p === 'all' || keys.indexOf(p) >= 0; });
   return withLock_(function () {
     var U = new Tbl('ADMIN', 'Users'), r = U.find('line_user_id', me.sub), now = CORE.nowIso();
-    var rec = { display_name: me.display_name, nickname: nick, notes: 'requested: ' + (want.join(',') || '-') };
+    var rec = { display_name: me.display_name, nickname: nick };
     if (r) U.update(r, rec);
     else U.insert({ line_user_id: me.sub, display_name: rec.display_name, nickname: nick, roles: 'staff', projects: '', status: 'requested',
-      requested_at: now, decided_by: '', decided_at: '', last_seen_at: now, notes: rec.notes });
+      requested_at: now, decided_by: '', decided_at: '', last_seen_at: now, notes: '' });
     userFlush_(me.sub);
     audit_(me.sub, 'user.request', 'user', me.sub, null, { nickname: nick, projects: want }, 'ok');
     return { status: 'requested' };
@@ -51,8 +51,7 @@ function decideUser_(b) {
     var patch = { decided_by: me.sub, decided_at: CORE.nowIso() };
     if (b.projects) {
       var pr = b.projects.map(function (p) { return String(p).toLowerCase(); }).filter(function (p) { return keys.indexOf(p) >= 0; });
-      if (!pr.length && b.userAction !== 'disable') throw new AppError('invalid', 'Pick at least one project');
-      patch.projects = pr.join(',');
+      if (pr.length) patch.projects = pr.join(',');
     }
     if (b.roles) {
       var valid = [ROLES.STAFF, ROLES.USER_APPROVER, ROLES.VENUE_APPROVER, ROLES.ADMIN];
@@ -64,7 +63,7 @@ function decideUser_(b) {
     if (act === 'approve' || act === 'reactivate') patch.status = 'active';
     else if (act === 'disable') patch.status = 'disabled';
     else if (act !== 'update') throw new AppError('invalid', 'Unknown action');
-    if (patch.status === 'active' && !(patch.projects || r.projects)) throw new AppError('invalid', 'Pick at least one project');
+    if (patch.status === 'active' && !(patch.projects || r.projects)) patch.projects = 'all';   // default: every Project Gripper project
     var before = { status: r.status, roles: r.roles, projects: r.projects };
     U.update(r, patch);
     userFlush_(r.line_user_id);

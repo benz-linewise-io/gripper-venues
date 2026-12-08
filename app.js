@@ -167,19 +167,17 @@
       m.innerHTML = `<div class="card login center"><h2>${esc(t('waitTitle'))}</h2><p>${esc(t('waitBody'))}</p><button class="btn primary big" id="again">${esc(t('checkAgain'))}</button></div>`;
       $('again').onclick = () => location.reload(); return;
     }
-    const projs = (S.config.projects || []);
     m.innerHTML = `<div class="card login"><h2>${esc(t('welcome'))} ${esc(S.me.display_name || '')}</h2>
       <label class="f" for="nick">${esc(t('askNick'))}</label><input class="in" id="nick" maxlength="30" placeholder="${esc(t('nickPh'))}" autocomplete="nickname">
       <div id="nickErr" class="errtxt hide">${esc(t('req'))}</div>
-      <label class="f">${esc(t('askProjects'))}</label><div class="row" id="reqP">${projs.map(p => `<button type="button" class="chip ${S.project === p.key ? 'on' : ''}" data-p="${p.key}">${esc(p.label)}</button>`).join('')}</div>
+
       <div class="actions"><button class="btn primary big" id="reqBtn">${esc(t('requestBtn'))}</button></div><div id="reqMsg" class="errtxt"></div></div>`;
-    document.querySelectorAll('#reqP .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
     $('reqBtn').onclick = async () => {
       const nick = $('nick').value.trim();
       $('nick').classList.toggle('err', !nick); $('nickErr').classList.toggle('hide', !!nick);
       if (!nick) return;
       $('reqBtn').disabled = true; $('reqBtn').textContent = t('saving');
-      const r = await api('requestAccess', { nickname: nick, projects: [...document.querySelectorAll('#reqP .chip.on')].map(c => c.dataset.p) });
+      const r = await api('requestAccess', { nickname: nick });
       if (r.ok) { S.me.status = r.status; bootScreens(); } else { $('reqMsg').textContent = errText(r); $('reqBtn').disabled = false; $('reqBtn').textContent = t('requestBtn'); }
     };
   }
@@ -662,14 +660,12 @@
     });
     document.querySelectorAll('[data-user]').forEach(card => {
       const id = card.dataset.user, u = S.users.find(x => x.line_user_id === id), extra = card.querySelector('[data-extra]');
-      card.querySelectorAll('[data-up]').forEach(c => c.onclick = () => c.classList.toggle('on'));
       card.querySelectorAll('[data-uact]').forEach(btn => btn.onclick = async () => {
-        const act = btn.dataset.uact, projects = [...card.querySelectorAll('[data-up].on')].map(c => c.dataset.up);
-        if (act !== 'disable' && !projects.length) { extra.innerHTML = `<div class="errtxt">${esc(t('pickProject'))}</div>`; return; }
+        const act = btn.dataset.uact;
         if (act === 'disable' && !confirm(t('confirmDisable', u.nickname))) return;
         const roles = card.querySelector('[data-roles]') ? [...card.querySelectorAll('[data-role]:checked')].map(c => c.dataset.role) : undefined;
         btn.disabled = true;
-        const r = await api('decideUser', { submissionId: uuid(), lineUserId: id, userAction: act, projects: act === 'disable' ? undefined : projects, roles });
+        const r = await api('decideUser', { submissionId: uuid(), lineUserId: id, userAction: act, roles });
         btn.disabled = false;
         extra.innerHTML = r.ok ? `<div class="banner ok">✓ ${esc(r.user.status)}</div>` : `<div class="badbox">${esc(errText(r))}</div>`;
         if (r.ok) countReview();
@@ -677,14 +673,11 @@
     });
   }
   function userCard(u) {
-    const req = (String(u.notes || '').match(/requested: ([\w,]+)/) || [])[1] || '';
-    const cur = u.status === 'requested' ? req.split(',') : String(u.projects || '').split(',');
-    const opts = S.config.projects.map(p => p.key).concat(['all']);
     const admin = isRole('admin') && S.me.roles.includes('admin');
     return `<div class="card" data-user="${esc(u.line_user_id)}"><div class="row"><b>${esc(u.nickname)}</b><span class="small muted">LINE: ${esc(u.display_name)}</span>
       <span class="tag ${u.status === 'active' ? 'ok' : u.status === 'disabled' ? 'bad' : 'pending'}">${esc(t(u.status === 'active' ? 'staffActive' : u.status === 'disabled' ? 'staffDisabled' : 'staffReq'))}</span></div>
       <div class="small muted">${esc(t('roles'))}: ${esc(u.roles)} · ${esc(t('lastSeen'))}: ${esc(fmtTime(u.last_seen_at))}</div>
-      <div class="row" style="margin-top:8px">${opts.map(p => `<button type="button" class="chip ${cur.includes(p) ? 'on' : ''}" data-up="${p}">${esc(p === 'all' ? t('all') : projLabel(p))}</button>`).join('')}</div>
+
       ${admin ? `<div class="row small" data-roles style="margin-top:6px">${['venue_approver', 'user_approver', 'admin'].map(r => `<label><input type="checkbox" data-role="${r}" ${String(u.roles).includes(r) ? 'checked' : ''}> ${r}</label>`).join('')}<input type="checkbox" data-role="staff" checked class="hide"></div>` : ''}
       <div class="revbtns">${u.status === 'active' ? `<button class="btn" data-uact="update">${esc(t('save'))}</button><button class="btn danger" data-uact="disable">${esc(t('disable'))}</button>`
         : u.status === 'disabled' ? `<button class="btn" data-uact="reactivate">${esc(t('reactivate'))}</button>`

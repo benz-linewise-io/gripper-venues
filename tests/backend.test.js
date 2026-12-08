@@ -85,6 +85,11 @@ t('roles: only admin grants approver roles; user_approver activates staff', () =
   assert.ok(callDecide(SUPER1, 'Ustaff1', 'approve', ['grape']).ok, 'Super1 activates staff');
   assert.ok(callDecide(ADMIN1, 'Uapprover1', 'approve', ['all'], ['staff', 'venue_approver']).ok);
   assert.strictEqual(callDecide(SUPER1, 'Usuper1', 'disable').code, 'forbidden', 'no self change');
+  const extra = user('tk-x', 'Ux', 'X');
+  call({ action: 'requestAccess', idToken: extra, nickname: 'Flex' });
+  const ok = callDecide(SUPER1, 'Ux', 'approve');
+  assert.ok(ok.ok, JSON.stringify(ok));
+  assert.strictEqual(ok.user.projects, 'all', 'approved without picking projects = all projects');
 });
 function callDecide(tk, sub, act, projects, roles) {
   return call({ action: 'decideUser', idToken: tk, submissionId: uuid(), lineUserId: sub, userAction: act, projects, roles });
