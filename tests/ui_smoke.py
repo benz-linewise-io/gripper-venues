@@ -29,6 +29,11 @@ def page(b, w, h, q, mobile=False):
     return pg
 
 def shot(pg, name, full=False): pg.screenshot(path=os.path.join(OUT, name + '.png'), full_page=full)
+def save(pg, wait=1500):
+    pg.click('#saveBtn'); pg.wait_for_timeout(250)
+    if pg.locator('#cGo').count(): pg.click('#cGo')
+    pg.wait_for_timeout(wait)
+
 def check(cond, msg):
     print(('ok  ' if cond else 'FAIL') + ' ' + msg)
     if not cond: errors.append('assert: ' + msg)
@@ -70,7 +75,7 @@ with sync_playwright() as p:
     pg.click('#gpsBtn'); pg.wait_for_timeout(500)
     check('ได้รับพิกัดแล้ว' in pg.inner_text('#gpsNote'), 'GPS captured with accuracy')
     shot(pg, '03_desktop_form', True)
-    pg.click('#saveBtn'); pg.wait_for_timeout(700)
+    save(pg)
     check('อาจมีสถานที่นี้' in pg.inner_text('#formMsg'), 'duplicate warning shown')
     shot(pg, '04_duplicate')
     pg.click('#dupNew'); pg.wait_for_timeout(900)
@@ -119,7 +124,16 @@ with sync_playwright() as p:
     pg.click('[data-add="grape"]'); pg.select_option('select[data-k="task_type"]', 'Labelling'); pg.wait_for_timeout(150)
     pg.fill('input[data-k="name"]', 'Labelling cartons'); pg.dispatch_event('input[data-k="name"]', 'change')
     pg.click('button[data-k="posture"][data-val="sitting"]'); pg.click('button[data-k="movement"][data-val="stationary"]')
-    pg.click('#saveBtn'); pg.wait_for_timeout(900)
+    pg.click('#saveBtn'); pg.wait_for_timeout(300)
+    sheet = pg.inner_text('#confirmSheet') if pg.locator('#confirmSheet').count() else ''
+    check('อัตโนมัติ' in sheet and 'แก้ไขภายหลัง' in sheet, 'confirm sheet shows auto-post disclaimer')
+    check('NEW VENUE' in sheet and 'ร้านทดสอบมือถือ' in sheet, 'confirm sheet previews the LINE message')
+    shot(pg, '11_confirm')
+    pg.click('#cGo'); pg.wait_for_timeout(300)
+    shot(pg, '12_busy')
+    check(pg.locator('#busy').count() == 1 and 'กำลังบันทึก' in pg.inner_text('#busy'), 'progress screen while saving')
+    pg.wait_for_timeout(1800)
+    check(pg.locator('#busy').count() == 0, 'progress screen closes after save')
     check('เข้ากลุ่ม LINE แล้ว' in pg.inner_text('main'), 'posted to LINE group inside LINE (after save)')
     shot(pg, '10_phone_saved')
     # ---- conflict keeps what staff typed ----
@@ -129,10 +143,10 @@ with sync_playwright() as p:
     pg.click('#detMore summary') if pg.is_hidden('#contact') else None
     pg.fill('#contact', 'คุณดี 089-999-9999'); pg.dispatch_event('#contact', 'input')
     pg.evaluate("() => { const v = GV_MOCK._venues.find(x => x.name_en === 'Demo Pharmacy'); v.version = (v.version || 1) + 5; v.industry = 'Clinic'; }")
-    pg.click('#saveBtn'); pg.wait_for_timeout(1200)
+    save(pg)
     check('ยังอยู่ครบ' in pg.inner_text('#formMsg') and 'Clinic' in pg.inner_text('#formMsg'), 'conflict shows the other person\'s change')
     check(pg.input_value('#contact') == 'คุณดี 089-999-9999', 'conflict keeps typed input')
-    pg.click('#saveBtn'); pg.wait_for_timeout(1200)
+    save(pg)
     check('สำเร็จ' in pg.inner_text('main'), 'save works after conflict')
     # ---- walkthrough on first login ----
     pg = page(b, 390, 844, 'mock=1&as=staff&client=1&p=grape', mobile=True)

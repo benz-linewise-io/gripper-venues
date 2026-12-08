@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 — 2026-12-09
+- Save now opens a "check before sending" sheet: a preview of the LINE message plus a note that it posts to the group automatically and can be edited later.
+- While saving, a full-screen progress view shows the step, a seconds counter, and a "still working" note after 15 seconds.
+- The LINE message posts right after the save; the map refreshes afterwards in the background (the wait before posting is shorter). The LINE post gives up after 12 seconds and offers retry/copy.
+
 ## 0.1.5 — 2026-12-08
 - Thai text revised by the team; app name "Gripper Venues" in both languages.
 - Form: essentials first (name, project, province, GPS, tasks); paste-link/pin and optional fields folded away; no duplicate title.

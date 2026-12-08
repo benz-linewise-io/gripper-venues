@@ -535,7 +535,7 @@
       saveDraftSoon(); renderForm();
     });
     $('gpsBtn').onclick = captureGps;
-    $('saveBtn').onclick = () => submitForm(false);
+    $('saveBtn').onclick = () => confirmSubmit();
     drawTasks(); if (E.showLoc) drawMini();
     if (!E.f.projects.length) $('taskSecs').innerHTML = `<div class="small muted" style="padding-bottom:8px">${esc(t('pickProjectFirst'))}</div>`;
   }
@@ -637,6 +637,33 @@
     b.textContent = st === 'saving' ? t('saving') : st === 'checking' ? t('checking') : st === 'failed' ? t('retry') : t('save');
     m.innerHTML = extra || '';
   }
+  function confirmSubmit() {
+    const E = S.edit;
+    if (!validateForm()) { submitForm(false); return; }   // shows the red fields
+    const inLine = canPost();
+    const d = document.createElement('div'); d.className = 'sheetbg'; d.id = 'confirmSheet';
+    d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(t('confirmTitle'))}</h3>
+      <div class="warnbox small">${esc(inLine ? t('confirmAuto') : t('confirmCopy'))}</div>
+      <div class="small muted" style="margin:8px 0 4px">${esc(t('confirmPreview'))}</div><pre class="msg">${esc(buildMessage(previewResult()))}</pre>
+      <div class="actions"><button class="btn" id="cBack">${esc(t('confirmBack'))}</button><button class="btn primary" id="cGo">${esc(inLine ? t('confirmSend') : t('save'))}</button></div></div>`;
+    document.body.appendChild(d);
+    $('cBack').onclick = () => d.remove();
+    d.onclick = e => { if (e.target === d) d.remove(); };
+    $('cGo').onclick = () => { d.remove(); submitForm(false); };
+  }
+  let busyTimer = null;
+  function busy(on, step) {
+    let o = $('busy');
+    if (!on) { clearInterval(busyTimer); busyTimer = null; o && o.remove(); return; }
+    if (!o) {
+      o = document.createElement('div'); o.id = 'busy'; o.className = 'busybg'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-live', 'polite');
+      o.innerHTML = `<div class="busybox"><div class="spin"></div><div id="busyStep" class="busystep"></div><div class="small muted"><span id="busySec">0</span> ${esc(t('seconds'))}</div><div id="busyHint" class="small muted">${esc(t('busyHint'))}</div></div>`;
+      document.body.appendChild(o);
+      const t0 = Date.now();
+      busyTimer = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); $('busySec').textContent = sec; if (sec >= 15) $('busyHint').textContent = t('busySlow'); }, 1000);
+    }
+    $('busyStep').textContent = step;
+  }
   async function submitForm(confirmDup) {
     const E = S.edit;
     if (!validateForm()) { if (E.errors.maps_url) E.showLoc = true; renderForm(); formState('', `<div class="badbox">${esc(t('errFix'))}</div>`); const first = document.querySelector('.err'); first && first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -644,7 +671,9 @@
     saveDraftNow();
     const tasks = E.tasks.filter(tk => E.f.projects.includes(tk.project) || tk.remove).map(tk => ({ uuid: tk.uuid || '', project: tk.project, task_type: tk.task_type, name: tk.name, posture: tk.posture, movement: tk.movement, spot: tk.spot || '', remove: !!tk.remove }));
     const body = { submissionId: E.submissionId, venueUuid: E.venueUuid || undefined, baseVersion: E.baseVersion || undefined, venue: E.f, tasks, gps: E.gps || undefined, confirmNotDuplicate: !!confirmDup };
-    const r = await submitWithConfirm(body, st => formState(st));
+    busy(true, t('busySaving'));
+    const r = await submitWithConfirm(body, st => { formState(st); if (st === 'checking') busy(true, t('checking')); });
+    if (!(r.ok !== false && r.ok) ) busy(false);
     if (r.ok === false && r.code === 'duplicate') {
       E.submissionId = '';   // nothing was saved; a confirmed resend is a new submission
       formState('', `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><ul>${r.candidates.map(c => `<li>${esc(c.master_id)} ${esc(c.name)} <span class="muted">(${esc(c.why.join(', '))})</span> <button class="chip" data-open="${esc(c.uuid)}">${esc(t('dupOpen'))}</button></li>`).join('')}</ul><button class="btn" id="dupNew">${esc(t('dupNew'))}</button></div>`);
@@ -672,12 +701,22 @@
     }
     ls.del(draftKey(E.venueUuid)); S.draftNote = false;
     E.phase = 'done'; E.result = r;
-    await refreshData();
+    if (canPost()) busy(true, t('busyPosting'));
     renderDone();
-    postToLine();
+    await postToLine();   // post right away; refresh the map afterwards in the background
+    busy(false);
+    refreshData();
   }
-  function buildMessage() {
-    const E = S.edit, r = E.result, v = r.venue, f = E.f, nick = S.me.nickname || S.me.display_name;
+  function previewResult() {
+    const E = S.edit, base = E.base || {};
+    const changed = Object.keys(E.f).filter(k => k !== 'notes' && JSON.stringify(E.f[k]) !== JSON.stringify(base[k]));
+    if (E.f.notes) changed.push('notes_add');
+    if (E.tasks.some(tk => tk.remove || !tk.uuid)) changed.push('tasks');
+    if (E.gps) changed.push('gps');
+    return { isNew: !E.venueUuid, changeId: 'preview', changed, venue: Object.assign({}, E.f, { master_id: E.masterId || '' }) };
+  }
+  function buildMessage(rr) {
+    const E = S.edit, r = rr || E.result, v = r.venue, f = E.f, nick = S.me.nickname || S.me.display_name;
     const head = S.project === 'all' ? (v.projects || []).map(projLabel).join(' + ') : projLabel(S.project);
     const name = v.name_en && v.name_th && v.name_en !== v.name_th ? `${v.name_en} (${v.name_th})` : (v.name_en || v.name_th);
     const tasksBy = {}; E.tasks.filter(tk => !tk.remove && f.projects.includes(tk.project)).forEach(tk => (tasksBy[tk.project] = tasksBy[tk.project] || []).push(tk));
@@ -708,7 +747,7 @@
   async function postToLine() {
     if (!canPost()) return;
     const note = $('postNote'), msg = buildMessage();
-    try { await LF().sendMessages([{ type: 'text', text: msg.slice(0, 4900) }]); note.textContent = '✅ ' + t('postedLine'); $('repost') && $('repost').classList.add('hide'); }
+    try { await Promise.race([LF().sendMessages([{ type: 'text', text: msg.slice(0, 4900) }]), sleep(12000).then(() => { throw new Error('timeout'); })]); note.textContent = '✅ ' + t('postedLine'); $('repost') && $('repost').classList.add('hide'); }
     catch (e) { note.textContent = t('notPosted'); $('repost') && $('repost').classList.remove('hide'); }
   }
 
