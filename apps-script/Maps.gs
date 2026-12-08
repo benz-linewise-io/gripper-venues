@@ -38,10 +38,10 @@ function resolveMapUrl_(url, fallbackText) {
     }
     break;
   }
-  var text = query || fallbackText || '';
-  if (!text) return { coords: null, state: 'no_coords', via: '' };
-  var g = geocodeText_(text);
-  return g ? { coords: g, state: 'geocoded', via: 'geocode' } : { coords: null, state: 'geocode_failed', via: '' };
+  var g = query ? geocodeText_(query) : null;
+  if (g) return { coords: g, state: 'geocoded', via: 'geocode' };
+  if (fallbackText) { g = geocodeText_(fallbackText); if (g) return { coords: g, state: 'geocoded', via: 'address' }; }
+  return { coords: null, state: query || fallbackText ? 'geocode_failed' : 'no_coords', via: '' };
 }
 
 /** Built-in geocoder, Thailand only, cached 6 h. Returns {lat,lng} or null. */

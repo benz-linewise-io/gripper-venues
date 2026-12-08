@@ -84,7 +84,7 @@ function resolvePendingLinks_(t0) {
     if (v.lat !== '') return false;
     var hasLink = v.maps_url && CORE.isSafeUrl(v.maps_url), hasAddr = CORE.clean(v.address).length >= 8;
     if (!hasLink && !hasAddr) return false;
-    if (v.link_checked_url === key(v) && (['invalid', 'geocode_failed', 'no_coords'].indexOf(v.link_state) >= 0 && Number(v.link_attempts) >= 2 || Number(v.link_attempts) >= 3)) return false;
+    if (v.link_checked_url === key(v) && Number(v.link_attempts) >= 3) return false;   // 3 tries per link/address, then stop
     return true;
   }).slice(0, 30);
   todo.forEach(function (v) {
