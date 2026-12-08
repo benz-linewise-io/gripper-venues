@@ -61,7 +61,7 @@
       sendMessages: async m => { console.log('[mock] LINE post:\n' + m[0].text); }
     },
     async api(b) {
-      await delay(250);
+      await delay(b.action === 'submitVenue' ? 900 : 250);   // saving is the slow call in real life
       switch (b.action) {
         case 'bootstrap': return { ok: true, me: me(), config: status === 'active' ? cfg : { projects: cfg.projects }, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
         case 'requestAccess': status = 'requested'; return { ok: true, status };

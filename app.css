@@ -151,3 +151,14 @@ h3.sec { margin: 12px 10px 0; font-size: 14px; color: var(--mut); }
 }
 .sbox { min-width: 90px; }
 details > summary { list-style: none; color: var(--blue); } details > summary::-webkit-details-marker { display: none; } details > summary::before { content: '▸ '; } details[open] > summary::before { content: '▾ '; }
+
+.sheetbg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 3000; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: #fff; width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.sheet h3 { margin: 0 0 10px; } .sheet pre.msg { max-height: 34vh; overflow: auto; }
+.sheet .actions { display: flex; gap: 8px; margin-top: 12px; } .sheet .actions .btn { flex: 1; }
+@media (min-width: 600px) { .sheetbg { align-items: center; } .sheet { border-radius: 16px; } }
+.busybg { position: fixed; inset: 0; background: rgba(245,246,247,.96); z-index: 3100; display: flex; align-items: center; justify-content: center; }
+.busybox { text-align: center; padding: 24px; max-width: 300px; background: #fff; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+.busystep { font-weight: 800; font-size: 17px; margin: 14px 0 6px; }
+.spin { width: 46px; height: 46px; margin: 0 auto; border: 5px solid #d6f5e1; border-top-color: var(--g, #06c755); border-radius: 50%; animation: gvspin .9s linear infinite; }
+@keyframes gvspin { to { transform: rotate(360deg); } }
