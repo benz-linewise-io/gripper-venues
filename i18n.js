@@ -1,10 +1,10 @@
 // UI text. Thai is the default. The LINE message itself is in English (team format).
 window.GV_I18N = {
   th: {
-    appName: 'ร้าน/สถานที่ถ่าย Gripper', loading: 'กำลังโหลด…', tabMap: 'แผนที่', tabAdd: 'เพิ่ม/แก้ร้าน', tabReview: 'ตรวจ',
-    all: 'ทั้งหมด', allProjects: 'ทุกโปรเจกต์', search: 'ค้นหาชื่อร้าน หรือรหัส เช่น BKK-05', region: 'จังหวัด', status: 'สถานะ', taskType: 'ประเภทงาน',
-    anyRegion: 'ทุกจังหวัด', anyStatus: 'ทุกสถานะ', anyTask: 'ทุกประเภทงาน', noGpsOnly: 'เฉพาะร้านที่ยังไม่มีพิกัด',
-    useMyLocation: '📍 ใช้ตำแหน่งของฉัน', locating: 'กำลังหาตำแหน่ง…', straight: 'ระยะเส้นตรง', km: 'กม.', m: 'ม.',
+    appName: 'ร้านถ่าย Gripper', loading: 'กำลังโหลด…', tabMap: 'แผนที่', tabAdd: 'เพิ่มร้าน', tabReview: 'ตรวจ', nearMe: 'ใกล้ฉัน', showAll: 'ดูทั้งหมด', straightShort: 'เส้นตรง', distNote: 'ระยะเป็นเส้นตรง · พิกัดเส้นประ = ยังไม่ยืนยัน',
+    all: 'ทั้งหมด', allProjects: 'ทุกโปรเจกต์', search: 'ค้นหาร้าน', region: 'จังหวัด', status: 'สถานะ', taskType: 'ประเภทงาน',
+    anyRegion: 'จังหวัด', anyStatus: 'สถานะ', anyTask: 'ประเภทงาน', noGpsOnly: 'เฉพาะร้านที่ยังไม่มีพิกัด',
+    useMyLocation: 'ตำแหน่งฉัน', locating: 'กำลังหาตำแหน่ง…', straight: 'ระยะเส้นตรง', km: 'กม.', m: 'ม.',
     noGps: 'ยังไม่มีพิกัด', pending: 'รออนุมัติ', pendingEdit: 'มีการแก้ไขรออนุมัติ', notInMaster: 'ไม่พบใน Leads master', rejected: 'ไม่อนุมัติ',
     unverified: 'พิกัดจากลิงก์ (ยังไม่ยืนยัน)', verified: 'พิกัดยืนยันแล้ว',
     youAreHere: n => `คุณอยู่ที่ "${n}" ใช่ไหม?`, open: 'เปิด', directions: 'นำทาง', update: 'แก้ไข', saveHere: '📍 ฉันอยู่ที่ร้านนี้ — บันทึกพิกัด',
@@ -41,10 +41,10 @@ window.GV_I18N = {
     f_op_status: 'สถานะ', f_contact: 'ผู้ติดต่อ', f_address: 'ที่อยู่', f_maps_url: 'Google Maps', f_notes_add: 'หมายเหตุเพิ่ม', f_task_types_add: 'ประเภทงานเพิ่ม', f_example_tasks_add: 'งานเพิ่ม'
   },
   en: {
-    appName: 'Gripper venues', loading: 'Loading…', tabMap: 'Map', tabAdd: 'Add / update', tabReview: 'Review',
-    all: 'All', allProjects: 'All projects', search: 'Search name or ID, e.g. BKK-05', region: 'Province', status: 'Status', taskType: 'Task type',
-    anyRegion: 'All provinces', anyStatus: 'All statuses', anyTask: 'All task types', noGpsOnly: 'Only venues without GPS',
-    useMyLocation: '📍 Use my location', locating: 'Finding you…', straight: 'straight line', km: 'km', m: 'm',
+    appName: 'Gripper venues', loading: 'Loading…', tabMap: 'Map', tabAdd: 'Add venue', tabReview: 'Review', nearMe: 'Near me', showAll: 'Show all', straightShort: 'straight', distNote: 'Straight-line distance · dashed pin = location not confirmed',
+    all: 'All', allProjects: 'All projects', search: 'Search venues', region: 'Province', status: 'Status', taskType: 'Task type',
+    anyRegion: 'Province', anyStatus: 'Status', anyTask: 'Task type', noGpsOnly: 'Only venues without GPS',
+    useMyLocation: 'My location', locating: 'Finding you…', straight: 'straight line', km: 'km', m: 'm',
     noGps: 'No GPS yet', pending: 'Pending', pendingEdit: 'Edit pending', notInMaster: 'Not in Leads master', rejected: 'Rejected',
     unverified: 'GPS from link (unverified)', verified: 'GPS verified',
     youAreHere: n => `Are you at "${n}"?`, open: 'Open', directions: 'Directions', update: 'Update', saveHere: '📍 I\'m at this venue — save GPS',

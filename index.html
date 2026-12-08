@@ -9,18 +9,16 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header class="top" id="top">
-  <div class="brand"><span id="badge" class="badge">…</span><b id="title"></b></div>
-  <nav class="tabs desk" id="tabsDesk"></nav>
-  <div class="top-r">
-    <span id="syncNote" class="sync"></span>
-    <button type="button" id="langBtn" class="chip" aria-label="Language">EN</button>
-    <button type="button" id="outBtn" class="chip hide"></button>
-  </div>
-</header>
+<div class="bar" id="bar">
+  <select class="ib hide" id="projSel" aria-label="Project"></select>
+  <div id="barMid" style="flex:1;min-width:0"><div class="ttl">Gripper Venues</div></div>
+  <div class="lang" id="lang" role="group" aria-label="Language"><button type="button" data-l="th">TH</button><button type="button" data-l="en">EN</button></div>
+  <button type="button" class="ib hide" id="helpBtn" aria-label="Help">?</button>
+  <button type="button" class="ib hide" id="outBtn" aria-label="Sign out"></button>
+</div>
 <div id="banner" class="banner hide" role="status" aria-live="polite"></div>
 <main id="main"><div class="center pad" id="boot">กำลังโหลด…</div></main>
-<nav class="tabs mob" id="tabsMob"></nav>
+<div class="navbar hide" id="navbar"><nav class="tabs mob" id="tabsMob"></nav></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="config.js"></script>

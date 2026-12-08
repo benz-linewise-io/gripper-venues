@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-08
+- Map screen redone in the Orange layout: slim green bar (project picker, search, TH|EN, help), one thin row of filter pills, fixed map, and only the list scrolls. Compact numbered cards that open in place; numbered pins match the list.
+- Picking a province, project, status, task type or search zooms the map to those venues ("Show all" button too).
+- Big TH | EN switch in the top bar.
+- First-login animated walkthrough (6 steps, TH/EN, approvers get an extra Review step); "?" replays it.
+- Fix: province list now refreshes when venue data arrives.
+
 ## 0.1.3 — 2026-12-08
 - GPS from Maps links that hold only a place name (maps.app.goo.gl, share.google): the place text is geocoded with the built-in Apps Script geocoder; venues with an address but no link are geocoded too. Area-level results are rejected; all such pins are marked unverified.
 

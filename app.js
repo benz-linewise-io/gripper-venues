@@ -73,45 +73,122 @@
     if (!msg) { b.classList.add('hide'); return; }
     b.className = 'banner' + (kind ? ' ' + kind : ''); b.textContent = msg;
   }
+  function setLang(l) {
+    S.lang = l; ls.set('gv_lang', l); renderShell();
+    if (S.me && S.me.status === 'active') render(); else if (S.me) bootScreens();
+    if ($('tour')) drawTour();
+  }
+  /** Top bar: project picker · search (map) or page title · TH|EN · help/sign-out. */
   function renderShell() {
     document.documentElement.lang = S.lang;
-    $('title').textContent = t('appName');
-    $('langBtn').textContent = S.lang === 'th' ? 'EN' : 'TH';
-    const pl = S.project === 'all' ? t('allProjects') : (S.config && S.config.projects ? projLabel(S.project) : S.project);
-    $('badge').textContent = pl; $('badge').className = 'badge ' + S.project;
-    $('outBtn').textContent = t('signOut');
+    const active = S.me && S.me.status === 'active' && S.config;
+    const projOpts = active ? ['all'].concat(S.me.projects) : [];
+    $('projSel').innerHTML = projOpts.map(p => `<option value="${p}" ${S.project === p ? 'selected' : ''}>${esc(p === 'all' ? t('allProjects') : projLabel(p))}</option>`).join('');
+    $('projSel').classList.toggle('hide', !active || projOpts.length < 2);
+    $('projSel').onchange = e => { S.project = e.target.value; try { sessionStorage.setItem('gv_p', S.project); } catch (x) { } if (S.view === 'map') drawList(true); };
+    const mid = $('barMid');
+    if (active && S.view === 'map') {
+      if (!$('q')) mid.innerHTML = `<div class="sbox"><input id="q" class="search" type="search" enterkeyhint="search" autocomplete="off"><button id="clr" class="clr hide" type="button" aria-label="clear">✕</button></div>`;
+      $('q').placeholder = t('search'); $('q').value = S.filters.q;
+      $('q').oninput = e => { S.filters.q = e.target.value; $('clr').classList.toggle('hide', !S.filters.q); S.selected = null; drawList(true); };
+      $('clr').onclick = () => { S.filters.q = ''; $('q').value = ''; $('clr').classList.add('hide'); drawList(true); };
+      $('clr').classList.toggle('hide', !S.filters.q);
+    } else {
+      mid.innerHTML = `<div class="ttl">${esc(S.view === 'add' ? (S.editTarget ? t('editVenue') : t('newVenue')) : S.view === 'review' ? t('tabReview') : t('appName'))}</div>`;
+    }
+    document.querySelectorAll('#lang button').forEach(b => { b.classList.toggle('on', b.dataset.l === S.lang); b.onclick = () => setLang(b.dataset.l); });
+    $('helpBtn').classList.toggle('hide', !active); $('helpBtn').onclick = () => openTour(0);
+    $('outBtn').textContent = '⎋'; $('outBtn').title = t('signOut');
     let showOut = false; try { showOut = !!(S.liffReady && LF().isLoggedIn() && !LF().isInClient()); } catch (e) { }
     $('outBtn').classList.toggle('hide', !showOut);
-    renderTabs(); renderSync();
+    renderTabs();
   }
   function renderTabs() {
     const tabs = [['map', '🗺️', t('tabMap')], ['add', '📍', t('tabAdd')]];
     const pend = (S.reviewCount || 0);
     if (S.me && S.me.status === 'active' && (isRole('venue_approver') || isRole('user_approver'))) tabs.push(['review', '📋', t('tabReview') + (pend ? `<span class="dot">${pend}</span>` : '')]);
     const html = S.me && S.me.status === 'active' ? tabs.map(([k, i, l]) => `<a href="#" data-v="${k}" class="${S.view === k ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('') : '';
-    $('tabsMob').innerHTML = html; $('tabsDesk').innerHTML = html.replace(/<b>.*?<\/b>/g, '');
-    document.querySelectorAll('.tabs a').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v); });
+    $('tabsMob').innerHTML = html;
+    $('navbar').classList.toggle('hide', !html);
+    document.querySelectorAll('#tabsMob a').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v); });
   }
   function isRole(r) { return !!S.me && S.me.status === 'active' && (S.me.roles.includes(r) || S.me.roles.includes('admin')); }
   function fmtTime(iso) { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleString(S.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }); }
-  function renderSync() {
-    const n = $('syncNote');
-    if (!S.sync || !S.me || S.me.status !== 'active') { n.textContent = ''; return; }
+  function syncText() {
+    if (!S.sync || !S.me || S.me.status !== 'active') return { txt: '', stale: false };
     const last = S.sync.lastOk, staleMin = (S.config && S.config.staleAfterMin) || 45;
     const stale = !last || (Date.now() - new Date(last).getTime()) > staleMin * 60000;
-    n.textContent = S.offline ? t('offline') : (stale ? '⚠️ ' + t('stale') : t('dataAsOf', fmtTime(last)));
-    n.className = 'sync' + (stale || S.offline ? ' stale' : '');
+    return { txt: S.offline ? t('offline') : (stale ? '⚠️ ' + t('stale') : t('dataAsOf', fmtTime(last))), stale: stale || S.offline };
   }
-  function go(view) { S.view = view; S.selected = view === 'map' ? S.selected : null; renderTabs(); render(); window.scrollTo(0, 0); }
+  function renderSync() { const n = $('syncNote'); if (!n) return; const s = syncText(); n.textContent = s.txt; n.className = 'sync' + (s.stale ? ' stale' : ''); }
+  function go(view) {
+    S.view = view; if (view !== 'map') S.selected = null; else S.editTarget = null;
+    if (view === 'add' && !S.editTarget) S.edit = S.edit && !S.edit.venueUuid ? S.edit : null;
+    renderShell(); render(); $('main').scrollTop = 0;
+  }
   function render() {
     banner('');
+    $('main').classList.toggle('mapmode', S.view === 'map');
+    if (S.view !== 'map' && S.map) { S.map.remove(); S.map = null; S.layer = null; }
     if (S.view === 'map') renderMap(); else if (S.view === 'add') renderForm(); else if (S.view === 'review') renderReview();
+  }
+
+  // ---------------- first-time walkthrough ----------------
+  const TOUR = {
+    th: [
+      ['🗺️ ดูร้านบนแผนที่', 'ร้านทั้งหมดอยู่บนแผนที่และรายการด้านล่าง เลื่อนรายการได้ แผนที่อยู่กับที่ แตะร้านเพื่อดูรายละเอียดและกดนำทาง', 'map'],
+      ['🔎 เลือกโปรเจกต์และจังหวัด', 'ใช้ปุ่มด้านบนเลือกโปรเจกต์ จังหวัด สถานะ หรือประเภทงาน แผนที่จะซูมไปที่ร้านเหล่านั้นให้อัตโนมัติ', 'filter'],
+      ['📍 ยืนอยู่ที่ร้าน แล้วบันทึกพิกัด', 'ไปที่แท็บ "เพิ่มร้าน" ใส่ชื่อร้าน แล้วกด "ใช้ตำแหน่งปัจจุบัน" ขณะยืนอยู่ที่ร้าน', 'gps'],
+      ['✋ บอกว่าถ่ายงานอะไรได้', 'เพิ่มงาน เลือกประเภทงาน แล้วเลือก ยืน/นั่ง และ อยู่กับที่/เดินไปมา', 'task'],
+      ['✅ กดบันทึก ระบบส่งเข้ากลุ่มให้', 'เมื่อบันทึกแล้ว สรุปจะถูกส่งเข้ากลุ่ม LINE และผู้อนุมัติจะตรวจให้ ถ้าเปิดจากคอมพิวเตอร์ ให้กดคัดลอกข้อความ', 'line'],
+      ['🌐 เปลี่ยนภาษาได้ตลอด', 'กดปุ่ม TH | EN ด้านบนขวา และกด ? เพื่อดูคำแนะนำนี้อีกครั้ง', 'lang']
+    ],
+    en: [
+      ['🗺️ Venues on the map', 'Every venue is on the map and in the list below. The map stays put while the list scrolls. Tap a venue for details and directions.', 'map'],
+      ['🔎 Pick a project and province', 'Use the pills at the top to filter by project, province, status or task type. The map zooms to those venues.', 'filter'],
+      ['📍 At the venue, save its location', 'Open "Add venue", type the name, then tap "Use my current location" while standing at the venue.', 'gps'],
+      ['✋ Say what can be filmed', 'Add a task: pick the type, then standing/sitting and stationary/moving around.', 'task'],
+      ['✅ Save — we post it to the group', 'After saving, a summary goes to the LINE group and an approver reviews it. On a laptop, tap Copy message.', 'line'],
+      ['🌐 Switch language any time', 'Use TH | EN at the top right. Tap ? to see this guide again.', 'lang']
+    ]
+  };
+  function scene(k) {
+    const phone = inner => `<div class="phone"><div class="gbar"></div>${inner}</div>`;
+    return ({
+      map: `<div class="sc">${phone(`<div class="mapbox"><i class="pinA" style="left:20px;top:14px"></i><i class="pinA" style="left:60px;top:24px;animation-delay:.3s"></i><i class="pinA" style="left:88px;top:10px;animation-delay:.6s"></i></div><div class="card1"></div><div class="card2"></div><div class="card3"></div>`)}<span class="finger" style="left:58%;top:105px">👆</span></div>`,
+      filter: `<div class="sc"><div class="seg2" style="top:40px"><span class="blink">Grape</span><span>Bangkok</span><span>TBC</span></div><div class="seg2" style="top:90px"><span>Guava</span><span class="blink" style="animation-delay:1s">Ubon</span><span>Active</span></div><span class="finger" style="left:30%;top:52px">👆</span></div>`,
+      gps: `<div class="sc">${phone(`<div class="mapbox"></div>`)}<i class="gpsring"></i><i class="gpsring" style="animation-delay:.7s"></i><span class="big" style="font-size:34px;top:58%">📍</span></div>`,
+      task: `<div class="sc"><div class="seg2" style="top:40px"><span class="blink">${S.lang === 'th' ? 'ยืน' : 'Standing'}</span><span>${S.lang === 'th' ? 'นั่ง' : 'Sitting'}</span></div><div class="seg2" style="top:92px"><span>${S.lang === 'th' ? 'อยู่กับที่' : 'Stationary'}</span><span class="blink" style="animation-delay:1s">${S.lang === 'th' ? 'เดินไปมา' : 'Moving'}</span></div></div>`,
+      line: `<div class="sc"><div class="bubble">📍 NEW VENUE · Grape<br>Demo Box Shop<br>Tasks: Folding boxes (standing)<br>GPS ✅ ±8 m</div><span class="big" style="top:78%;font-size:30px">✅</span></div>`,
+      lang: `<div class="sc"><span class="big">🌐</span><div class="seg2" style="top:118px;width:120px;margin-left:-60px"><span class="blink">TH</span><span class="blink" style="animation-delay:1s">EN</span></div></div>`
+    })[k];
+  }
+  let tourStep = 0;
+  function openTour(i) {
+    tourStep = i || 0;
+    if (!$('tour')) { const d = document.createElement('div'); d.id = 'tour'; d.className = 'tour'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d); }
+    drawTour();
+  }
+  function closeTour() { const d = $('tour'); if (d) d.remove(); ls.set('gv_tour_v1:' + S.sub, 1); }
+  function drawTour() {
+    const steps = TOUR[S.lang] || TOUR.th;
+    const extra = isRole('venue_approver') || isRole('user_approver');
+    const list = extra ? steps.slice(0, 5).concat([[S.lang === 'th' ? '📋 แท็บ "ตรวจ" สำหรับผู้อนุมัติ' : '📋 The Review tab (approvers)', S.lang === 'th' ? 'อนุมัติร้านใหม่ การแก้ไข และพนักงานใหม่ได้ที่นี่ ตัวเลขสีแดงคือจำนวนที่รอ' : 'Approve new venues, edits and new staff here. The red number shows what is waiting.', 'line']]).concat(steps.slice(5)) : steps;
+    const s = list[Math.min(tourStep, list.length - 1)], last = tourStep >= list.length - 1;
+    $('tour').innerHTML = `<div class="sheet"><div class="langrow"><div class="lang">${['th', 'en'].map(l => `<button type="button" data-tl="${l}" class="${S.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
+      <div class="stage">${scene(s[2])}</div><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p>
+      <div class="dots">${list.map((x, i) => `<i class="${i === tourStep ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="nav"><button type="button" class="skip" id="tSkip">${esc(S.lang === 'th' ? 'ข้าม' : 'Skip')}</button>
+      ${tourStep ? `<button type="button" class="btn" id="tBack">←</button>` : ''}<button type="button" class="btn green" id="tNext">${esc(last ? (S.lang === 'th' ? 'เริ่มใช้งาน' : 'Start') : (S.lang === 'th' ? 'ถัดไป' : 'Next'))}</button></div></div>`;
+    $('tour').querySelectorAll('[data-tl]').forEach(b => b.onclick = () => setLang(b.dataset.tl));
+    $('tSkip').onclick = closeTour;
+    if ($('tBack')) $('tBack').onclick = () => { tourStep--; drawTour(); };
+    $('tNext').onclick = () => { if (last) closeTour(); else { tourStep++; drawTour(); } };
   }
 
   // ---------------- boot ----------------
   async function boot() {
     renderShell();
-    $('langBtn').onclick = () => { S.lang = S.lang === 'th' ? 'en' : 'th'; ls.set('gv_lang', S.lang); renderShell(); if (S.me && S.me.status === 'active') render(); else bootScreens(); };
     $('outBtn').onclick = () => { Object.keys(localStorage).filter(k => k.startsWith('gv_data')).forEach(k => ls.del(k)); LF().logout(); location.reload(); };
     if (!MOCK && (!CFG.LIFF_ID || /REPLACE/.test(CFG.LIFF_ID))) { $('main').innerHTML = '<div class="card">config.js: set LIFF_ID and API_URL</div>'; return; }
     try { await LF().init({ liffId: CFG.LIFF_ID }); S.liffReady = true; } catch (e) { $('main').innerHTML = `<div class="card">LINE: ${esc(e.message)}</div>`; return; }
@@ -139,18 +216,20 @@
     if (S.me.status !== 'active') { bootScreens(); return; }
     if (cached && cached.venues) Object.assign(S, { venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog });
     S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : 'map';
-    renderTabs(); render();
+    renderShell(); render();
+    if (!ls.get('gv_tour_v1:' + S.sub, 0) && qs.get('tour') !== '0') openTour(0);
     await refreshData();
     if (isRole('venue_approver') || isRole('user_approver')) countReview();
     window.addEventListener('online', () => { if (S.offline) refreshData(); });
   }
   async function refreshData() {
+    const had = S.venues.length > 0;
     const r = await api('listVenues');
     if (!r.ok) { if (r.code === 'network') { S.offline = true; renderSync(); } return false; }
     S.offline = false; S.venues = r.venues; S.tasks = r.tasks; S.catalog = r.catalog; S.sync = r.sync || S.sync;
     ls.set('gv_data_v1:' + S.sub, { me: S.me, config: S.config, venues: S.venues, tasks: S.tasks, catalog: S.catalog, sync: S.sync, at: Date.now() });
     renderSync();
-    if (S.view === 'map') renderMap(true);
+    if (S.view === 'map') { if (S.map && $('map')) drawList(!had); else renderMap(); }
     return true;
   }
   async function countReview() {
@@ -220,101 +299,137 @@
     return list;
   }
 
-  // ---------------- map view ----------------
+  // ---------------- map view (Orange layout: thin filter row, fixed map, only the list scrolls) ----------------
+  const REGION_CENTER = { 'Bangkok': [13.7563, 100.5018, 11], 'Samut Sakhon': [13.5475, 100.2744, 11], 'Ubon Ratchathani': [15.2287, 104.8564, 11],
+    'Sakon Nakhon': [17.1546, 104.1348, 11], 'Nonthaburi': [13.8621, 100.5144, 12], 'Pathum Thani': [14.0208, 100.525, 11], 'Samut Prakan': [13.5991, 100.5998, 12], 'Nakhon Pathom': [13.8199, 100.0622, 11] };
+  const STATUS_COL = s => ['Active', 'Filmed', 'OK to go in'].includes(s) ? '#06c755' : ['Scheduled', 'Contract pending'].includes(s) ? '#f2a33a' : s === 'Dropped' ? '#e5484d' : '#9aa1ad';
   function renderMap(keep) {
     const m = $('main');
-    if (!keep || !$('map')) {
+    if (!keep || !$('map') || !S.map) {
       const regions = [...new Set(S.venues.map(v => v.region).filter(Boolean))].sort();
-      const projBtns = S.me.projects.length > 1 ? `<div class="row" id="projSeg">${['all'].concat(S.me.projects).map(p => `<button type="button" class="chip ${S.project === p ? 'on' : ''}" data-p="${p}">${esc(p === 'all' ? t('all') : projLabel(p))}</button>`).join('')}</div>` : '';
-      m.innerHTML = `<div class="mapview"><div class="filters">
-        <input class="in" id="q" type="search" placeholder="${esc(t('search'))}" value="${esc(S.filters.q)}">
-        ${projBtns}
-        <div class="row"><select class="in" id="fRegion"><option value="">${esc(t('anyRegion'))}</option>${regions.map(r => `<option ${S.filters.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
-        <select class="in" id="fStatus"><option value="">${esc(t('anyStatus'))}</option>${(S.config.statuses || []).map(s => `<option ${S.filters.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
-        <select class="in" id="fType"><option value="">${esc(t('anyTask'))}</option>${(S.config.taskTypes || []).map(s => `<option ${S.filters.type === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
-        <div class="row"><label class="small"><input type="checkbox" id="fNoGps" ${S.filters.noGps ? 'checked' : ''}> ${esc(t('noGpsOnly'))}</label>
-        <button type="button" class="chip" id="locBtn">${esc(S.pos ? '📍 ✓' : t('useMyLocation'))}</button><span class="small muted" id="cnt"></span></div></div>
-        <div id="map"></div><div class="side"><div id="hereBox"></div><div class="list" id="list"></div></div></div>`;
-      $('q').oninput = e => { S.filters.q = e.target.value; drawList(); };
-      $('fRegion').onchange = e => { S.filters.region = e.target.value; drawList(); };
-      $('fStatus').onchange = e => { S.filters.status = e.target.value; drawList(); };
-      $('fType').onchange = e => { S.filters.type = e.target.value; drawList(); };
-      $('fNoGps').onchange = e => { S.filters.noGps = e.target.checked; drawList(); };
+      const sel = (id, label, opts, cur) => `<select class="pill ${cur ? 'on' : ''}" id="${id}" aria-label="${esc(label)}"><option value="">${esc(label)}</option>${opts.map(o => `<option value="${esc(o)}" ${cur === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      m.innerHTML = `<div class="sub">
+          ${sel('fRegion', t('anyRegion'), regions, S.filters.region)}
+          ${sel('fStatus', t('anyStatus'), S.config.statuses || [], S.filters.status)}
+          ${sel('fType', t('anyTask'), S.config.taskTypes || [], S.filters.type)}
+          <button type="button" class="pill ${S.filters.noGps ? 'on' : ''}" id="fNoGps">⌀ ${esc(t('noGps'))}</button>
+          <button type="button" class="pill me" id="locBtn">📍 ${esc(S.pos ? t('nearMe') : t('useMyLocation'))}</button>
+          <span class="sync" id="syncNote"></span></div>
+        <div id="map"></div>
+        <div class="scroll" id="scroll"><div id="hereBox"></div><div id="list"></div><div class="count" id="cnt"></div><div class="count">${esc(t('distNote'))}</div></div>`;
+      const onF = (id, k) => $(id).onchange = e => { S.filters[k] = e.target.value; e.target.classList.toggle('on', !!e.target.value); S.selected = null; drawList(true); };
+      onF('fRegion', 'region'); onF('fStatus', 'status'); onF('fType', 'type');
+      $('fNoGps').onclick = () => { S.filters.noGps = !S.filters.noGps; $('fNoGps').classList.toggle('on', S.filters.noGps); S.selected = null; drawList(true); };
       $('locBtn').onclick = locate;
-      document.querySelectorAll('#projSeg .chip').forEach(c => c.onclick = () => { S.project = c.dataset.p; try { sessionStorage.setItem('gv_p', S.project); } catch (e) { } renderShell(); renderMap(); });
+      if (S.map) { S.map.remove(); S.map = null; }
       S.map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(S.map);
       S.layer = L.layerGroup().addTo(S.map);
+      const Fit = L.Control.extend({ options: { position: 'topright' }, onAdd: () => { const b = L.DomUtil.create('button', 'fitb'); b.type = 'button'; b.textContent = t('showAll'); L.DomEvent.on(b, 'click', ev => { L.DomEvent.stop(ev); drawList(true); }); return b; } });
+      S.map.addControl(new Fit());
       if (!S.pos && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => { });
-    }
-    drawList(true);
+      drawList(true);
+    } else drawList(false);
+    renderSync();
   }
   function locate() {
     if (!navigator.geolocation) { banner(t('gpsDenied')); return; }
-    $('locBtn') && ($('locBtn').textContent = t('locating'));
+    if ($('locBtn')) $('locBtn').textContent = '📍 ' + t('locating');
     navigator.geolocation.getCurrentPosition(p => {
       S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) };
-      if ($('locBtn')) $('locBtn').textContent = '📍 ✓';
+      if ($('locBtn')) $('locBtn').textContent = '📍 ' + t('nearMe');
       drawList(true);
-    }, () => { if ($('locBtn')) $('locBtn').textContent = t('useMyLocation'); banner(t('gpsDenied')); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    }, () => { if ($('locBtn')) $('locBtn').textContent = '📍 ' + t('useMyLocation'); banner(t('gpsDenied')); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+  function pinIcon(n, v, selected) {
+    const guess = !v.gps_verified, pend = v.approval_status === 'pending_new';
+    return L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+      html: `<div class="vpin ${guess ? 'guess' : ''} ${selected ? 'sel' : ''}" style="background:${pend ? '#f2a33a' : STATUS_COL(v.op_status)}">${n}</div>` });
+  }
+  /** fit: move the map to the filtered venues (region/project/search changes). */
+  function syncRegionOptions() {
+    const sel = $('fRegion'); if (!sel) return;
+    const regions = [...new Set(S.venues.map(v => v.region).filter(Boolean))].sort();
+    const key = regions.join('|');
+    if (sel.dataset.k === key) return;
+    sel.dataset.k = key;
+    sel.innerHTML = `<option value="">${esc(t('anyRegion'))}</option>` + regions.map(o => `<option value="${esc(o)}" ${S.filters.region === o ? 'selected' : ''}>${esc(o)}</option>`).join('');
   }
   function drawList(fit) {
+    syncRegionOptions();
     const list = filtered();
+    const box = $('list'); if (!box) return;
     $('cnt').textContent = t('count', list.length);
-    const box = $('list');
-    if (S.selected) { renderDetail(S.selected); } else {
-      box.innerHTML = list.length ? list.slice(0, 300).map(v => `<button type="button" class="vrow" data-u="${esc(v.uuid)}">
-        <div class="n">${esc(vName(v))}</div>
-        <div class="meta"><span>${esc(v.master_id || '')}</span><span>${esc(v.region || '')}</span>${projTags(v)}${statusTags(v)}${v._d != null ? `<span>↔ ${esc(fmtDist(v._d))} (${esc(t('straight'))})</span>` : ''}</div></button>`).join('')
-        : `<div class="card center muted">${esc(t('noResults'))}</div>`;
-      box.querySelectorAll('.vrow').forEach(b => b.onclick = () => openDetail(b.dataset.u));
-    }
-    // here?
+    box.innerHTML = list.length ? list.slice(0, 300).map((v, i) => vcard(v, i + 1)).join('') : `<div class="card center muted">${esc(t('noResults'))}</div>`;
+    box.querySelectorAll('.vrow').forEach(b => b.onclick = () => openDetail(b.dataset.u === S.selected ? null : b.dataset.u, true));
+    bindOpenCard();
     const hereR = (S.config && S.config.hereRadiusM) || 200;
     const near = S.pos ? list.filter(v => v._d != null && v._d <= hereR)[0] : null;
-    $('hereBox').innerHTML = near && !S.selected ? `<div class="here"><span>${esc(t('youAreHere', vName(near)))}</span><button class="chip" id="hereOpen">${esc(t('open'))}</button></div>` : '';
-    if (near && $('hereOpen')) $('hereOpen').onclick = () => openDetail(near.uuid);
-    // markers
+    $('hereBox').innerHTML = near && S.selected !== near.uuid ? `<div class="here"><span>${esc(t('youAreHere', vName(near)))}</span><button class="chip" id="hereOpen">${esc(t('open'))}</button></div>` : '';
+    if ($('hereOpen')) $('hereOpen').onclick = () => openDetail(near.uuid, true);
     if (!S.layer) return;
-    S.layer.clearLayers();
+    S.layer.clearLayers(); S.markers = {};
     const pts = [];
-    list.filter(hasGps).forEach(v => {
-      const pending = v.approval_status === 'pending_new';
-      const pc = (v.projects || []).length === 1 && (S.config.projects.find(p => p.key === v.projects[0]) || {}).color; const col = pc || '#185FA5';
-      const mk = L.circleMarker([v.lat, v.lng], { radius: pending ? 9 : 8, color: pending ? '#BA7517' : '#fff', weight: pending ? 3 : 2, dashArray: pending ? '3' : null, fillColor: col, fillOpacity: v.gps_verified ? 0.95 : 0.55 })
-        .bindTooltip((v.master_id ? v.master_id + ' ' : '') + vName(v) + (pending ? ' (' + t('pending') + ')' : ''));
-      mk.on('click', () => openDetail(v.uuid));
-      mk.addTo(S.layer); pts.push([v.lat, v.lng]);
+    list.forEach((v, i) => {
+      if (!hasGps(v)) return;
+      const mk = L.marker([v.lat, v.lng], { icon: pinIcon(i + 1, v, v.uuid === S.selected), zIndexOffset: v.uuid === S.selected ? 1000 : 0 })
+        .bindTooltip((v.master_id ? v.master_id + ' ' : '') + vName(v));
+      mk.on('click', () => openDetail(v.uuid, false));
+      mk.addTo(S.layer); S.markers[v.uuid] = mk; pts.push([v.lat, v.lng]);
     });
-    if (S.pos) { L.circleMarker([S.pos.lat, S.pos.lng], { radius: 7, color: '#fff', weight: 3, fillColor: '#E24B4A', fillOpacity: 1 }).bindTooltip('📍').addTo(S.layer); }
-    if (fit && pts.length) { try { S.map.fitBounds(S.pos ? [[S.pos.lat, S.pos.lng]].concat(pts.slice(0, 40)) : pts, { padding: [20, 20], maxZoom: 15 }); } catch (e) { } }
-    setTimeout(() => S.map && S.map.invalidateSize(), 50);
+    if (S.pos) L.marker([S.pos.lat, S.pos.lng], { icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div class="vpin me" style="width:18px;height:18px;border-width:3px"></div>' }), zIndexOffset: 2000 }).addTo(S.layer);
+    if (fit) {
+      try {
+        if (pts.length > 1) S.map.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
+        else if (pts.length === 1) S.map.setView(pts[0], 15);
+        else if (S.filters.region && REGION_CENTER[S.filters.region]) { const c = REGION_CENTER[S.filters.region]; S.map.setView([c[0], c[1]], c[2]); }
+        else if (S.pos) S.map.setView([S.pos.lat, S.pos.lng], 13);
+      } catch (e) { }
+    }
+    setTimeout(() => S.map && S.map.invalidateSize(), 60);
   }
-  function openDetail(u) { S.selected = u; drawList(); if (window.innerWidth < 900) $('list').scrollIntoView({ behavior: 'smooth' }); }
-  function venueTasks(v) { return S.tasks.filter(tk => tk.venue_uuid === v.uuid); }
-  function renderDetail(u) {
-    const v = S.venues.find(x => x.uuid === u); if (!v) { S.selected = null; drawList(); return; }
-    const tasks = venueTasks(v);
-    const byP = {}; tasks.forEach(tk => (byP[tk.project] = byP[tk.project] || []).push(tk));
+  function vcard(v, n) {
+    const open = v.uuid === S.selected;
+    const projs = (v.projects || []).map(projLabel).join(' · ');
+    const flags = [v.approval_status === 'pending_new' ? '⏳ ' + t('pending') : '', v.pending && v.approval_status !== 'pending_new' ? '✎ ' + t('pendingEdit') : '', !hasGps(v) ? '⌀ ' + t('noGps') : ''].filter(Boolean).join(' · ');
+    return `<div class="vcard ${open ? 'open' : ''}" id="c-${esc(v.uuid)}"><button type="button" class="vrow" data-u="${esc(v.uuid)}">
+      <span class="num" style="background:${v.approval_status === 'pending_new' ? '#f2a33a' : STATUS_COL(v.op_status)}">${n}</span>
+      <span class="mid"><b>${esc(vName(v))}</b><span class="meta">${esc([v.master_id, v.op_status, projs, flags].filter(Boolean).join(' · '))}</span></span>
+      ${v._d != null ? `<span class="km">${esc(fmtDist(v._d))}<small>${esc(t('straightShort'))}</small></span>` : ''}<span class="chev">▾</span></button>
+      ${open ? detailBody(v) : ''}</div>`;
+  }
+  function detailBody(v) {
+    const tasks = venueTasks(v), byP = {};
+    tasks.forEach(tk => (byP[tk.project] = byP[tk.project] || []).push(tk));
     const dirUrl = hasGps(v) ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : (v.maps_url || '');
-    const gpsTxt = !hasGps(v) ? t('noGps') : (v.gps_verified ? `✅ ${t('verified')}${v.gps_accuracy_m ? ' ±' + v.gps_accuracy_m + ' ' + t('m') : ''}` : `⚠ ${t('unverified')}`);
-    $('list').innerHTML = `<div class="card detail"><button class="chip" id="back">← ${esc(t('backToMap'))}</button>
-      <h2>${esc(vName(v))}</h2><div class="meta row">${esc(v.master_id || '')} ${projTags(v)} ${statusTags(v)}</div>
-      <div class="kv"><span class="k">${esc(t('region'))}</span><span>${esc(v.region)}</span>
-      <span class="k">${esc(t('industry'))}</span><span>${esc(v.industry || '—')}</span>
-      <span class="k">${esc(t('contact'))}</span><span>${esc(v.contact || '—')}</span>
-      <span class="k">${esc(t('address'))}</span><span>${esc(v.address || '—')}</span>
-      <span class="k">GPS</span><span>${esc(gpsTxt)}${v._d != null ? ' · ↔ ' + esc(fmtDist(v._d)) + ' (' + esc(t('straight')) + ')' : ''}</span>
-      ${v.notes ? `<span class="k">${esc(t('notes'))}</span><span style="white-space:pre-wrap">${esc(v.notes)}</span>` : ''}</div>
-      <b>${esc(t('tasks'))}</b>${Object.keys(byP).length ? Object.keys(byP).map(p => `<div class="small"><span class="tag ${p}">${esc(projLabel(p))}</span><ul class="tasklist">${byP[p].map(tk => `<li>${esc(tk.task_type)}: ${esc(tk.name)} <span class="muted">(${esc(t(tk.posture))}, ${esc(t(tk.movement))}${tk.spot ? ', ' + esc(tk.spot) : ''})</span></li>`).join('')}</ul></div>`).join('') : `<div class="muted small">${esc(t('noTasks'))}${v.task_types ? ' · ' + esc(v.task_types) : ''}</div>`}
-      <div class="actions">${dirUrl ? `<a class="btn" href="${esc(dirUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('directions'))}</a>` : ''}
-      ${!v.gps_verified ? `<button class="btn" id="saveHere">${esc(t('saveHere'))}</button>` : ''}
-      <button class="btn primary" id="edit">✏️ ${esc(t('update'))}</button></div><div id="hereMsg" class="gpsnote"></div></div>`;
-    $('back').onclick = () => { S.selected = null; drawList(); };
+    const gpsTxt = !hasGps(v) ? t('noGps') : (v.gps_verified ? '✅ ' + t('verified') + (v.gps_accuracy_m ? ' ±' + v.gps_accuracy_m + ' ' + t('m') : '') : '⚠ ' + t('unverified'));
+    const row = (k, val) => val ? `<div><span class="k">${esc(k)}:</span> ${esc(val)}</div>` : '';
+    return `<div class="vbody">
+      <div>${projTags(v)} ${statusTags(v)}</div>
+      ${row(t('region'), v.region)}${row(t('industry'), v.industry)}${row(t('contact'), v.contact)}${row(t('address'), v.address)}
+      <div><span class="k">GPS:</span> ${esc(gpsTxt)}</div>
+      ${v.notes ? `<div style="white-space:pre-wrap"><span class="k">${esc(t('notes'))}:</span> ${esc(v.notes)}</div>` : ''}
+      <div><span class="k">${esc(t('tasks'))}:</span> ${Object.keys(byP).length ? Object.keys(byP).map(p => `<div><span class="tag ${p}">${esc(projLabel(p))}</span><ul class="tasklist">${byP[p].map(tk => `<li>${esc(tk.task_type)}: ${esc(tk.name)} <span class="muted">(${esc(t(tk.posture))}, ${esc(t(tk.movement))}${tk.spot ? ', ' + esc(tk.spot) : ''})</span></li>`).join('')}</ul></div>`).join('') : `<span class="muted">${esc(t('noTasks'))}${v.task_types ? ' · ' + esc(v.task_types) : ''}</span>`}</div>
+      <div class="acts">${dirUrl ? `<a class="btn green" href="${esc(dirUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('directions'))}</a>` : ''}
+        <button type="button" class="btn" id="edit">✏️ ${esc(t('update'))}</button></div>
+      ${!v.gps_verified ? `<button type="button" class="btn" id="saveHere" style="margin-top:6px">${esc(t('saveHere'))}</button>` : ''}
+      <div id="hereMsg" class="gpsnote"></div></div>`;
+  }
+  function bindOpenCard() {
+    const v = S.selected && S.venues.find(x => x.uuid === S.selected);
+    if (!v || !$('edit')) return;
     $('edit').onclick = () => { S.edit = null; S.editTarget = v.uuid; go('add'); };
     if ($('saveHere')) $('saveHere').onclick = () => saveHere(v);
-    if (S.map && hasGps(v)) S.map.setView([v.lat, v.lng], Math.max(S.map.getZoom(), 15));
   }
+  function openDetail(u, fromList) {
+    S.selected = u;
+    drawList(false);
+    if (!u) return;
+    const v = S.venues.find(x => x.uuid === u);
+    if (S.map && v && hasGps(v)) S.map.setView([v.lat, v.lng], Math.max(S.map.getZoom(), 15));
+    const card = $('c-' + u); if (card) card.scrollIntoView({ behavior: fromList ? 'smooth' : 'auto', block: 'start' });
+  }
+  function venueTasks(v) { return S.tasks.filter(tk => tk.venue_uuid === v.uuid); }
   /** One tap on site: capture phone GPS and save it to the venue (no other change). */
   function saveHere(v) {
     const msg = $('hereMsg'); msg.textContent = t('locating');
