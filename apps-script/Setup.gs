@@ -47,6 +47,7 @@ var SEED_CONFIG = {
 };
 
 function setup() {
+  tblReset_(true);
   var props = PropertiesService.getScriptProperties();
   ['MASTER_ID', 'LINE_CHANNEL_ID'].forEach(function (k) { if (!props.getProperty(k)) throw new Error('Set Script Property ' + k + ' first'); });
   ['DB', 'ADMIN'].forEach(function (which) {

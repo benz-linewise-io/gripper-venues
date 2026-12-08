@@ -12,12 +12,14 @@ var SCHEMA = {
       'task_types', 'example_tasks', 'op_status', 'approval_status', 'pending_change', 'lead', 'contact', 'address', 'maps_url', 'notes',
       'lat', 'lng', 'gps_source', 'gps_accuracy_m', 'gps_at', 'gps_by', 'gps_verified',
       'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
-      'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
+      'created_by', 'created_at', 'updated_by', 'updated_at', 'version',
+      'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by'],   // added in 0.2 (auto-migrated)
     VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
       'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
     TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
     Changes: ['uuid', 'submission_id', 'venue_uuid', 'kind', 'proposed_json', 'base_json', 'status', 'decision_reason',
-      'target_master_id', 'target_tab', 'attempts', 'error', 'created_by', 'created_at', 'decided_by', 'decided_at', 'version']
+      'target_master_id', 'target_tab', 'attempts', 'error', 'created_by', 'created_at', 'decided_by', 'decided_at', 'version',
+      'info_note', 'info_at', 'info_by']   // added in 0.2: "needs more info" loop
   },
   ADMIN: {
     Users: ['line_user_id', 'display_name', 'nickname', 'roles', 'projects', 'status', 'requested_at', 'decided_by', 'decided_at',
@@ -42,22 +44,78 @@ function ss_(which) {
 function AppError(code, msg, extra) { this.code = code; this.message = msg || code; this.extra = extra || null; }
 AppError.prototype = Object.create(Error.prototype);
 
-/** Table wrapper. Header row 1, data from row 2. */
+/**
+ * Table wrapper. Header row 1, data from row 2.
+ * One instance per tab per request (header checked once); rows are re-read after taking the lock.
+ * New columns added to SCHEMA at the END are created automatically (self-migrating).
+ */
+var _tblMemo = {};
+function tblReset_(full) { if (full) { _tblMemo = {}; _sheetsByBook = {}; } else Object.keys(_tblMemo).forEach(function (k) { _tblMemo[k]._rows = null; }); }
 function Tbl(which, name) {
+  var key = which + '/' + name;
+  if (_tblMemo[key]) return _tblMemo[key];
   this.which = which; this.name = name; this.cols = SCHEMA[which][name];
-  this.sh = ss_(which).getSheetByName(name);
+  var book = ss_(which);
+  this.sh = sheetByName_(which, book, name);
+  if (!this.sh && SCHEMA_AUTOCREATE.indexOf(name) >= 0) { this.sh = book.insertSheet(name); _sheetsByBook[which][name] = this.sh; this.sh.getRange(1, 1, 1, this.cols.length).setValues([this.cols]); this.sh.setFrozenRows(1); }
   if (!this.sh) throw new AppError('setup', 'Missing tab ' + which + '/' + name + '. Run setup().');
-  var head = this.sh.getRange(1, 1, 1, this.cols.length).getValues()[0];
-  for (var i = 0; i < this.cols.length; i++) {
-    if (String(head[i]).trim() !== this.cols[i]) throw new AppError('schema', name + ' header mismatch at column ' + (i + 1) + ': expected ' + this.cols[i]);
-  }
-  this._rows = null;
+  this._checked = false; this._rows = null;
+  _tblMemo[key] = this;
 }
+var _sheetsByBook = {};
+/** One getSheets() call per spreadsheet per request instead of one lookup per tab. */
+function sheetByName_(which, book, name) {
+  if (!_sheetsByBook[which]) { _sheetsByBook[which] = {}; book.getSheets().forEach(function (sh) { _sheetsByBook[which][sh.getName()] = sh; }); }
+  return _sheetsByBook[which][name] || null;
+}
+/** Check (and if needed extend) the header. head = row 1 values when the caller already has them. */
+/** Make sure the grid is wide enough for every schema column (reading past the edge throws). */
+Tbl.prototype._widen = function () {
+  var max = this.sh.getMaxColumns();
+  if (max < this.cols.length) this.sh.insertColumnsAfter(max, this.cols.length - max);
+};
+Tbl.prototype._read = function (r, n) {
+  try { return this.sh.getRange(r, 1, n, this.cols.length).getValues(); }
+  catch (e) { this._widen(); return this.sh.getRange(r, 1, n, this.cols.length).getValues(); }
+};
+Tbl.prototype._check = function (head) {
+  if (this._checked) return;
+  head = head || this._read(1, 1)[0];
+  var missingFrom = -1, name = this.name;
+  for (var i = 0; i < this.cols.length; i++) {
+    var h = String(head[i]).trim();
+    if (h === this.cols[i]) continue;
+    if (h === '' && head.slice(i).join('') === '') { missingFrom = i; break; }
+    throw new AppError('schema', name + ' header mismatch at column ' + (i + 1) + ': expected ' + this.cols[i]);
+  }
+  if (missingFrom >= 0) {   // append the new trailing columns
+    var add = this.cols.slice(missingFrom);
+    this._widen();
+    this.sh.getRange(1, missingFrom + 1, this.sh.getMaxRows(), add.length).setNumberFormat('@');   // plain text, like setup()
+    this.sh.getRange(1, missingFrom + 1, 1, add.length).setValues([add]);
+  }
+  this._checked = true;
+};
+var SCHEMA_AUTOCREATE = [];
+/** Find one row by exact cell value without reading the whole tab (TextFinder). */
+Tbl.prototype.findFast = function (col, val) {
+  if (this._rows) return this.find(col, val);
+  this._check();
+  var n = this.sh.getLastRow() - 1, ci = this.cols.indexOf(col);
+  if (n <= 0 || ci < 0 || !val) return null;
+  var cell = this.sh.getRange(2, ci + 1, n, 1).createTextFinder(String(val)).matchEntireCell(true).findNext();
+  if (!cell) return null;
+  var r = cell.getRow(), vals = this.sh.getRange(r, 1, 1, this.cols.length).getValues()[0], o = { _row: r };
+  for (var c = 0; c < this.cols.length; c++) o[this.cols[c]] = vals[c] instanceof Date ? CORE.nowIso(vals[c]) : vals[c];
+  return o;
+};
 Tbl.prototype.all = function () {
   if (this._rows) return this._rows;
-  var n = this.sh.getLastRow() - 1, cols = this.cols, out = [];
-  if (n > 0) {
-    var vals = this.sh.getRange(2, 1, n, cols.length).getValues();
+  var last = this.sh.getLastRow(), cols = this.cols, out = [];
+  var all = this._read(1, Math.max(1, last));   // header + data in one call
+  this._check(all[0]);
+  if (last > 1) {
+    var vals = all.slice(1);
     for (var r = 0; r < vals.length; r++) {
       if (vals[r].join('') === '') continue;
       var o = { _row: r + 2 };
@@ -77,6 +135,7 @@ Tbl.prototype._toRow = function (o) {
   return this.cols.map(function (c) { var v = o[c]; return v == null ? '' : CORE.sheetSafe(typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v); });
 };
 Tbl.prototype.insert = function (o) {
+  this._check();
   var row = this._toRow(o);
   this.sh.appendRow(row);
   o._row = this.sh.getLastRow();
@@ -84,6 +143,7 @@ Tbl.prototype.insert = function (o) {
   return o;
 };
 Tbl.prototype.update = function (rowObj, patch) {
+  this._check();
   var merged = {};
   for (var k in rowObj) merged[k] = rowObj[k];
   for (var p in patch) merged[p] = patch[p];
@@ -117,13 +177,25 @@ function healthAll_() {
   return out;
 }
 
-/** Audit log. Never pass tokens. Values are trimmed to keep cells small. */
+/** Audit log. Never pass tokens. Values are trimmed to keep cells small.
+ *  Rows are buffered and written in one call (under the lock) at the end of the request. */
+var _auditBuf = [], _inRequest = false;
 function audit_(actor, action, entity, entityId, before, after, outcome) {
+  _auditBuf.push({
+    ts: CORE.nowIso(), actor: actor || 'system', action: action, entity: entity, entity_id: entityId || '',
+    before_json: before == null ? '' : JSON.stringify(before).slice(0, 45000),
+    after_json: after == null ? '' : JSON.stringify(after).slice(0, 45000), outcome: outcome || 'ok'
+  });
+  if (!_inRequest && !LockService.getScriptLock().hasLock()) auditFlush_();   // setup/trigger code outside the lock: write now
+}
+/** Call while holding the script lock. */
+function auditFlush_() {
+  if (!_auditBuf.length) return;
+  var rows = _auditBuf; _auditBuf = [];
   try {
-    new Tbl('ADMIN', 'Audit').insert({
-      ts: CORE.nowIso(), actor: actor || 'system', action: action, entity: entity, entity_id: entityId || '',
-      before_json: before == null ? '' : JSON.stringify(before).slice(0, 45000),
-      after_json: after == null ? '' : JSON.stringify(after).slice(0, 45000), outcome: outcome || 'ok'
-    });
+    var t = new Tbl('ADMIN', 'Audit'); t._check();
+    var data = rows.map(function (o) { return t._toRow(o); });
+    t.sh.getRange(t.sh.getLastRow() + 1, 1, data.length, t.cols.length).setValues(data);
+    t._rows = null;
   } catch (e) { console.error('audit failed: ' + e.message); }
 }

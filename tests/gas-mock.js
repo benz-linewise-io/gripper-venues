@@ -3,6 +3,8 @@ const crypto = require('crypto');
 
 function colRef(s) { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
 
+const OPS = { n: 0, by: {} };
+function op(k) { OPS.n++; OPS.by[k] = (OPS.by[k] || 0) + 1; }
 class Sheet {
   constructor(name) { this.name = name; this.cells = []; this.frozen = 0; this.prot = null; }
   _cell(r, c) { this.cells[r - 1] = this.cells[r - 1] || []; this.cells[r - 1][c - 1] = this.cells[r - 1][c - 1] || { v: '', f: '' }; return this.cells[r - 1][c - 1]; }
@@ -10,9 +12,11 @@ class Sheet {
   getName() { return this.name; }
   getLastRow() { for (let r = this.cells.length; r > 0; r--) if ((this.cells[r - 1] || []).some(x => x && (x.v !== '' || x.f))) return r; return 0; }
   getLastColumn() { let m = 0; this.cells.forEach(row => (row || []).forEach((x, i) => { if (x && (x.v !== '' || x.f)) m = Math.max(m, i + 1); })); return m; }
+  getMaxColumns() { return this.maxCols || Math.max(26, this.getLastColumn()); }
+  insertColumnsAfter(c, n) { this.maxCols = this.getMaxColumns() + n; }
   getMaxRows() { return Math.max(1000, this.cells.length); }
-  getRange(r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); }
-  appendRow(vals) { const r = this.getLastRow() + 1; vals.forEach((v, i) => this._set(r, i + 1, v)); }
+  getRange(r, c, nr, nc) { if (this.maxCols && c + (nc || 1) - 1 > this.maxCols) throw new Error('The coordinates of the range are outside the dimensions of the sheet.'); return new Range(this, r, c, nr || 1, nc || 1); }
+  appendRow(vals) { op('appendRow'); const r = this.getLastRow() + 1; vals.forEach((v, i) => this._set(r, i + 1, v)); }
   _set(r, c, v) {
     const cell = this._cell(r, c);
     if (typeof v === 'string' && v.startsWith('=')) { cell.f = v; cell.v = 'calc'; }
@@ -29,11 +33,11 @@ class Sheet {
 class Range {
   constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
   _map(fn) { const out = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(fn(this.sh._get(this.r + i, this.c + j), i, j)); out.push(row); } return out; }
-  getValues() { return this._map(x => x.v === undefined ? '' : x.v); }
+  getValues() { op('getValues'); return this._map(x => x.v === undefined ? '' : x.v); }
   getValue() { return this.getValues()[0][0]; }
   getDisplayValues() { return this._map(x => x.v === undefined || x.v === null ? '' : String(x.v)); }
-  getFormulas() { return this._map(x => x.f || ''); }
-  setValues(rows) { rows.forEach((row, i) => row.forEach((v, j) => this.sh._set(this.r + i, this.c + j, v))); return this; }
+  getFormulas() { op('getFormulas'); return this._map(x => x.f || ''); }
+  setValues(rows) { op('setValues'); rows.forEach((row, i) => row.forEach((v, j) => this.sh._set(this.r + i, this.c + j, v))); return this; }
   setValue(v) { this.sh._set(this.r, this.c, v); return this; }
   copyTo(dest) {
     const off = dest.r - this.r;
@@ -43,14 +47,16 @@ class Range {
       d.fmt = s.fmt; d.validation = s.validation;
     }
   }
+  createTextFinder(txt) { op('textFinder'); const self = this; let exact = false; const f = { matchEntireCell(b) { exact = b; return f; }, findNext() {
+    for (let i = 0; i < self.nr; i++) for (let j = 0; j < self.nc; j++) { const v = String(self.sh._get(self.r + i, self.c + j).v); if (exact ? v === txt : v.includes(txt)) return { getRow: () => self.r + i }; } return null; } }; return f; }
   setNumberFormat() { return this; } setFontWeight() { return this; } clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh._set(this.r + i, this.c + j, ''); return this; }
 }
 class Book {
   constructor(id, name) { this.id = id; this.name = name; this.sheets = [new Sheet('Sheet1')]; }
   getId() { return this.id; }
-  getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
+  getSheetByName(n) { op('getSheetByName'); return this.sheets.find(s => s.name === n) || null; }
   insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; }
-  getSheets() { return this.sheets; }
+  getSheets() { op('getSheets'); return this.sheets; }
   deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); }
   setSpreadsheetTimeZone() { }
 }
@@ -68,13 +74,28 @@ function makeEnv(opts) {
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() { } }) },
+    LockService: { getScriptLock: () => ({ tryLock() { env.locked = (env.locked || 0) + 1; return true; }, releaseLock() { env.locked--; }, hasLock: () => (env.locked || 0) > 0 }) },
     Utilities: {
+      base64Decode: s => Array.from(Buffer.from(s, 'base64')).map(b => b > 127 ? b - 256 : b),
+      base64Encode: a => Buffer.from(a.map(b => b & 255)).toString('base64'),
+      newBlob: (bytes, type, name) => ({ bytes, type, name }),
       getUuid: () => crypto.randomUUID(),
       computeDigest: (a, s) => Array.from(crypto.createHash('sha256').update(s).digest()).map(b => b > 127 ? b - 256 : b),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }
     },
+    DriveApp: (() => {
+      const files = {}, folders = {}; let fid = 1;
+      const mkFolder = name => { const id = 'fold' + fid++; const f = { id, name, getId: () => id,
+        getFilesByName: n => { const hit = Object.values(files).filter(x => x.parent === id && x.name === n); return { hasNext: () => hit.length > 0, next: () => hit.shift() }; },
+        createFile: blob => { const fileId = 'file' + fid++; const file = { id: fileId, name: blob.name, parent: id, bytes: blob.bytes, getId: () => fileId, setDescription() { },
+          getBlob: () => ({ getBytes: () => file.bytes }), getParents: () => { const p = [folders[id]]; return { hasNext: () => p.length > 0, next: () => p.shift() }; } };
+          files[fileId] = file; return file; } };
+        folders[id] = f; return f; };
+      return { files, createFolder: mkFolder, getFolderById: id => { if (!folders[id]) throw new Error('no folder'); return folders[id]; },
+        getFileById: id => { if (!files[id]) throw new Error('no file'); return files[id]; } };
+    })(),
     UrlFetchApp: {
+      fetchAll(reqs) { return reqs.map(r => { fetchLog.push(r.url); env.pushes = (env.pushes || []).concat([JSON.parse(r.payload)]); return resp(200, '{}'); }); },
       fetch(url, o) {
         fetchLog.push(url);
         if (url === 'https://api.line.me/oauth2/v2.1/verify') {
@@ -100,4 +121,4 @@ function makeEnv(opts) {
   return env;
 }
 
-module.exports = { makeEnv, Sheet };
+module.exports = { makeEnv, Sheet, OPS };

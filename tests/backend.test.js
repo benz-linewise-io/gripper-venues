@@ -1,6 +1,6 @@
 // End-to-end backend test against mocked Google services. Run: node tests/backend.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
-const { makeEnv } = require('./gas-mock');
+const { makeEnv, OPS } = require('./gas-mock');
 
 const HEAD = ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type', 'Task types', 'Status', 'Lead (our side)',
   'Venue contact', 'Address', 'Google Maps', 'Operators allowed (max)', 'Guava operators', 'Grape operators', 'Target hours', 'Rose planned hours',
@@ -44,6 +44,7 @@ env.props.MASTER_ID = master.book.id;
 env.props.LINE_CHANNEL_ID = '2011743278';
 
 const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
+ctx.Buffer = Buffer;
 for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
 }
@@ -280,9 +281,91 @@ t('disable revokes access immediately; expired token rejected', () => {
   assert.strictEqual(call({ action: 'bootstrap', idToken: 'tk-old' }).code, 'auth');
 });
 
+t('0.2: phone-number duplicate is caught', () => {
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), venue: { name_th: 'ชื่อไม่ซ้ำเลย', region: 'Bangkok', projects: ['grape'], contact: 'คุณซ้ำ · Tel 080-000-0001' }, tasks: [] });
+  assert.strictEqual(r.code, 'duplicate', JSON.stringify(r));
+  assert.ok(r.candidates.some(c => c.why.includes('phone')));
+});
+
+t('0.2: storefront photo upload, attach, view; foreign ids refused', () => {
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 7)]).toString('base64');
+  const sid = uuid();
+  const up = call({ action: 'uploadPhoto', idToken: APPROVER1, submissionId: sid, data: 'data:image/jpeg;base64,' + jpg });
+  assert.ok(up.ok && up.photoId, JSON.stringify(up));
+  assert.strictEqual(call({ action: 'uploadPhoto', idToken: APPROVER1, submissionId: sid, data: jpg }).photoId, up.photoId, 'same id on retry');
+  assert.strictEqual(call({ action: 'uploadPhoto', idToken: APPROVER1, submissionId: uuid(), data: Buffer.from('not a jpeg at all'.repeat(20)).toString('base64') }).code, 'invalid');
+  const v = call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(x => x.master_id === 'BKK-02');
+  const bad = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), venueUuid: v.uuid, baseVersion: v.version, venue: v, tasks: [], photoId: 'someone-elses-file' });
+  assert.strictEqual(bad.code, 'invalid');
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), venueUuid: v.uuid, baseVersion: v.version, venue: v, tasks: [], photoId: up.photoId });
+  assert.ok(r.ok && r.venue.has_photo && r.changed.includes('photo'), JSON.stringify(r));
+  const ph = call({ action: 'getPhoto', idToken: APPROVER1, venueUuid: v.uuid });
+  assert.strictEqual(ph.data, jpg);
+});
+
+t('0.2: follow-up date set and cleared', () => {
+  const v = call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(x => x.master_id === 'BKK-03');
+  assert.strictEqual(call({ action: 'setFollowUp', idToken: APPROVER1, venueUuid: v.uuid, date: '12/12/2026' }).code, 'invalid');
+  let r = call({ action: 'setFollowUp', idToken: APPROVER1, venueUuid: v.uuid, date: '2026-12-12', note: 'โทรยืนยันวันถ่าย' });
+  assert.strictEqual(r.venue.follow_up_at, '2026-12-12');
+  assert.strictEqual(call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(x => x.uuid === v.uuid).follow_up_note, 'โทรยืนยันวันถ่าย');
+  r = call({ action: 'setFollowUp', idToken: APPROVER1, venueUuid: v.uuid, date: '' });
+  assert.strictEqual(r.venue.follow_up_at, '');
+});
+
+const STAFF2 = user('tk-staff2', 'Ustaff2', 'Staff2');
+t('0.2: needs-info loop: reviewer asks, staff sees it, resubmits, reviewer sees it again; LINE pushes', () => {
+  call({ action: 'requestAccess', idToken: STAFF2, nickname: 'Two' });
+  assert.ok(callDecide(SUPER1, 'Ustaff2', 'approve').ok);
+  env.props.LINE_MSG_TOKEN = 'test-token'; env.pushes = [];
+  const sub = call({ action: 'submitVenue', idToken: STAFF2, submissionId: uuid(), confirmNotDuplicate: true,
+    venue: { name_th: 'ร้านขอข้อมูล', region: 'Bangkok', projects: ['grape'], contact: 'คุณขอ · Tel 0899990000' }, tasks: [] });
+  assert.ok(sub.ok, JSON.stringify(sub));
+  assert.ok(env.pushes.some(p => p.to === 'Uapprover1' && /สถานที่ใหม่รออนุมัติ/.test(p.messages[0].text)), 'approver notified');
+  let item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.changeId === sub.changeId);
+  assert.strictEqual(call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: sub.changeId, decision: 'needs_info' }).code, 'invalid', 'note required');
+  const d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: sub.changeId, decision: 'needs_info', reason: 'ขอรูปหน้าร้าน', expectVersion: item.version });
+  assert.strictEqual(d.status, 'needs_info');
+  assert.ok(env.pushes.some(p => p.to === 'Ustaff2' && /ขอข้อมูลเพิ่ม/.test(p.messages[0].text)), 'submitter notified');
+  const mine = call({ action: 'mySubmissions', idToken: STAFF2 });
+  assert.strictEqual(mine.needsInfo, 1);
+  assert.strictEqual(mine.items[0].infoNote, 'ขอรูปหน้าร้าน');
+  const v = call({ action: 'listVenues', idToken: STAFF2 }).venues.find(x => x.uuid === sub.venue.uuid);
+  const re = call({ action: 'submitVenue', idToken: STAFF2, submissionId: uuid(), venueUuid: v.uuid, baseVersion: v.version, venue: Object.assign({}, v, { address: 'ซอย 1' }), tasks: [] });
+  assert.ok(re.ok && re.changeId === sub.changeId, JSON.stringify(re));
+  assert.ok(env.pushes.some(p => /แก้ไขตามที่ขอแล้ว/.test(p.messages[0].text)));
+  item = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.changeId === sub.changeId);
+  assert.strictEqual(item.status, 'pending');
+  assert.strictEqual(item.infoNote, 'ขอรูปหน้าร้าน', 'reviewer still sees what was asked');
+  assert.strictEqual(call({ action: 'mySubmissions', idToken: STAFF2 }).needsInfo, 0);
+  delete env.props.LINE_MSG_TOKEN;
+});
+
+t('0.2: new columns are added to an existing DB automatically', () => {
+  const db = env.books[env.props.DB_ID], sh = db.getSheetByName('Venues');
+  const cols = ctx.SCHEMA.DB.Venues, at = cols.indexOf('photo_id') + 1;
+  for (let c = at; c <= cols.length; c++) sh._set(1, c, '');
+  sh.maxCols = at - 1;   // like the live sheet: the grid ends at the old last column
+  const r = call({ action: 'listVenues', idToken: APPROVER1 });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.ok(sh.maxCols >= cols.length, 'grid widened');
+  assert.strictEqual(sh._get(1, at).v, 'photo_id');
+});
+
+t('save is lean on sheet calls', () => {
+  const before = OPS.n, by0 = Object.assign({}, OPS.by);
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,
+    venue: { name_th: 'ร้านวัดความเร็ว', region: 'Bangkok', projects: ['grape'], contact: 'คุณวัด · Tel 0812223333' },
+    tasks: [{ project: 'grape', task_type: 'Folding', name: 'Speed folding', posture: 'standing', movement: 'stationary', spot: '' }], gps: { lat: 13.6, lng: 100.7, source: 'gps', accuracy: 9 } });
+  assert.ok(r.ok, JSON.stringify(r));
+  const used = OPS.n - before, by = {}; Object.keys(OPS.by).forEach(k => { const d = OPS.by[k] - (by0[k] || 0); if (d) by[k] = d; });
+  console.log('   sheet calls for one new-venue save:', used, JSON.stringify(by));
+  assert.ok(used <= (+process.env.MAX_SAVE_OPS || 20), 'too many sheet calls: ' + used);
+});
+
 t('no tokens stored anywhere', () => {
   const dump = JSON.stringify(Object.values(env.books).map(b => b.sheets.map(s => s.cells)));
-  ['tk-admin1', 'tk-staff1', 'tk-approver1', 'tk-super1'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
+  ['tk-admin1', 'tk-staff1', 'tk-staff2', 'tk-approver1', 'tk-super1', 'test-token'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
   assert.strictEqual(env.errors.filter(e => /tk-/.test(e)).length, 0);
 });
 

@@ -82,6 +82,10 @@ t('duplicateCandidates', () => {
   ];
   assert.deepStrictEqual(C.duplicateCandidates({ name_en: 'demo filter' }, vs).map(x => x.uuid), ['1']);
   assert.deepStrictEqual(C.duplicateCandidates({ name_th: 'ร้านใหม่', lat: 13.7470, lng: 100.5105 }, vs).map(x => x.uuid), ['1']);
+  const vp = [{ uuid: 'p1', name_th: 'ร้านเก่า', contact: 'คุณเอ · Tel 081-234-5678' }];
+  assert.deepStrictEqual(C.duplicateCandidates({ name_th: 'ชื่ออื่น', contact: 'บี +66 81 234 5678' }, vp).map(x => x.why), [['phone']]);
+  assert.deepStrictEqual(C.duplicateCandidates({ name_th: 'ชื่ออื่น', contact: 'Tel 081-234-0000' }, vp), []);
+  assert.deepStrictEqual(C.phoneKeys('K.Demo 0800000000 / 02-123-4567'), ['800000000', '021234567']);
   assert.deepStrictEqual(C.duplicateCandidates({ name_th: 'X', maps_url: 'https://maps.app.goo.gl/demo1' }, vs).map(x => x.uuid), ['3']);
   assert.deepStrictEqual(C.duplicateCandidates({ name_th: 'ร้านใหม่', lat: 14.5, lng: 100.9 }, vs), []);
   assert.deepStrictEqual(C.duplicateCandidates({ uuid: '1', name_en: 'Demo Filter' }, vs), [], 'self excluded');

@@ -5,6 +5,7 @@
  */
 
 function syncJob() {
+  tblReset_(true);
   var t0 = Date.now();
   try {
     var r = withLock_(function () { return syncMaster_(); }, 60000);

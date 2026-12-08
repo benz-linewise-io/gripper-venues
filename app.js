@@ -104,7 +104,7 @@
       $('clr').onclick = () => { S.filters.q = ''; $('q').value = ''; $('clr').classList.add('hide'); drawList(true); };
       $('clr').classList.toggle('hide', !S.filters.q);
     } else {
-      mid.innerHTML = `<div class="ttl">${esc(S.view === 'add' ? (S.editTarget ? t('editVenue') : t('newVenue')) : S.view === 'review' ? t('tabReview') : t('appName'))}</div>`;
+      mid.innerHTML = `<div class="ttl">${esc(S.view === 'add' ? (S.editTarget ? t('editVenue') : t('newVenue')) : S.view === 'review' ? t('tabReview') : S.view === 'mine' ? t('mineTitle') : t('appName'))}</div>`;
     }
     document.querySelectorAll('#lang button').forEach(b => { b.classList.toggle('on', b.dataset.l === S.lang); b.onclick = () => setLang(b.dataset.l); });
     $('helpBtn').classList.toggle('hide', !active); $('helpBtn').onclick = () => openTour(0);
@@ -115,12 +115,29 @@
   }
   function renderTabs() {
     const tabs = [['map', '🗺️', t('tabMap')], ['add', '📍', t('tabAdd')]];
+    if (feat('mine')) tabs.push(['mine', '🗂️', t('tabMine') + (S.mineCount ? `<span class="dot">${S.mineCount}</span>` : '')]);
     const pend = (S.reviewCount || 0);
     if (S.me && S.me.status === 'active' && (isRole('venue_approver') || isRole('user_approver'))) tabs.push(['review', '📋', t('tabReview') + (pend ? `<span class="dot">${pend}</span>` : '')]);
     const html = S.me && S.me.status === 'active' ? tabs.map(([k, i, l]) => `<a href="#" data-v="${k}" class="${S.view === k ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('') : '';
     $('tabsMob').innerHTML = html;
     $('navbar').classList.toggle('hide', !html);
     document.querySelectorAll('#tabsMob a').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v); });
+  }
+  const feat = k => !!(S.config && (S.config.features || []).includes(k));
+  const todayIso = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // Bangkok date
+  const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const fmtDate = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(S.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '';
+  const whyText = w => w === 'name' ? t('whyName') : w === 'link' ? t('whyLink') : w === 'phone' ? t('whyPhone') : /^near/.test(w) ? t('whyNear') + ' ' + w.replace(/\D+/g, '') + ' ' + t('m') : w;
+  function lineUrl(id) { id = String(id || '').trim(); return id ? 'https://line.me/R/ti/p/' + (id.startsWith('@') ? encodeURIComponent(id) : '~' + encodeURIComponent(id)) : ''; }
+  function contactBtns(c) {
+    const o = splitContact(c), tel = o.phone.replace(/[\s-]/g, '');
+    if (!tel && !o.line) return '';
+    return `<div class="acts">${tel ? `<a class="btn" href="tel:${esc(tel)}">📞 ${esc(t('call'))} ${esc(o.name || '')}</a>` : ''}${o.line ? `<a class="btn" href="${esc(lineUrl(o.line))}" target="_blank" rel="noopener">💬 LINE ${esc(o.line)}</a>` : ''}</div>`;
+  }
+  async function showPhoto(uuid, box) {
+    S.photos = S.photos || {};
+    if (!S.photos[uuid]) { box.innerHTML = `<div class="small muted">${esc(t('loading'))}</div>`; const r = await api('getPhoto', { venueUuid: uuid }); if (!r.ok) { box.innerHTML = `<div class="small badbox">${esc(errText(r))}</div>`; return; } S.photos[uuid] = 'data:image/jpeg;base64,' + r.data; }
+    box.innerHTML = `<img class="vphoto" alt="" src="${S.photos[uuid]}">`;
   }
   function isRole(r) { return !!S.me && S.me.status === 'active' && (S.me.roles.includes(r) || S.me.roles.includes('admin')); }
   function fmtTime(iso) { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleString(S.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }); }
@@ -132,6 +149,7 @@
   }
   function renderSync() { const n = $('syncNote'); if (!n) return; const s = syncText(); n.textContent = s.txt; n.className = 'sync' + (s.stale ? ' stale' : ''); }
   function go(view) {
+    if (view === 'add' && feat('ping') && Date.now() - (S.lastPing || 0) > 4 * 60000) { S.lastPing = Date.now(); api('ping'); }   // warm the server before saving
     S.view = view; if (view !== 'map') S.selected = null; else S.editTarget = null;
     if (view === 'add' && !S.editTarget) S.edit = S.edit && !S.edit.venueUuid ? S.edit : null;
     renderShell(); render(); $('main').scrollTop = 0;
@@ -140,7 +158,7 @@
     banner('');
     $('main').classList.toggle('mapmode', S.view === 'map');
     if (S.view !== 'map' && S.map) { S.map.remove(); S.map = null; S.layer = null; }
-    if (S.view === 'map') renderMap(); else if (S.view === 'add') renderForm(); else if (S.view === 'review') renderReview();
+    if (S.view === 'map') renderMap(); else if (S.view === 'add') renderForm(); else if (S.view === 'review') renderReview(); else if (S.view === 'mine') renderMine();
   }
 
   // ---------------- first-time walkthrough ----------------
@@ -151,7 +169,7 @@
       ['📍 บันทึกพิกัดเมื่อถึงสถานที่จริง', 'ไปที่แท็บ "เพิ่มสถานที่" กรอกชื่อสถานที่ แล้วกด "ใช้ตำแหน่งปัจจุบัน" เมื่อคุณอยู่ที่สถานที่นั้น', 'gps'],
       ['✋ ระบุงานที่สามารถถ่ายได้', 'กด "เพิ่มงาน" เลือกประเภทงาน ระบุชื่องาน แล้วเลือกว่าทำงานในท่ายืนหรือนั่ง และอยู่กับที่หรือเดินเคลื่อนที่', 'task'],
       ['✅ บันทึกข้อมูลและแจ้งทีม', 'เมื่อบันทึกสำเร็จ ระบบจะส่งข้อมูลเข้ากลุ่ม LINE หากส่งอัตโนมัติไม่ได้ ให้กด "คัดลอกข้อความ" แล้วนำไปส่งในกลุ่ม', 'line'],
-      ['🛡️ ผู้ได้รับมอบหมายเป็นผู้ตรวจสอบ', 'ข้อมูลที่ส่งจะได้รับการตรวจสอบและยืนยันความถูกต้องโดยผู้ที่ได้รับมอบหมายเท่านั้น คุณไม่ต้องตรวจสอบเอง เพียงกรอกข้อมูลให้ครบและถูกต้องที่สุด', 'check'],
+      ['🛡️ ผู้ได้รับมอบหมายเป็นผู้ตรวจสอบ', 'ข้อมูลที่ส่งจะได้รับการตรวจสอบและยืนยันความถูกต้องโดยผู้ที่ได้รับมอบหมายเท่านั้น คุณไม่ต้องตรวจสอบเอง เพียงกรอกข้อมูลให้ครบและถูกต้องที่สุด ดูสถานะได้ที่แท็บ "ของฉัน" หากมีการขอข้อมูลเพิ่ม จะแสดงที่นั่น', 'check'],
       ['🌐 เปลี่ยนภาษาได้ตลอดเวลา', 'กดปุ่ม TH / EN ที่มุมขวาบนเพื่อเปลี่ยนภาษา หรือกดปุ่ม ? เพื่อดูวิธีใช้งานอีกครั้ง', 'lang']
     ],
     en: [
@@ -160,7 +178,7 @@
       ['📍 At the venue, save its location', 'Open "Add venue", type the name, then tap "Use my current location" while standing at the venue.', 'gps'],
       ['✋ Say what can be filmed', 'Add a task: pick the type, then standing/sitting and stationary/moving around.', 'task'],
       ['✅ Save — we post it to the group', 'After saving, a summary goes to the LINE group. If it cannot post automatically, tap Copy message and paste it in the group.', 'line'],
-      ['🛡️ Authorized staff review it', 'Everything you send is reviewed and validated by authorized personnel only. You do not need to check it yourself — just fill it in as completely and accurately as you can.', 'check'],
+      ['🛡️ Authorized staff review it', 'Everything you send is reviewed and validated by authorized personnel only. You do not need to check it yourself — just fill it in as completely and accurately as you can. Track it in the "Mine" tab; if more info is needed, it shows there.', 'check'],
       ['🌐 Switch language any time', 'Use TH | EN at the top right. Tap ? to see this guide again.', 'lang']
     ]
   };
@@ -227,17 +245,19 @@
     renderShell();
     if (S.me.status !== 'active') { bootScreens(); return; }
     if (cached && cached.venues) Object.assign(S, { venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog });
-    S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : 'map';
+    S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : qs.get('view') === 'mine' ? 'mine' : 'map';
     let resume = null; try { resume = JSON.parse(sessionStorage.getItem('gv_resume') || 'null'); sessionStorage.removeItem('gv_resume'); if (tokenExpMs(LF().getIDToken()) > Date.now() + 10 * 60000) sessionStorage.removeItem('gv_reauth'); } catch (e) { }
     if (resume && Date.now() - resume.at < 10 * 60000) {   // back from a sign-in renewal: same screen, typed data restored from the draft
       if (resume.view === 'add') { S.view = 'add'; S.editTarget = resume.edit || null; }
       else if (resume.view === 'review' && (isRole('venue_approver') || isRole('user_approver'))) S.view = 'review';
+      else if (resume.view === 'mine') S.view = 'mine';
       else S.selected = resume.selected || null;
     }
     renderShell(); render();
     if (!ls.get('gv_tour_v1:' + S.sub, 0) && qs.get('tour') !== '0') openTour(0);
     await refreshData();
     if (isRole('venue_approver') || isRole('user_approver')) countReview();
+    countMine();
     window.addEventListener('online', () => { if (S.offline) refreshData(); });
     startKeepFresh();
   }
@@ -251,7 +271,7 @@
       const exp = tk ? tokenExpMs(tk) : 0;
       const typing = S.view === 'add' && Date.now() - (S.lastInput || 0) < 60000;
       if (exp < Date.now() + 5 * 60000 && (!typing || exp < Date.now() + 90000)) { reauth(); return; }   // renew before it runs out, not mid-typing
-      if (Date.now() - (S.lastRefresh || 0) >= REFRESH_MS && S.view !== 'add') refreshData();
+      if (Date.now() - (S.lastRefresh || 0) >= REFRESH_MS && S.view !== 'add') { refreshData(); countMine(); if (isRole('venue_approver') || isRole('user_approver')) countReview(); }
     };
     document.addEventListener('input', () => { S.lastInput = Date.now(); }, true);
     setInterval(tick, 60000);
@@ -270,7 +290,7 @@
   }
   async function countReview() {
     let n = 0;
-    if (isRole('venue_approver')) { const r = await api('listReview'); if (r.ok) { n += r.items.filter(i => i.status !== 'approved').length; S.review = r; } }
+    if (isRole('venue_approver')) { const r = await api('listReview'); if (r.ok) { n += r.items.filter(i => ['pending', 'failed', 'approving'].includes(i.status)).length; S.review = r; } }
     if (isRole('user_approver')) { const u = await api('listUsers'); if (u.ok) { n += u.users.filter(x => x.status === 'requested').length; S.users = u.users; } }
     S.reviewCount = n; renderTabs();
   }
@@ -325,12 +345,14 @@
       if (f.status && v.op_status !== f.status) return false;
       if (f.region && v.region !== f.region) return false;
       if (f.noGps && hasGps(v)) return false;
+      if (f.follow && !(v.follow_up_at && v.follow_up_at <= addDays(todayIso(), 7))) return false;
       if (f.type && !(typesByVenue[v.uuid] && typesByVenue[v.uuid].has(f.type)) && !String(v.task_types || '').includes(f.type)) return false;
       if (q && ![v.name_th, v.name_en, v.master_id, v.address].some(x => String(x || '').toLowerCase().includes(q))) return false;
       if (proj) { const tagged = (v.projects || []).includes(proj); const unassigned = !(v.projects || []).length; const pr = (S.config.projects.find(p => p.key === proj) || {}).regions || []; if (!tagged && !(unassigned && pr.includes(v.region))) return false; }
       return true;
     });
     list.forEach(v => { v._d = S.pos && hasGps(v) ? distM(S.pos, v) : null; v._mine = proj ? (v.projects || []).includes(proj) : true; });
+    if (f.follow) return list.sort((a, b) => a.follow_up_at.localeCompare(b.follow_up_at));
     list.sort((a, b) => (b._mine - a._mine) || (a._d == null) - (b._d == null) || (a._d || 0) - (b._d || 0) || String(a.master_id || 'zz').localeCompare(String(b.master_id || 'zz')) || vName(a).localeCompare(vName(b)));
     return list;
   }
@@ -350,12 +372,14 @@
           ${sel('fStatus', t('anyStatus'), S.config.statuses || [], S.filters.status)}
           ${sel('fType', t('anyTask'), S.config.taskTypes || [], S.filters.type)}
           <button type="button" class="pill ${S.filters.noGps ? 'on' : ''}" id="fNoGps">⌀ ${esc(t('noGps'))}</button>
+          ${feat('follow_up') ? `<button type="button" class="pill ${S.filters.follow ? 'on' : ''}" id="fFollow">📅 ${esc(t('followDue'))}</button>` : ''}
           <span class="sync" id="syncNote"></span></div>
         <div id="map"></div>
         <div class="scroll" id="scroll"><div id="hereBox"></div><div id="list"></div><div class="count" id="cnt"></div><div class="count">${esc(t('distNote'))}</div></div>`;
       const onF = (id, k) => $(id).onchange = e => { S.filters[k] = e.target.value; e.target.classList.toggle('on', !!e.target.value); S.selected = null; drawList(true); };
       onF('fRegion', 'region'); onF('fStatus', 'status'); onF('fType', 'type');
       $('fNoGps').onclick = () => { S.filters.noGps = !S.filters.noGps; $('fNoGps').classList.toggle('on', S.filters.noGps); S.selected = null; drawList(true); };
+      if ($('fFollow')) $('fFollow').onclick = () => { S.filters.follow = !S.filters.follow; $('fFollow').classList.toggle('on', S.filters.follow); S.selected = null; drawList(true); };
       $('locBtn').onclick = locate;
       if (S.map) { S.map.remove(); S.map = null; }
       S.map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
@@ -428,7 +452,7 @@
   function vcard(v, n) {
     const open = v.uuid === S.selected;
     const projs = (v.projects || []).map(projLabel).join(' · ');
-    const flags = [v.approval_status === 'pending_new' ? '⏳ ' + t('pending') : '', v.pending && v.approval_status !== 'pending_new' ? '✎ ' + t('pendingEdit') : '', !hasGps(v) ? '⌀ ' + t('noGps') : ''].filter(Boolean).join(' · ');
+    const flags = [v.approval_status === 'pending_new' ? '⏳ ' + t('pending') : '', v.pending && v.approval_status !== 'pending_new' ? '✎ ' + t('pendingEdit') : '', !hasGps(v) ? '⌀ ' + t('noGps') : '', v.follow_up_at ? (v.follow_up_at < todayIso() ? '⚠️' : '📅') + ' ' + fmtDate(v.follow_up_at) : ''].filter(Boolean).join(' · ');
     return `<div class="vcard ${open ? 'open' : ''}" id="c-${esc(v.uuid)}"><button type="button" class="vrow" data-u="${esc(v.uuid)}">
       <span class="num" style="background:${v.approval_status === 'pending_new' ? '#f2a33a' : STATUS_COL(v.op_status)}">${n}</span>
       <span class="mid"><b>${esc(vName(v))}</b><span class="meta">${esc([v.master_id, v.op_status, projs, flags].filter(Boolean).join(' · '))}</span></span>
@@ -441,12 +465,14 @@
     const dirUrl = hasGps(v) ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : (v.maps_url || '');
     const gpsTxt = !hasGps(v) ? t('noGps') : (v.gps_verified ? '✅ ' + t('verified') + (v.gps_accuracy_m ? ' ±' + v.gps_accuracy_m + ' ' + t('m') : '') : '⚠ ' + t('unverified'));
     const contactRow = c => { if (!c) return ''; const o = splitContact(c); const tel = o.phone.replace(/[\s-]/g, '');
-      return `<div><span class="k">${esc(t('contact'))}:</span> ${esc(o.name)}${o.phone ? ` · 📞 <a href="tel:${esc(tel)}">${esc(o.phone)}</a>` : ''}${o.line ? ` · LINE ${esc(o.line)}` : ''}</div>`; };
+      return `<div><span class="k">${esc(t('contact'))}:</span> ${esc(o.name)}${o.phone ? ` · 📞 <a href="tel:${esc(tel)}">${esc(o.phone)}</a>` : ''}${o.line ? ` · 💬 <a href="${esc(lineUrl(o.line))}" target="_blank" rel="noopener">LINE ${esc(o.line)}</a>` : ''}</div>`; };
     const row = (k, val) => val ? `<div><span class="k">${esc(k)}:</span> ${esc(val)}</div>` : '';
     return `<div class="vbody">
       <div>${projTags(v)} ${statusTags(v)}</div>
       ${row(t('region'), v.region)}${row(t('industry'), v.industry)}${contactRow(v.contact)}${row(t('address'), v.address)}
       <div><span class="k">GPS:</span> ${esc(gpsTxt)}</div>
+      ${v.has_photo && feat('photo') ? `<div><button type="button" class="linkbtn" id="photoBtn">📷 ${esc(t('viewPhoto'))}</button><div id="photoBox"></div></div>` : ''}
+      ${feat('follow_up') ? `<div id="fuBox"><span class="k">📅 ${esc(t('followUp'))}:</span> ${v.follow_up_at ? `<b class="${v.follow_up_at < todayIso() ? 'late' : ''}">${esc(fmtDate(v.follow_up_at))}</b>${v.follow_up_note ? ' · ' + esc(v.follow_up_note) : ''}` : `<span class="muted">${esc(t('followNone'))}</span>`} <button type="button" class="linkbtn" id="fuEdit">${esc(v.follow_up_at ? t('change') : t('followSet'))}</button></div>` : ''}
       ${v.notes ? `<div style="white-space:pre-wrap"><span class="k">${esc(t('notes'))}:</span> ${esc(v.notes)}</div>` : ''}
       <div><span class="k">${esc(t('tasks'))}:</span> ${Object.keys(byP).length ? Object.keys(byP).map(p => `<div><span class="tag ${p}">${esc(projLabel(p))}</span><ul class="tasklist">${byP[p].map(tk => `<li>${esc(tk.task_type)}: ${esc(tk.name)} <span class="muted">(${esc(t(tk.posture))}, ${esc(t(tk.movement))}${tk.spot ? ', ' + esc(tk.spot) : ''})</span></li>`).join('')}</ul></div>`).join('') : `<span class="muted">${esc(t('noTasks'))}${v.task_types ? ' · ' + esc(v.task_types) : ''}</span>`}</div>
       <div class="acts">${dirUrl ? `<a class="btn green" href="${esc(dirUrl)}" target="_blank" rel="noopener">🧭 ${esc(t('directions'))}</a>` : ''}
@@ -459,6 +485,21 @@
     if (!v || !$('edit')) return;
     $('edit').onclick = () => { S.edit = null; S.editTarget = v.uuid; go('add'); };
     if ($('saveHere')) $('saveHere').onclick = () => saveHere(v);
+    if ($('photoBtn')) $('photoBtn').onclick = () => { $('photoBtn').remove(); showPhoto(v.uuid, $('photoBox')); };
+    if ($('fuEdit')) $('fuEdit').onclick = () => {
+      $('fuBox').innerHTML = `<span class="k">📅 ${esc(t('followUp'))}</span><div class="row" style="margin-top:4px"><input class="in" type="date" id="fuDate" min="${todayIso()}" value="${esc(v.follow_up_at || addDays(todayIso(), 3))}" style="flex:1"></div>
+        <input class="in" id="fuNote" maxlength="200" placeholder="${esc(t('followNotePh'))}" value="${esc(v.follow_up_note || '')}" style="margin-top:6px">
+        <div class="acts"><button type="button" class="btn primary" id="fuSave">${esc(t('save'))}</button>${v.follow_up_at ? `<button type="button" class="btn" id="fuClear">${esc(t('followClear'))}</button>` : ''}<button type="button" class="btn" id="fuCancel">${esc(t('cancel'))}</button></div><div id="fuMsg" class="small"></div>`;
+      const send = async date => {
+        $('fuMsg').textContent = t('saving');
+        const r = await api('setFollowUp', { venueUuid: v.uuid, date, note: date ? $('fuNote').value.trim() : '' });
+        if (!r.ok) { $('fuMsg').textContent = errText(r); return; }
+        Object.assign(v, { follow_up_at: r.venue.follow_up_at, follow_up_note: r.venue.follow_up_note }); drawList(false);
+      };
+      $('fuSave').onclick = () => send($('fuDate').value);
+      if ($('fuClear')) $('fuClear').onclick = () => send('');
+      $('fuCancel').onclick = () => drawList(false);
+    };
   }
   function openDetail(u, fromList) {
     S.selected = u;
@@ -505,7 +546,12 @@
 
   // ---------------- add / update form ----------------
   const draftKey = u => 'gv_draft_v1:' + S.sub + ':' + (u || 'new');
-  function saveDraftNow() { if (S.edit) { const d = Object.assign({}, S.edit, { phase: undefined, result: undefined }); ls.set(draftKey(S.edit.venueUuid), d); } }
+  function saveDraftNow() {
+    if (!S.edit) return;
+    const d = Object.assign({}, S.edit, { phase: undefined, result: undefined }), k = draftKey(S.edit.venueUuid);
+    try { localStorage.setItem(k, JSON.stringify(d)); }
+    catch (e) { ls.set(k, Object.assign(d, { photo: '' })); }   // storage full: keep the typed data, drop the photo
+  }
   let draftTimer = null;
   const saveDraftSoon = () => { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraftNow, 400); };
   function newEdit(v) {
@@ -535,6 +581,7 @@
     const sec = (n, txt) => `<div class="small" style="font-weight:800;color:var(--g-dk);margin:2px 0 4px">${n} · ${esc(txt)}</div>`;
     m.innerHTML = `<div class="formwrap">
       ${target ? `<div class="card small"><b>${esc(target.master_id || t('pending'))}</b> · ${esc(vName(target))}</div>` : ''}
+      ${target && infoFor(target.uuid) ? `<div class="card warnbox" style="margin:8px"><b>📝 ${esc(t('infoAsked'))}</b><br>${esc(infoFor(target.uuid))}</div>` : ''}
       ${S.draftNote ? `<div class="card warnbox" style="margin:8px">${esc(t('draftRestored'))} <button class="chip" id="discard">${esc(t('discardDraft'))}</button></div>` : ''}
       <div class="card">${sec(1, t('secVenue'))}
       <label class="f" for="name_th">${esc(t('nameTh'))} *</label><input class="in${err('name_th')}" id="name_th" maxlength="120" value="${esc(f.name_th)}">
@@ -547,15 +594,18 @@
       <div class="card">${sec(2, t('location'))}
       <button type="button" class="btn green big" id="gpsBtn">${esc(t('gpsBtn'))}</button>
       <div class="gpsnote" id="gpsNote">${esc(gpsNoteText())}</div>
+      ${feat('photo') ? `<div class="photorow"><label class="btn" for="photoIn">📷 ${esc(E.photo || (target && target.has_photo) ? t('photoChange') : t('photoAdd'))}</label><input type="file" id="photoIn" accept="image/*" capture="environment" class="hide">
+        ${E.photo ? `<img class="thumb" alt="" src="${E.photo}"><button type="button" class="linkbtn" id="photoDel">${esc(t('remove'))}</button>` : `<span class="small muted">${esc(target && target.has_photo ? t('photoHave') : t('photoHint'))}</span>`}</div>` : ''}
       <details id="locMore" ${E.showLoc ? 'open' : ''} style="margin-top:8px"><summary class="small" style="font-weight:700;cursor:pointer">${esc(t('otherLoc'))}</summary>
         <label class="f small" for="maps_url">${esc(t('orPaste'))}</label><input class="in${err('maps_url')}" id="maps_url" inputmode="url" placeholder="${esc(t('pasteHint'))}" value="${esc(f.maps_url)}">
         <div class="small muted" style="margin-top:8px">${esc(t('orPick'))}</div><div id="mini" class="mini"></div></details>
       </div>
       <div class="card" style="padding-bottom:4px">${sec(3, t('tasks'))}<div id="taskSecs"></div></div>
       <div class="card">${sec(4, t('secContact'))}
-      <label class="f" for="c_name">${esc(t('cName'))}</label><input class="in" id="c_name" maxlength="60" autocomplete="off" placeholder="${esc(t('cNamePh'))}" value="${esc(ct.name)}">
-      <label class="f" for="c_phone">${esc(t('cPhone'))}</label><input class="in${err('c_phone')}" id="c_phone" maxlength="20" type="tel" inputmode="tel" autocomplete="off" placeholder="${esc(t('cPhonePh'))}" value="${esc(ct.phone)}">
-      ${E.errors.c_phone ? `<div class="errtxt">${esc(t('cPhoneBad'))}</div>` : ''}
+      <label class="f" for="c_name">${esc(t('cName'))} *</label><input class="in${err('c_name')}" id="c_name" maxlength="60" autocomplete="off" placeholder="${esc(t('cNamePh'))}" value="${esc(ct.name)}">
+      ${E.errors.c_name ? `<div class="errtxt">${esc(t('req'))}</div>` : ''}
+      <label class="f" for="c_phone">${esc(t('cPhone'))} *</label><input class="in${err('c_phone')}" id="c_phone" maxlength="20" type="tel" inputmode="tel" autocomplete="off" placeholder="${esc(t('cPhonePh'))}" value="${esc(ct.phone)}">
+      ${E.errors.c_phone ? `<div class="errtxt">${esc(E.errors.c_phoneBad ? t('cPhoneBad') : t('req'))}</div>` : ''}
       <label class="f" for="c_line">${esc(t('cLine'))}</label><input class="in" id="c_line" maxlength="40" autocapitalize="off" autocomplete="off" placeholder="${esc(t('cLinePh'))}" value="${esc(ct.line)}">
       </div>
       <div class="card">${sec(5, t('secMore'))}
@@ -568,6 +618,8 @@
       <label class="f" for="notes">${esc(t('notes'))}</label>${E.origNotes ? `<div class="small muted" style="white-space:pre-wrap">${esc(E.origNotes)}</div>` : ''}<textarea class="in" id="notes" maxlength="1000" placeholder="${esc(t('notesPh'))}">${esc(f.notes)}</textarea>
       </details></div>
     <div class="sticky"><div id="formMsg"></div><button class="btn primary big" id="saveBtn">${esc(t('save'))}</button></div></div>`;
+    if ($('photoIn')) $('photoIn').onchange = async e => { const fl = e.target.files && e.target.files[0]; if (!fl) return; try { E.photo = await shrinkPhoto(fl); E.photoId = ''; saveDraftSoon(); renderForm(); } catch (x) { formState('', `<div class="badbox">${esc(t('photoBad'))}</div>`); } };
+    if ($('photoDel')) $('photoDel').onclick = () => { E.photo = ''; E.photoId = ''; saveDraftSoon(); renderForm(); };
     $('locMore').ontoggle = () => { E.showLoc = $('locMore').open; if (E.showLoc) drawMini(); };
     $('detMore').ontoggle = () => { E.showMore = $('detMore').open; };
     if ($('discard')) $('discard').onclick = () => { ls.del(draftKey(E.venueUuid)); S.draftNote = false; S.edit = null; renderForm(); };
@@ -681,7 +733,12 @@
     if (!f.projects.length) er.projects = 1;
     if (!f.region) er.region = 1;
     if (f.maps_url && !/^https:\/\/\S+$/i.test(f.maps_url)) er.maps_url = 1;
-    if (f.contact !== (E.base || {}).contact && !phoneOk(splitContact(f.contact).phone)) er.c_phone = 1;   // only check what was typed
+    const ct = splitContact(f.contact), touched = f.contact !== (E.base || {}).contact;
+    if (!E.venueUuid || touched) {   // required for new venues; for edits only when the contact is changed (old venues may have none yet)
+      if (!ct.name) er.c_name = 1;
+      if (!ct.phone) er.c_phone = 1;
+    }
+    if (touched && ct.phone && !phoneOk(ct.phone)) { er.c_phone = 1; er.c_phoneBad = 1; }
     const seen = {};
     E.tasks.forEach((tk, i) => {
       if (tk.remove || !f.projects.includes(tk.project)) return;
@@ -700,6 +757,23 @@
     b.disabled = st === 'saving' || st === 'checking';
     b.textContent = st === 'saving' ? t('saving') : st === 'checking' ? t('checking') : st === 'failed' ? t('retry') : t('save');
     m.innerHTML = extra || '';
+  }
+  function infoFor(uuid) { const it = (S.mine || []).find(x => x.status === 'needs_info' && x.venue && x.venue.uuid === uuid); return it ? it.infoNote : ''; }
+  /** Resize on the phone: max 1024 px JPEG, usually 80-200 KB. */
+  function shrinkPhoto(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1024 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        let q = 0.72, d = c.toDataURL('image/jpeg', q);
+        while (d.length > 900000 && q > 0.35) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
+        res(d);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+      img.src = url;
+    });
   }
   function confirmSubmit() {
     const E = S.edit;
@@ -735,12 +809,19 @@
     saveDraftNow();
     const tasks = E.tasks.filter(tk => E.f.projects.includes(tk.project) || tk.remove).map(tk => ({ uuid: tk.uuid || '', project: tk.project, task_type: tk.task_type, name: tk.name, posture: tk.posture, movement: tk.movement, spot: tk.spot || '', remove: !!tk.remove }));
     const body = { submissionId: E.submissionId, venueUuid: E.venueUuid || undefined, baseVersion: E.baseVersion || undefined, venue: E.f, tasks, gps: E.gps || undefined, confirmNotDuplicate: !!confirmDup };
+    if (E.photo && !E.photoId && feat('photo')) {
+      busy(true, t('busyPhoto'));
+      const up = await api('uploadPhoto', { submissionId: E.submissionId, data: E.photo });
+      if (!up.ok) { busy(false); formState('failed', `<div class="badbox">${esc(t('photoFail'))} ${esc(errText(up))}</div>`); return; }
+      E.photoId = up.photoId; saveDraftNow();
+    }
+    if (E.photoId) body.photoId = E.photoId;
     busy(true, t('busySaving'));
     const r = await submitWithConfirm(body, st => { formState(st); if (st === 'checking') busy(true, t('checking')); });
     if (!(r.ok !== false && r.ok) ) busy(false);
     if (r.ok === false && r.code === 'duplicate') {
       E.submissionId = '';   // nothing was saved; a confirmed resend is a new submission
-      formState('', `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><ul>${r.candidates.map(c => `<li>${esc(c.master_id)} ${esc(c.name)} <span class="muted">(${esc(c.why.join(', '))})</span> <button class="chip" data-open="${esc(c.uuid)}">${esc(t('dupOpen'))}</button></li>`).join('')}</ul><button class="btn" id="dupNew">${esc(t('dupNew'))}</button></div>`);
+      formState('', `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><ul>${r.candidates.map(c => `<li>${esc(c.master_id)} ${esc(c.name)} <span class="muted">(${esc(c.why.map(whyText).join(', '))})</span> <button class="chip" data-open="${esc(c.uuid)}">${esc(t('dupOpen'))}</button></li>`).join('')}</ul><button class="btn" id="dupNew">${esc(t('dupNew'))}</button></div>`);
       document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { ls.del(draftKey('')); S.edit = null; S.selected = b.dataset.open; go('map'); });
       $('dupNew').onclick = () => submitForm(true);
       return;
@@ -769,7 +850,7 @@
     renderDone();
     await postToLine();   // post right away; refresh the map afterwards in the background
     busy(false);
-    refreshData();
+    refreshData(); countMine();
   }
   function previewResult() {
     const E = S.edit, base = E.base || {};
@@ -777,6 +858,7 @@
     if (E.f.notes) changed.push('notes_add');
     if (E.tasks.some(tk => tk.remove || !tk.uuid)) changed.push('tasks');
     if (E.gps) changed.push('gps');
+    if (E.photo) changed.push('photo');
     return { isNew: !E.venueUuid, changeId: 'preview', changed, venue: Object.assign({}, E.f, { master_id: E.masterId || '' }) };
   }
   function buildMessage(rr) {
@@ -789,8 +871,9 @@
     const gpsLine = !g ? 'GPS: not yet' : (g.source === 'gps' ? `GPS ✅ ±${g.accuracy} m` : 'GPS: from link/map (unverified)');
     const mapLine = g ? `🗺️ https://maps.google.com/?q=${g.lat},${g.lng}` : (v.maps_url ? '🗺️ ' + v.maps_url : '');
     const review = r.changeId ? ` · waiting for review ${S.config.reviewerMention || ''}`.trimEnd() : '';
-    if (r.isNew) return [`📍 NEW VENUE · ${head}`, name, [v.region, v.industry].filter(Boolean).join(' · '), `Projects: ${(v.projects || []).map(projLabel).join(', ')}`, taskLines, v.contact ? `Contact: ${v.contact}` : '', gpsLine, mapLine, `By ${nick}${review}`].filter(Boolean).join('\n');
-    const changed = (r.changed || []).map(k => k === 'gps' ? 'GPS' : k === 'tasks' ? 'tasks' : k.replace(/_add$/, '').replace(/_/g, ' ')).join(', ');
+    const photoLine = E.photo || E.photoId ? '📷 Storefront photo: in the app' : '';
+    if (r.isNew) return [`📍 NEW VENUE · ${head}`, name, [v.region, v.industry].filter(Boolean).join(' · '), `Projects: ${(v.projects || []).map(projLabel).join(', ')}`, taskLines, v.contact ? `Contact: ${v.contact}` : '', gpsLine, mapLine, photoLine, `By ${nick}${review}`].filter(Boolean).join('\n');
+    const changed = (r.changed || []).map(k => k === 'gps' ? 'GPS' : k === 'tasks' ? 'tasks' : k === 'photo' ? 'photo' : k.replace(/_add$/, '').replace(/_/g, ' ')).join(', ');
     return [`✏️ VENUE UPDATED · ${head}`, `${v.master_id || 'Pending'} ${name}`, `Changed: ${changed || '—'}`, taskLines, (r.changed || []).includes('gps') ? gpsLine : '', (r.changed || []).includes('gps') ? mapLine : '', `By ${nick}${review}`].filter(Boolean).join('\n');
   }
   function renderDone() {
@@ -815,6 +898,33 @@
     catch (e) { note.textContent = t('notPosted'); $('repost') && $('repost').classList.remove('hide'); }
   }
 
+  // ---------------- my submissions ----------------
+  async function countMine() {
+    if (!feat('mine')) return;
+    const r = await api('mySubmissions');
+    if (r.ok) { S.mine = r.items; S.mineCount = r.needsInfo || 0; renderTabs(); }
+    return r;
+  }
+  const MINE_ST = { pending: ['mPending', 'pend'], approving: ['mPending', 'pend'], failed: ['mPending', 'pend'], needs_info: ['mInfo', 'info'], approved: ['mApproved', 'ok'], rejected: ['mRejected', 'bad'] };
+  async function renderMine() {
+    const m = $('main');
+    m.innerHTML = `<div class="revwrap"><div class="center pad muted">${esc(t('loading'))}</div></div>`;
+    const r = await countMine();
+    if (S.view !== 'mine') return;
+    if (!r || !r.ok) { m.innerHTML = `<div class="revwrap"><div class="card badbox">${esc(errText(r || {}))}</div></div>`; return; }
+    const items = S.mine || [];
+    m.innerHTML = `<div class="revwrap"><p class="small muted" style="margin:4px 8px">${esc(t('mineIntro'))}</p>${items.length ? items.map(it => {
+      const st = MINE_ST[it.status] || ['mPending', 'pend'], v = it.venue || {}, onMap = v.uuid && S.venues.some(x => x.uuid === v.uuid);
+      return `<div class="card mcard ${st[1]}"><div class="row"><span class="stchip ${st[1]}">${esc(t(st[0]))}</span><span class="small muted">${esc(it.kind === 'new' ? t('kindNew') : t('kindUpdate'))} · ${esc(fmtTime(it.createdAt))}</span></div>
+        <h3 style="margin:6px 0">${esc(v.master_id ? v.master_id + ' ' : '')}${esc(v.name || '—')}</h3>
+        ${it.status === 'needs_info' ? `<div class="warnbox"><b>📝 ${esc(t('infoAsked'))}</b><br>${esc(it.infoNote)}</div>` : ''}
+        ${it.status === 'rejected' && it.reason ? `<div class="badbox small">${esc(t('mReason'))}: ${esc(it.reason)}</div>` : ''}
+        <div class="acts">${it.status === 'needs_info' && v.uuid ? `<button class="btn primary" data-fix="${esc(v.uuid)}">✏️ ${esc(t('fixResend'))}</button>` : ''}${onMap ? `<button class="btn" data-see="${esc(v.uuid)}">🗺️ ${esc(t('seeOnMap'))}</button>` : ''}</div></div>`;
+    }).join('') : `<div class="card center muted">${esc(t('mineEmpty'))}</div>`}</div>`;
+    m.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { S.edit = null; S.editTarget = b.dataset.fix; go('add'); });
+    m.querySelectorAll('[data-see]').forEach(b => b.onclick = () => { S.selected = b.dataset.see; go('map'); });
+  }
+
   // ---------------- review ----------------
   async function renderReview() {
     const m = $('main');
@@ -823,9 +933,11 @@
     const items = (S.review && S.review.items) || [], users = S.users || [];
     let html = '<div class="revwrap">';
     if (isRole('venue_approver')) {
-      html += `<h3 class="sec">${esc(t('revVenues'))} (${items.length})</h3>`;
+      const open = items.filter(i => i.status !== 'needs_info'), waiting = items.filter(i => i.status === 'needs_info');
+      html += `<h3 class="sec">${esc(t('revVenues'))} (${open.length})</h3>`;
       if (S.review && S.review.masterError) html += `<div class="card badbox">${esc(t('masterErr'))} ${esc(S.review.masterError)}</div>`;
-      html += items.length ? items.map(revCard).join('') : `<div class="card center muted">${esc(t('revEmpty'))}</div>`;
+      html += open.length ? open.map(revCard).join('') : `<div class="card center muted">${esc(t('revEmpty'))}</div>`;
+      if (waiting.length) html += `<details class="card"><summary>📝 ${esc(t('revWaiting'))} (${waiting.length})</summary>${waiting.map(it => `<div class="mrow"><b>${esc(vName(it.venue || {}))}</b> <span class="small muted">${esc((it.contributors || []).join(', '))} · ${esc(fmtTime(it.infoAt))}</span><div class="small">${esc(t('infoAskedShort'))}: ${esc(it.infoNote)}</div>${contactBtns((it.proposed || {}).contact || (it.venue || {}).contact)}</div>`).join('')}</details>`;
     }
     if (isRole('user_approver')) {
       const req = users.filter(u => u.status === 'requested'), act = users.filter(u => u.status !== 'requested');
@@ -848,14 +960,18 @@
     return `<div class="card" data-card="${esc(it.changeId)}">
       <div class="row"><span class="tag ${it.kind === 'new' ? 'pending' : ''}">${esc(it.kind === 'new' ? t('kindNew') : t('kindUpdate'))}</span>${projTags(v)}<span class="small muted">${esc(t('by'))} ${esc((it.contributors || []).join(', ') || it.by)} · ${esc(fmtTime(it.createdAt))}</span></div>
       <h3 style="margin:6px 0">${esc(v.master_id ? v.master_id + ' ' : '')}${esc(vName(v))}</h3>
+      ${it.infoNote && it.status !== 'needs_info' ? `<div class="infobox">📝 ${esc(t('infoWasAsked'))}: ${esc(it.infoNote)} → <b>${esc(t('infoResent'))}</b></div>` : ''}
+      ${contactBtns(p.contact || v.contact)}
+      ${v.has_photo && feat('photo') ? `<div><button type="button" class="linkbtn" data-photo>📷 ${esc(t('viewPhoto'))}</button><div data-photobox></div></div>` : ''}
       ${it.status === 'failed' || it.status === 'approving' ? `<div class="badbox">${esc(t('failedNote'))} ${esc(it.error || it.status)}</div>` : ''}
       ${it.conflicts && it.conflicts.length ? `<div class="warnbox"><b>${esc(t('conflictMaster'))}</b><br>${it.conflicts.map(c => `${esc(t('f_' + c.field))}: “${esc(fieldVal(c.field, c.base))}” → “${esc(fieldVal(c.field, c.current))}”`).join('<br>')}</div>` : ''}
-      ${it.duplicates && it.duplicates.length ? `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><br>${it.duplicates.map(d => `${esc(d.master_id)} ${esc(d.name)} (${esc(d.why.join(', '))})`).join('<br>')}</div>` : ''}
+      ${it.duplicates && it.duplicates.length ? `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><br>${it.duplicates.map(d => `${esc(d.master_id)} ${esc(d.name)} (${esc(d.why.map(whyText).join(', '))})`).join('<br>')}</div>` : ''}
       <table class="diff"><tr><th>${esc(t('field'))}</th>${it.kind === 'new' ? '' : `<th>${esc(t('current'))}</th>`}<th>${esc(t('proposed'))}</th></tr>${rows}</table>
       ${it.tasks && it.tasks.length ? `<div class="small"><b>${esc(t('tasks'))}</b><ul class="tasklist">${it.tasks.map(tk => `<li><span class="tag ${tk.project}">${esc(projLabel(tk.project))}</span> ${esc(tk.task_type)}: ${esc(tk.name)} (${esc(t(tk.posture))}, ${esc(t(tk.movement))})</li>`).join('')}</ul></div>` : ''}
       ${v.lat != null ? `<div class="small"><a href="https://maps.google.com/?q=${esc(v.lat)},${esc(v.lng)}" target="_blank" rel="noopener">🗺️ GPS ${esc(v.gps_verified ? t('verified') : t('unverified'))}</a></div>` : ''}
       <label class="f small">${esc(t('statusLbl'))}</label><select class="in" data-status>${statuses.map(s => `<option ${s === defStatus ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
-      <div class="revbtns"><button class="btn primary" data-act="approve">✓ ${esc(it.status === 'failed' ? t('retryApprove') : t('approve'))}</button><button class="btn danger" data-act="reject">✕ ${esc(t('reject'))}</button></div>
+      ${feat('follow_up') ? `<label class="f small">📅 ${esc(t('followOnApprove'))}</label><input class="in" type="date" data-fu min="${todayIso()}" value="${esc(v.follow_up_at || '')}">` : ''}
+      <div class="revbtns"><button class="btn primary" data-act="approve">✓ ${esc(it.status === 'failed' ? t('retryApprove') : t('approve'))}</button>${feat('needs_info') ? `<button class="btn" data-act="info">📝 ${esc(t('askInfo'))}</button>` : ''}<button class="btn danger" data-act="reject">✕ ${esc(t('reject'))}</button></div>
       <div data-extra></div></div>`;
   }
   const decideIds = {};
@@ -870,7 +986,14 @@
         extra.innerHTML = `<div class="muted small">${esc(t('saving'))}</div>`;
         const r = await api('decideChange', Object.assign({ submissionId: decideIds[key], changeId: id, decision, opStatus: card.querySelector('[data-status]').value, expectVersion: it.version }, more || {}));
         card.querySelectorAll('button').forEach(b => b.disabled = false);
-        if (r.ok) { delete decideIds[key]; extra.innerHTML = `<div class="banner ok">${esc(decision === 'approve' ? t('approved', r.masterId || '') : t('rejectedDone'))}</div>`; card.querySelector('.revbtns').classList.add('hide'); refreshData(); countReview(); return; }
+        if (r.ok) {
+          delete decideIds[key];
+          extra.innerHTML = `<div class="banner ok">${esc(decision === 'approve' ? t('approved', r.masterId || '') : decision === 'needs_info' ? t('infoSent') : t('rejectedDone'))}</div>`;
+          card.querySelector('.revbtns').classList.add('hide');
+          const fu = card.querySelector('[data-fu]');
+          if (decision === 'approve' && fu && fu.value && it.venue) await api('setFollowUp', { venueUuid: it.venue.uuid, date: fu.value, note: '' });
+          refreshData(); countReview(); countMine(); return;
+        }
         if (r.code === 'conflict' && r.extra && r.extra.conflicts) {
           delete decideIds[key];
           extra.innerHTML = `<div class="warnbox"><b>${esc(t('conflictMaster'))}</b><br>${r.extra.conflicts.map(c => `${esc(t('f_' + c.field))}: “${esc(fieldVal(c.field, c.base))}” → “${esc(fieldVal(c.field, c.current))}”`).join('<br>')}<div class="actions"><button class="btn" data-ow>${esc(t('overwrite'))}</button></div></div>`;
@@ -887,6 +1010,14 @@
         extra.innerHTML = `<div class="badbox">${esc(errText(r))}</div>`;
       };
       card.querySelector('[data-act="approve"]').onclick = () => send('approve');
+      const pb = card.querySelector('[data-photo]');
+      if (pb) pb.onclick = () => { pb.remove(); showPhoto(it.venue.uuid, card.querySelector('[data-photobox]')); };
+      const ib = card.querySelector('[data-act="info"]');
+      if (ib) ib.onclick = () => {
+        extra.innerHTML = `<textarea class="in" data-reason maxlength="300" placeholder="${esc(t('askInfoPh'))}"></textarea><div class="revbtns"><button class="btn primary" data-ia>${esc(t('askInfoSend'))}</button><button class="btn" data-cx>${esc(t('cancel'))}</button></div>`;
+        extra.querySelector('[data-cx]').onclick = () => { extra.innerHTML = ''; };
+        extra.querySelector('[data-ia]').onclick = () => { const rs = extra.querySelector('[data-reason]'); if (!rs.value.trim()) { rs.classList.add('err'); return; } send('needs_info', { reason: rs.value.trim() }); };
+      };
       card.querySelector('[data-act="reject"]').onclick = () => {
         extra.innerHTML = `<input class="in" data-reason placeholder="${esc(t('reasonPh'))}" maxlength="300"><div class="revbtns"><button class="btn danger" data-rj>${esc(t('confirmReject'))}</button><button class="btn" data-cx>${esc(t('cancel'))}</button></div>`;
         extra.querySelector('[data-cx]').onclick = () => { extra.innerHTML = ''; };

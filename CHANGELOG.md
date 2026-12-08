@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-12-09 (frontend + backend)
+- **Duplicate check by phone number**: a new venue whose contact phone matches an existing venue is flagged ("same phone number"). Duplicate reasons are shown in plain Thai/English.
+- **Storefront photo (optional)**: taken in the form, shrunk on the phone (≤1024 px JPEG), uploaded to a private Drive folder ("Gripper Venues photos"), viewable on the venue card and the review card. The LINE message says a photo is in the app.
+- **"Mine" tab**: each staff member sees what they sent (last 60 days) and its status: waiting / more info needed / approved / not approved, with the reason.
+- **"Ask for more info"** (reviewer): third choice next to approve/reject, with a note. The staff member sees it in Mine (badge) and at the top of the edit form, fixes and resends; the reviewer sees what was asked and that it was resent. Items waiting for staff are listed separately.
+- **Call / LINE buttons** on the venue card and review card.
+- **Follow-up date** on any venue (date + note), settable from the venue card or when approving. "Follow up" filter shows venues due within 7 days (overdue marked ⚠️).
+- **Faster saving**: one sheet lookup per spreadsheet, header read together with data, audit rows written in one call, submission lookups by TextFinder. Sheet calls per new-venue save: 36 → 17. The form also warms the server when opened.
+- **LINE push notifications (optional, off until set up)**: new/edited venue → venue approvers; approved / not approved / more info needed → the person who sent it. Needs a LINE Official Account (see README).
+- New sheet columns are added automatically on first use (Venues: photo/follow-up; Changes: info note). No change to the Leads master.
+- The frontend hides the new features until the backend reports them, so either side can go live first.
+- Fixed: internal "_contributors" key no longer appears in the "Changed:" line of update messages.
+
+## 0.1.9 — 2026-12-09
+- Venue contact: name and phone number are required for new venues; LINE ID stays optional. When editing an existing venue they are required only if the contact is changed, so older venues without a contact can still get quick updates (e.g. GPS).
+
 ## 0.1.8 — 2026-12-09
 - Tutorial: the finger now taps the project, then moves to the province.
 - Tutorial: the approver-only "Review tab" step is replaced, for everyone, by "authorized personnel review and validate what you send — you don't need to check it yourself".

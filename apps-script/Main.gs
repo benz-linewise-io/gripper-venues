@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.1.3';
+var APP_VERSION = '0.2.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -18,16 +18,24 @@ var ACTIONS = {
   decideChange: function (b) { return decideChange_(b); },
   listUsers: function (b) { return listUsers_(b); },
   decideUser: function (b) { return decideUser_(b); },
-  syncNow: function (b) { return syncNowApi_(b); }
+  syncNow: function (b) { return syncNowApi_(b); },
+  ping: function (b) { caller_(b.idToken); return {}; },   // warms the server + token cache before a save
+  uploadPhoto: function (b) { return uploadPhoto_(b); },
+  getPhoto: function (b) { return getPhoto_(b); },
+  setFollowUp: function (b) { return setFollowUp_(b); },
+  mySubmissions: function (b) { return mySubmissions_(b); }
 };
+var MAX_BODY = { uploadPhoto: 1500000 };
 
 function doPost(e) {
   var body = {}, action = '';
+  tblReset_(true); _auditBuf = []; _inRequest = true;
   try {
-    if (!e || !e.postData || e.postData.length > 200000) throw new AppError('bad_request', 'empty or too large');
+    if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
+    if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');
     var out = ACTIONS[action](body);
     out.ok = out.ok !== false;
     out.serverVersion = APP_VERSION;
@@ -39,6 +47,9 @@ function doPost(e) {
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
     }
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
+  } finally {
+    _inRequest = false;
+    if (_auditBuf.length) { try { withLock_(function () { }, 5000); } catch (x) { console.error('audit not written: ' + x.message); } }
   }
 }
 
@@ -51,13 +62,14 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 function withLock_(fn, ms) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(ms || 20000)) throw new AppError('busy', 'Server is busy, try again');
-  try { return fn(); } finally { lock.releaseLock(); }
+  tblReset_(false);   // anything read before the lock may be stale
+  try { return fn(); } finally { auditFlush_(); lock.releaseLock(); }
 }
 
 /** Idempotency: same submission_id + actor returns the stored result instead of acting twice. */
 function idemGet_(id, actor) {
   if (!id) return null;
-  var r = new Tbl('ADMIN', 'Submissions').find('submission_id', id);
+  var r = new Tbl('ADMIN', 'Submissions').findFast('submission_id', id);
   if (!r) return null;
   if (r.actor !== actor) throw new AppError('bad_request', 'submission id in use');
   return JSON.parse(r.result_json);
@@ -88,6 +100,33 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
+}
+
+/**
+ * LINE push notifications (optional). Needs Script Property LINE_MSG_TOKEN = a Messaging API channel access token
+ * of a LINE Official Account under the SAME provider as the LIFF login channel (so user IDs match).
+ * People only receive pushes after adding that Official Account as a friend. Never blocks the request.
+ */
+function notify_(subs, text) {
+  var token = PropertiesService.getScriptProperties().getProperty('LINE_MSG_TOKEN');
+  subs = (subs || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  if (!token || !subs.length || !text) return 0;
+  try {
+    var reqs = subs.map(function (to) {
+      return { url: 'https://api.line.me/v2/bot/message/push', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ to: to, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }) };
+    });
+    var res = UrlFetchApp.fetchAll(reqs), bad = res.filter(function (r) { return r.getResponseCode() !== 200; });
+    if (bad.length) health_('last_notify_error', { at: CORE.nowIso(), failed: bad.length, code: bad[0].getResponseCode() });
+    return res.length - bad.length;
+  } catch (e) { try { health_('last_notify_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } return 0; }
+}
+function notifyApprovers_(text) {
+  if (!PropertiesService.getScriptProperties().getProperty('LINE_MSG_TOKEN')) return 0;
+  var subs = new Tbl('ADMIN', 'Users').filter(function (u) {
+    return String(u.status).toLowerCase() === 'active' && /venue_approver|admin/.test(String(u.roles).toLowerCase());
+  }).map(function (u) { return u.line_user_id; });
+  return notify_(subs, text);
 }

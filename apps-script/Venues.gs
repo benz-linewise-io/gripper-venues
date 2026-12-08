@@ -19,7 +19,9 @@ function venueOut_(v) {
     lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
     lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
     gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
-    in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at
+    in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at,
+    has_photo: !!v.photo_id, photo_at: v.photo_at || '', follow_up_at: String(v.follow_up_at || '').slice(0, 10), follow_up_note: v.follow_up_note || '',
+    created_at: v.created_at || ''
   };
 }
 
@@ -62,7 +64,7 @@ function checkDuplicates_(b) {
   var p = b.venue || {};
   var cand = CORE.duplicateCandidates({
     uuid: CORE.clean(p.uuid, 40), name_th: CORE.clean(p.name_th, 120), name_en: CORE.clean(p.name_en, 120),
-    maps_url: CORE.clean(p.maps_url, 2000), lat: Number(p.lat), lng: Number(p.lng)
+    maps_url: CORE.clean(p.maps_url, 2000), contact: CORE.clean(p.contact, 160), lat: Number(p.lat), lng: Number(p.lng)
   }, new Tbl('DB', 'Venues').filter(function (v) { return v.approval_status !== 'rejected'; }).map(venueOut_), cfg_().duplicateRadiusM || 150);
   return { candidates: cand };
 }
@@ -102,7 +104,7 @@ function submitVenue_(b) {
   if (!val.ok) throw new AppError('invalid', 'Some fields need fixing', { errors: val.errors });
   var v = val.value;
 
-  return withLock_(function () {
+  var out = withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub);   // a retry that raced us
     if (again) return again;
 
@@ -121,7 +123,7 @@ function submitVenue_(b) {
     }
 
     if (!venue && !b.confirmNotDuplicate) {
-      var cand = CORE.duplicateCandidates({ name_th: v.name_th, name_en: v.name_en, maps_url: v.maps_url, lat: v.gps && v.gps.lat, lng: v.gps && v.gps.lng },
+      var cand = CORE.duplicateCandidates({ name_th: v.name_th, name_en: v.name_en, maps_url: v.maps_url, contact: v.contact, lat: v.gps && v.gps.lat, lng: v.gps && v.gps.lng },
         V.filter(function (x) { return x.approval_status !== 'rejected'; }).map(venueOut_), c.duplicateRadiusM || 150);
       if (cand.length) return { ok: false, code: 'duplicate', candidates: cand };   // nothing saved, not recorded
     }
@@ -174,13 +176,22 @@ function submitVenue_(b) {
     if (taskRes.newNames.length) proposed.example_tasks_add = taskRes.newNames;
     if (v.gps && !v.maps_url && !venue.maps_url) proposed.maps_url = 'https://maps.google.com/?q=' + v.gps.lat + ',' + v.gps.lng;
 
-    var changeId = '';
-    if (Object.keys(proposed).length) changeId = upsertChange_(venue, isNew, proposed, base, me, now, b.submissionId);
+    // ---- app-owned: storefront photo (applied now) ----
+    var photoChanged = false;
+    if (b.photoId) {
+      var pid = CORE.clean(b.photoId, 80);
+      if (!isOurPhoto_(pid)) throw new AppError('invalid', 'Photo not found');
+      if (pid !== venue.photo_id) { venue.photo_id = pid; venue.photo_at = now; venue.photo_by = me.sub; photoChanged = true; audit_(me.sub, 'venue.photo', 'venue', venue.uuid, null, { photo_id: pid }, 'ok'); }
+    }
+
+    var changeId = '', reopened = false;
+    if (Object.keys(proposed).length) { var up = upsertChange_(venue, isNew, proposed, base, me, now, b.submissionId); changeId = up.id; reopened = up.reopened; }
 
     // pending new venues show the proposed values; approved venues keep master values until approval
     var patch = { updated_by: me.sub, updated_at: now, version: (Number(venue.version) || 1) + (isNew ? 0 : 1) };
     if (gpsChanged) { patch.lat = venue.lat; patch.lng = venue.lng; patch.gps_source = venue.gps_source; patch.gps_accuracy_m = venue.gps_accuracy_m; patch.gps_at = venue.gps_at; patch.gps_by = venue.gps_by; patch.gps_verified = venue.gps_verified; }
     if (changeId) patch.pending_change = changeId;
+    if (photoChanged) { patch.photo_id = venue.photo_id; patch.photo_at = venue.photo_at; patch.photo_by = venue.photo_by; }
     if (!isNew && venue.approval_status === 'pending_new') {
       MASTER_FIELDS.forEach(function (f) { if (proposed[f] !== undefined) patch[f] = f === 'projects' ? proposed[f].join(',') : proposed[f]; });
     }
@@ -189,12 +200,91 @@ function submitVenue_(b) {
 
     var result = {
       ok: true, venue: venueOut_(venue), changeId: changeId, isNew: isNew,
-      changed: Object.keys(proposed).concat(gpsChanged ? ['gps'] : []).concat(taskRes.changed ? ['tasks'] : []),
+      changed: Object.keys(proposed).filter(function (k) { return k.charAt(0) !== '_'; }).concat(gpsChanged ? ['gps'] : []).concat(taskRes.changed ? ['tasks'] : []).concat(photoChanged ? ['photo'] : []),
       tasksAdded: taskRes.added, savedAt: now
     };
     idemPut_(b.submissionId, me.sub, 'submitVenue', result);
+    result._notify = changeId ? { isNew: isNew, reopened: reopened, name: v.name_th || v.name_en, region: v.region, by: who } : null;
     return result;
   });
+  if (out._notify) {   // only on a fresh save, never on a replayed one
+    var nt = out._notify; delete out._notify;
+    notifyApprovers_((nt.isNew ? '📍 สถานที่ใหม่รออนุมัติ: ' : nt.reopened ? '🔁 แก้ไขตามที่ขอแล้ว: ' : '✏️ มีการแก้ไขรออนุมัติ: ') + nt.name + (nt.region ? ' (' + nt.region + ')' : '') + ' — โดย ' + nt.by);
+  }
+  return out;
+}
+
+/** A photo id is accepted only if the file sits in our photo folder. */
+function isOurPhoto_(id) {
+  try { var f = DriveApp.getFileById(id), it = f.getParents(), folder = photoFolderId_(); while (it.hasNext()) if (it.next().getId() === folder) return true; } catch (e) { }
+  return false;
+}
+function photoFolderId_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('PHOTO_FOLDER_ID');
+  if (id) return id;
+  id = DriveApp.createFolder('Gripper Venues photos').getId();
+  props.setProperty('PHOTO_FOLDER_ID', id);
+  return id;
+}
+
+/** body: { submissionId, data: base64 JPEG (already resized on the phone) } -> { photoId }. Same submissionId -> same file. */
+function uploadPhoto_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  checkSubmissionId_(b.submissionId);
+  var data = String(b.data || '').replace(/^data:image\/\w+;base64,/, '');
+  if (!/^[A-Za-z0-9+\/=]+$/.test(data) || data.length > 1400000) throw new AppError('invalid', 'Photo is too large or not an image');
+  var bytes = Utilities.base64Decode(data);
+  if (bytes.length < 200 || !(bytes[0] === -1 && bytes[1] === -40)) throw new AppError('invalid', 'Photo must be a JPEG');   // FF D8
+  var folder = DriveApp.getFolderById(photoFolderId_()), name = b.submissionId + '.jpg';
+  var it = folder.getFilesByName(name);
+  if (it.hasNext()) return { photoId: it.next().getId() };
+  var file = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  file.setDescription('Uploaded by ' + (me.nickname || me.sub) + ' via Gripper Venues');
+  audit_(me.sub, 'photo.upload', 'photo', file.getId(), null, { bytes: bytes.length }, 'ok');
+  return { photoId: file.getId() };
+}
+
+/** body: { venueUuid } -> { data: base64 JPEG } for a venue the caller can see. */
+function getPhoto_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var v = new Tbl('DB', 'Venues').find('uuid', CORE.clean(b.venueUuid, 40));
+  if (!v || !v.photo_id) throw new AppError('not_found', 'No photo');
+  if (!hasRole_(me, ROLES.VENUE_APPROVER) && !visibleTo_(me, cfg_())(v)) throw new AppError('forbidden', 'Not your venue');
+  var blob = DriveApp.getFileById(v.photo_id).getBlob();
+  return { data: Utilities.base64Encode(blob.getBytes()), at: v.photo_at };
+}
+
+/** body: { venueUuid, date: 'YYYY-MM-DD' | '', note } — app-owned follow-up reminder, applied at once. */
+function setFollowUp_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var date = CORE.clean(b.date, 10), note = CORE.clean(b.note, 200);
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('invalid', 'Date must be YYYY-MM-DD');
+  return withLock_(function () {
+    var V = new Tbl('DB', 'Venues'), v = V.find('uuid', CORE.clean(b.venueUuid, 40));
+    if (!v) throw new AppError('not_found', 'Venue not found');
+    if (!hasRole_(me, ROLES.VENUE_APPROVER) && !visibleTo_(me, cfg_())(v)) throw new AppError('forbidden', 'Not your venue');
+    var before = { at: v.follow_up_at, note: v.follow_up_note };
+    V.update(v, { follow_up_at: date, follow_up_note: date ? note : '', follow_up_by: me.sub, updated_at: CORE.nowIso() });
+    audit_(me.sub, 'venue.follow_up', 'venue', v.uuid, before, { at: date, note: note }, 'ok');
+    return { venue: venueOut_(v) };
+  });
+}
+
+/** Staff's own submissions (last 60 days) with review status. */
+function mySubmissions_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var nick = me.nickname || '', cutoff = CORE.nowIso(new Date(Date.now() - 60 * 864e5));
+  var V = new Tbl('DB', 'Venues');
+  var items = new Tbl('DB', 'Changes').filter(function (ch) {
+    if (String(ch.created_at) < cutoff) return false;
+    if (ch.created_by === me.sub) return true;
+    try { return nick && (JSON.parse(ch.proposed_json || '{}')._contributors || []).indexOf(nick) >= 0; } catch (e) { return false; }
+  }).map(function (ch) {
+    var v = V.find('uuid', ch.venue_uuid);
+    return { changeId: ch.uuid, kind: ch.kind, status: ch.status, reason: ch.decision_reason || '', infoNote: ch.info_note || '', infoAt: ch.info_at || '',
+      createdAt: ch.created_at, decidedAt: ch.decided_at || '', venue: v ? { uuid: v.uuid, name: v.name_th || v.name_en, master_id: v.master_id, region: v.region, approval_status: v.approval_status } : null };
+  }).sort(function (a, z) { return String(z.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 50);
+  return { items: items, needsInfo: items.filter(function (x) { return x.status === 'needs_info'; }).length };
 }
 
 /** Insert/update/deactivate venue tasks; add new names to the catalog. */
@@ -245,7 +335,8 @@ function saveTasks_(venue, tasks, me, now) {
 function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
   var Ch = new Tbl('DB', 'Changes');
   var open = venue.pending_change ? Ch.find('uuid', venue.pending_change) : null;
-  if (open && ['pending', 'failed'].indexOf(open.status) >= 0) {
+  if (open && ['pending', 'failed', 'needs_info'].indexOf(open.status) >= 0) {
+    var wasInfo = open.status === 'needs_info';
     var p = JSON.parse(open.proposed_json || '{}'), bs = JSON.parse(open.base_json || '{}');
     Object.keys(proposed).forEach(function (k) {
       if (/_add$/.test(k) && Array.isArray(proposed[k]) && Array.isArray(p[k])) p[k] = p[k].concat(proposed[k].filter(function (x) { return p[k].indexOf(x) < 0; }));
@@ -255,8 +346,8 @@ function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
     });
     p._contributors = (p._contributors || []).concat([me.nickname || me.sub]).filter(function (x, i, a) { return a.indexOf(x) === i; });
     Ch.update(open, { proposed_json: JSON.stringify(p), base_json: JSON.stringify(bs), status: 'pending', error: '', version: (Number(open.version) || 1) + 1 });
-    audit_(me.sub, 'change.merge', 'change', open.uuid, null, proposed, 'ok');
-    return open.uuid;
+    audit_(me.sub, wasInfo ? 'change.resubmit' : 'change.merge', 'change', open.uuid, null, proposed, 'ok');
+    return { id: open.uuid, reopened: wasInfo };
   }
   proposed._contributors = [me.nickname || me.sub];
   var ch = Ch.insert({
@@ -265,5 +356,5 @@ function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
     target_master_id: '', target_tab: '', attempts: 0, error: '', created_by: me.sub, created_at: now, decided_by: '', decided_at: '', version: 1
   });
   audit_(me.sub, 'change.create', 'change', ch.uuid, null, proposed, 'ok');
-  return ch.uuid;
+  return { id: ch.uuid, reopened: false };
 }

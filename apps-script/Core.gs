@@ -155,6 +155,18 @@ var CORE = (function () {
   }
 
   /** Duplicate candidates for a proposed venue. venues: [{uuid,name_th,name_en,maps_url,lat,lng,master_id}] */
+  /** Phone numbers in a contact text, normalised to their last 9 digits (Thai mobile/landline). */
+  function phoneKeys(txt) {
+    var out = [], m, re = /\+?\d[\d\s-]{7,}\d/g;
+    txt = String(txt || '');
+    while ((m = re.exec(txt))) {
+      var d = m[0].replace(/\D/g, '');
+      if (d.indexOf('66') === 0 && d.length >= 11) d = '0' + d.slice(2);
+      if (d.length >= 9) out.push(d.slice(-9));
+    }
+    return out;
+  }
+
   function duplicateCandidates(p, venues, radiusM) {
     radiusM = radiusM || 150;
     var nTh = norm(p.name_th), nEn = norm(p.name_en), out = [];
@@ -165,6 +177,8 @@ var CORE = (function () {
       if (nTh && (nTh === a || nTh === b || (nTh.length >= 4 && (a.indexOf(nTh) >= 0 || nTh.indexOf(a) >= 0) && a.length >= 4))) why.push('name');
       else if (nEn && (nEn === a || nEn === b || (nEn.length >= 4 && b.length >= 4 && (b.indexOf(nEn) >= 0 || nEn.indexOf(b) >= 0)))) why.push('name');
       if (p.maps_url && v.maps_url && clean(p.maps_url) === clean(v.maps_url)) why.push('link');
+      var pk = phoneKeys(p.contact);
+      if (pk.length && phoneKeys(v.contact).some(function (k) { return pk.indexOf(k) >= 0; })) why.push('phone');
       if (isLat(p.lat) && isLat(v.lat)) {
         var d = haversineM({ lat: p.lat, lng: p.lng }, { lat: v.lat, lng: v.lng });
         if (d <= radiusM) why.push('near ' + Math.round(d) + ' m');
@@ -249,7 +263,7 @@ var CORE = (function () {
     isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
     hostOf: hostOf, queryFromUrl: queryFromUrl, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
     unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,
-    duplicateCandidates: duplicateCandidates, validateVenue: validateVenue, ENUMS: ENUMS
+    duplicateCandidates: duplicateCandidates, phoneKeys: phoneKeys, validateVenue: validateVenue, ENUMS: ENUMS
   };
 })();
 
