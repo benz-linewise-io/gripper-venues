@@ -162,3 +162,11 @@ details > summary { list-style: none; color: var(--blue); } details > summary::-
 .busystep { font-weight: 800; font-size: 17px; margin: 14px 0 6px; }
 .spin { width: 46px; height: 46px; margin: 0 auto; border: 5px solid #d6f5e1; border-top-color: var(--g, #06c755); border-radius: 50%; animation: gvspin .9s linear infinite; }
 @keyframes gvspin { to { transform: rotate(360deg); } }
+
+/* tour: finger taps the project, then moves to the province */
+.sc .fmove { left: calc(50% - 64px); top: 52px; animation: fmove 4s ease-in-out infinite; }
+.sc .seg2 span.pickA { animation: pickA 4s steps(1) infinite; }
+.sc .seg2 span.pickB { animation: pickB 4s steps(1) infinite; }
+@keyframes fmove { 0%, 12% { transform: translate(0,0); } 18% { transform: translate(-4px,-4px) scale(.9); } 24%, 34% { transform: translate(0,0); } 52%, 58% { transform: translate(56px,50px); } 63% { transform: translate(52px,46px) scale(.9); } 68%, 92% { transform: translate(56px,50px); } 100% { transform: translate(0,0); } }
+@keyframes pickA { 0%, 17% { background: #fff; color: var(--tx); } 18%, 96% { background: var(--g); color: #fff; border-color: var(--g); } 97%, 100% { background: #fff; color: var(--tx); } }
+@keyframes pickB { 0%, 62% { background: #fff; color: var(--tx); } 63%, 96% { background: var(--g); color: #fff; border-color: var(--g); } 97%, 100% { background: #fff; color: var(--tx); } }

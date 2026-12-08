@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8 — 2026-12-09
+- Tutorial: the finger now taps the project, then moves to the province.
+- Tutorial: the approver-only "Review tab" step is replaced, for everyone, by "authorized personnel review and validate what you send — you don't need to check it yourself".
+- Venue contact person: new section with owner/person in charge, phone number (format checked) and LINE ID. Saved in the master's existing "Venue contact" column as "Name · Tel 08x · LINE id" (no master column change). Old free-text contacts are split into name/phone automatically when edited; the phone is tappable on the venue card.
+
+## 0.1.7 — 2026-12-09
+- App left open: the LINE sign-in (about 1 hour) is renewed quietly a few minutes before it runs out, never while someone is typing. The app comes back to the same screen and the typed form is restored. If renewal fails twice it stops and shows a clear message instead of looping.
+- Map data refreshes when you come back to the app and every 5 minutes while it is open (not while filling the form).
+
 ## 0.1.6 — 2026-12-09
 - Save now opens a "check before sending" sheet: a preview of the LINE message plus a note that it posts to the group automatically and can be edited later.
 - While saving, a full-screen progress view shows the step, a seconds counter, and a "still working" note after 15 seconds.
