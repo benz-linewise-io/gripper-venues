@@ -154,3 +154,14 @@ All timestamps are ISO 8601 in Asia/Bangkok time (+07:00). All columns are plain
 - `node tests/backend.test.js`: the full backend against simulated Google services and a copy of the master's layout.
 - `python3 tests/ui_smoke.py <leaflet-dist-dir> <screenshots-dir>`: the UI in demo mode, on phone and desktop.
 - See `TEST_CHECKLIST.md` for the release checklist and current status.
+
+
+## LINE notifications (optional)
+Pushes to approvers (new/edited venue) and to the sender (approved / not approved / more info needed).
+1. In LINE Developers, under the **same provider** as the LIFF login channel, create a LINE Official Account and enable the Messaging API (so user IDs match).
+2. Issue a long-lived **channel access token** and save it in Apps Script → Project Settings → Script Properties as `LINE_MSG_TOKEN`. Never put it in the sheets or in GitHub.
+3. Ask approvers and staff to add the Official Account as a friend (LINE only delivers pushes to friends).
+Without `LINE_MSG_TOKEN` nothing is sent and nothing else changes. Delivery failures are recorded in ADMIN → Health (`last_notify_error`).
+
+## Storefront photos
+Saved in a private Drive folder "Gripper Venues photos" (created on first upload, ID in Script Property `PHOTO_FOLDER_ID`). The app shows them only to signed-in staff who can see the venue. They are not written to the Leads master.

@@ -155,6 +155,18 @@ var CORE = (function () {
   }
 
   /** Duplicate candidates for a proposed venue. venues: [{uuid,name_th,name_en,maps_url,lat,lng,master_id}] */
+  /** Phone numbers in a contact text, normalised to their last 9 digits (Thai mobile/landline). */
+  function phoneKeys(txt) {
+    var out = [], m, re = /\+?\d[\d\s-]{7,}\d/g;
+    txt = String(txt || '');
+    while ((m = re.exec(txt))) {
+      var d = m[0].replace(/\D/g, '');
+      if (d.indexOf('66') === 0 && d.length >= 11) d = '0' + d.slice(2);
+      if (d.length >= 9) out.push(d.slice(-9));
+    }
+    return out;
+  }
+
   function duplicateCandidates(p, venues, radiusM) {
     radiusM = radiusM || 150;
     var nTh = norm(p.name_th), nEn = norm(p.name_en), out = [];
@@ -165,6 +177,8 @@ var CORE = (function () {
       if (nTh && (nTh === a || nTh === b || (nTh.length >= 4 && (a.indexOf(nTh) >= 0 || nTh.indexOf(a) >= 0) && a.length >= 4))) why.push('name');
       else if (nEn && (nEn === a || nEn === b || (nEn.length >= 4 && b.length >= 4 && (b.indexOf(nEn) >= 0 || nEn.indexOf(b) >= 0)))) why.push('name');
       if (p.maps_url && v.maps_url && clean(p.maps_url) === clean(v.maps_url)) why.push('link');
+      var pk = phoneKeys(p.contact);
+      if (pk.length && phoneKeys(v.contact).some(function (k) { return pk.indexOf(k) >= 0; })) why.push('phone');
       if (isLat(p.lat) && isLat(v.lat)) {
         var d = haversineM({ lat: p.lat, lng: p.lng }, { lat: v.lat, lng: v.lng });
         if (d <= radiusM) why.push('near ' + Math.round(d) + ' m');
@@ -249,7 +263,7 @@ var CORE = (function () {
     isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
     hostOf: hostOf, queryFromUrl: queryFromUrl, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
     unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,
-    duplicateCandidates: duplicateCandidates, validateVenue: validateVenue, ENUMS: ENUMS
+    duplicateCandidates: duplicateCandidates, phoneKeys: phoneKeys, validateVenue: validateVenue, ENUMS: ENUMS
   };
 })();
 
@@ -267,12 +281,14 @@ var SCHEMA = {
       'task_types', 'example_tasks', 'op_status', 'approval_status', 'pending_change', 'lead', 'contact', 'address', 'maps_url', 'notes',
       'lat', 'lng', 'gps_source', 'gps_accuracy_m', 'gps_at', 'gps_by', 'gps_verified',
       'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
-      'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
+      'created_by', 'created_at', 'updated_by', 'updated_at', 'version',
+      'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by'],   // added in 0.2 (auto-migrated)
     VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
       'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
     TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
     Changes: ['uuid', 'submission_id', 'venue_uuid', 'kind', 'proposed_json', 'base_json', 'status', 'decision_reason',
-      'target_master_id', 'target_tab', 'attempts', 'error', 'created_by', 'created_at', 'decided_by', 'decided_at', 'version']
+      'target_master_id', 'target_tab', 'attempts', 'error', 'created_by', 'created_at', 'decided_by', 'decided_at', 'version',
+      'info_note', 'info_at', 'info_by']   // added in 0.2: "needs more info" loop
   },
   ADMIN: {
     Users: ['line_user_id', 'display_name', 'nickname', 'roles', 'projects', 'status', 'requested_at', 'decided_by', 'decided_at',
@@ -297,22 +313,78 @@ function ss_(which) {
 function AppError(code, msg, extra) { this.code = code; this.message = msg || code; this.extra = extra || null; }
 AppError.prototype = Object.create(Error.prototype);
 
-/** Table wrapper. Header row 1, data from row 2. */
+/**
+ * Table wrapper. Header row 1, data from row 2.
+ * One instance per tab per request (header checked once); rows are re-read after taking the lock.
+ * New columns added to SCHEMA at the END are created automatically (self-migrating).
+ */
+var _tblMemo = {};
+function tblReset_(full) { if (full) { _tblMemo = {}; _sheetsByBook = {}; } else Object.keys(_tblMemo).forEach(function (k) { _tblMemo[k]._rows = null; }); }
 function Tbl(which, name) {
+  var key = which + '/' + name;
+  if (_tblMemo[key]) return _tblMemo[key];
   this.which = which; this.name = name; this.cols = SCHEMA[which][name];
-  this.sh = ss_(which).getSheetByName(name);
+  var book = ss_(which);
+  this.sh = sheetByName_(which, book, name);
+  if (!this.sh && SCHEMA_AUTOCREATE.indexOf(name) >= 0) { this.sh = book.insertSheet(name); _sheetsByBook[which][name] = this.sh; this.sh.getRange(1, 1, 1, this.cols.length).setValues([this.cols]); this.sh.setFrozenRows(1); }
   if (!this.sh) throw new AppError('setup', 'Missing tab ' + which + '/' + name + '. Run setup().');
-  var head = this.sh.getRange(1, 1, 1, this.cols.length).getValues()[0];
-  for (var i = 0; i < this.cols.length; i++) {
-    if (String(head[i]).trim() !== this.cols[i]) throw new AppError('schema', name + ' header mismatch at column ' + (i + 1) + ': expected ' + this.cols[i]);
-  }
-  this._rows = null;
+  this._checked = false; this._rows = null;
+  _tblMemo[key] = this;
 }
+var _sheetsByBook = {};
+/** One getSheets() call per spreadsheet per request instead of one lookup per tab. */
+function sheetByName_(which, book, name) {
+  if (!_sheetsByBook[which]) { _sheetsByBook[which] = {}; book.getSheets().forEach(function (sh) { _sheetsByBook[which][sh.getName()] = sh; }); }
+  return _sheetsByBook[which][name] || null;
+}
+/** Check (and if needed extend) the header. head = row 1 values when the caller already has them. */
+/** Make sure the grid is wide enough for every schema column (reading past the edge throws). */
+Tbl.prototype._widen = function () {
+  var max = this.sh.getMaxColumns();
+  if (max < this.cols.length) this.sh.insertColumnsAfter(max, this.cols.length - max);
+};
+Tbl.prototype._read = function (r, n) {
+  try { return this.sh.getRange(r, 1, n, this.cols.length).getValues(); }
+  catch (e) { this._widen(); return this.sh.getRange(r, 1, n, this.cols.length).getValues(); }
+};
+Tbl.prototype._check = function (head) {
+  if (this._checked) return;
+  head = head || this._read(1, 1)[0];
+  var missingFrom = -1, name = this.name;
+  for (var i = 0; i < this.cols.length; i++) {
+    var h = String(head[i]).trim();
+    if (h === this.cols[i]) continue;
+    if (h === '' && head.slice(i).join('') === '') { missingFrom = i; break; }
+    throw new AppError('schema', name + ' header mismatch at column ' + (i + 1) + ': expected ' + this.cols[i]);
+  }
+  if (missingFrom >= 0) {   // append the new trailing columns
+    var add = this.cols.slice(missingFrom);
+    this._widen();
+    this.sh.getRange(1, missingFrom + 1, this.sh.getMaxRows(), add.length).setNumberFormat('@');   // plain text, like setup()
+    this.sh.getRange(1, missingFrom + 1, 1, add.length).setValues([add]);
+  }
+  this._checked = true;
+};
+var SCHEMA_AUTOCREATE = [];
+/** Find one row by exact cell value without reading the whole tab (TextFinder). */
+Tbl.prototype.findFast = function (col, val) {
+  if (this._rows) return this.find(col, val);
+  this._check();
+  var n = this.sh.getLastRow() - 1, ci = this.cols.indexOf(col);
+  if (n <= 0 || ci < 0 || !val) return null;
+  var cell = this.sh.getRange(2, ci + 1, n, 1).createTextFinder(String(val)).matchEntireCell(true).findNext();
+  if (!cell) return null;
+  var r = cell.getRow(), vals = this.sh.getRange(r, 1, 1, this.cols.length).getValues()[0], o = { _row: r };
+  for (var c = 0; c < this.cols.length; c++) o[this.cols[c]] = vals[c] instanceof Date ? CORE.nowIso(vals[c]) : vals[c];
+  return o;
+};
 Tbl.prototype.all = function () {
   if (this._rows) return this._rows;
-  var n = this.sh.getLastRow() - 1, cols = this.cols, out = [];
-  if (n > 0) {
-    var vals = this.sh.getRange(2, 1, n, cols.length).getValues();
+  var last = this.sh.getLastRow(), cols = this.cols, out = [];
+  var all = this._read(1, Math.max(1, last));   // header + data in one call
+  this._check(all[0]);
+  if (last > 1) {
+    var vals = all.slice(1);
     for (var r = 0; r < vals.length; r++) {
       if (vals[r].join('') === '') continue;
       var o = { _row: r + 2 };
@@ -332,6 +404,7 @@ Tbl.prototype._toRow = function (o) {
   return this.cols.map(function (c) { var v = o[c]; return v == null ? '' : CORE.sheetSafe(typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v); });
 };
 Tbl.prototype.insert = function (o) {
+  this._check();
   var row = this._toRow(o);
   this.sh.appendRow(row);
   o._row = this.sh.getLastRow();
@@ -339,6 +412,7 @@ Tbl.prototype.insert = function (o) {
   return o;
 };
 Tbl.prototype.update = function (rowObj, patch) {
+  this._check();
   var merged = {};
   for (var k in rowObj) merged[k] = rowObj[k];
   for (var p in patch) merged[p] = patch[p];
@@ -372,14 +446,26 @@ function healthAll_() {
   return out;
 }
 
-/** Audit log. Never pass tokens. Values are trimmed to keep cells small. */
+/** Audit log. Never pass tokens. Values are trimmed to keep cells small.
+ *  Rows are buffered and written in one call (under the lock) at the end of the request. */
+var _auditBuf = [], _inRequest = false;
 function audit_(actor, action, entity, entityId, before, after, outcome) {
+  _auditBuf.push({
+    ts: CORE.nowIso(), actor: actor || 'system', action: action, entity: entity, entity_id: entityId || '',
+    before_json: before == null ? '' : JSON.stringify(before).slice(0, 45000),
+    after_json: after == null ? '' : JSON.stringify(after).slice(0, 45000), outcome: outcome || 'ok'
+  });
+  if (!_inRequest && !LockService.getScriptLock().hasLock()) auditFlush_();   // setup/trigger code outside the lock: write now
+}
+/** Call while holding the script lock. */
+function auditFlush_() {
+  if (!_auditBuf.length) return;
+  var rows = _auditBuf; _auditBuf = [];
   try {
-    new Tbl('ADMIN', 'Audit').insert({
-      ts: CORE.nowIso(), actor: actor || 'system', action: action, entity: entity, entity_id: entityId || '',
-      before_json: before == null ? '' : JSON.stringify(before).slice(0, 45000),
-      after_json: after == null ? '' : JSON.stringify(after).slice(0, 45000), outcome: outcome || 'ok'
-    });
+    var t = new Tbl('ADMIN', 'Audit'); t._check();
+    var data = rows.map(function (o) { return t._toRow(o); });
+    t.sh.getRange(t.sh.getLastRow() + 1, 1, data.length, t.cols.length).setValues(data);
+    t._rows = null;
   } catch (e) { console.error('audit failed: ' + e.message); }
 }
 /**
@@ -458,7 +544,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.1.3';
+var APP_VERSION = '0.2.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -472,16 +558,24 @@ var ACTIONS = {
   decideChange: function (b) { return decideChange_(b); },
   listUsers: function (b) { return listUsers_(b); },
   decideUser: function (b) { return decideUser_(b); },
-  syncNow: function (b) { return syncNowApi_(b); }
+  syncNow: function (b) { return syncNowApi_(b); },
+  ping: function (b) { caller_(b.idToken); return {}; },   // warms the server + token cache before a save
+  uploadPhoto: function (b) { return uploadPhoto_(b); },
+  getPhoto: function (b) { return getPhoto_(b); },
+  setFollowUp: function (b) { return setFollowUp_(b); },
+  mySubmissions: function (b) { return mySubmissions_(b); }
 };
+var MAX_BODY = { uploadPhoto: 1500000 };
 
 function doPost(e) {
   var body = {}, action = '';
+  tblReset_(true); _auditBuf = []; _inRequest = true;
   try {
-    if (!e || !e.postData || e.postData.length > 200000) throw new AppError('bad_request', 'empty or too large');
+    if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
+    if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');
     var out = ACTIONS[action](body);
     out.ok = out.ok !== false;
     out.serverVersion = APP_VERSION;
@@ -493,6 +587,9 @@ function doPost(e) {
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
     }
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
+  } finally {
+    _inRequest = false;
+    if (_auditBuf.length) { try { withLock_(function () { }, 5000); } catch (x) { console.error('audit not written: ' + x.message); } }
   }
 }
 
@@ -505,13 +602,14 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 function withLock_(fn, ms) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(ms || 20000)) throw new AppError('busy', 'Server is busy, try again');
-  try { return fn(); } finally { lock.releaseLock(); }
+  tblReset_(false);   // anything read before the lock may be stale
+  try { return fn(); } finally { auditFlush_(); lock.releaseLock(); }
 }
 
 /** Idempotency: same submission_id + actor returns the stored result instead of acting twice. */
 function idemGet_(id, actor) {
   if (!id) return null;
-  var r = new Tbl('ADMIN', 'Submissions').find('submission_id', id);
+  var r = new Tbl('ADMIN', 'Submissions').findFast('submission_id', id);
   if (!r) return null;
   if (r.actor !== actor) throw new AppError('bad_request', 'submission id in use');
   return JSON.parse(r.result_json);
@@ -542,8 +640,35 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
+}
+
+/**
+ * LINE push notifications (optional). Needs Script Property LINE_MSG_TOKEN = a Messaging API channel access token
+ * of a LINE Official Account under the SAME provider as the LIFF login channel (so user IDs match).
+ * People only receive pushes after adding that Official Account as a friend. Never blocks the request.
+ */
+function notify_(subs, text) {
+  var token = PropertiesService.getScriptProperties().getProperty('LINE_MSG_TOKEN');
+  subs = (subs || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  if (!token || !subs.length || !text) return 0;
+  try {
+    var reqs = subs.map(function (to) {
+      return { url: 'https://api.line.me/v2/bot/message/push', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ to: to, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }) };
+    });
+    var res = UrlFetchApp.fetchAll(reqs), bad = res.filter(function (r) { return r.getResponseCode() !== 200; });
+    if (bad.length) health_('last_notify_error', { at: CORE.nowIso(), failed: bad.length, code: bad[0].getResponseCode() });
+    return res.length - bad.length;
+  } catch (e) { try { health_('last_notify_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } return 0; }
+}
+function notifyApprovers_(text) {
+  if (!PropertiesService.getScriptProperties().getProperty('LINE_MSG_TOKEN')) return 0;
+  var subs = new Tbl('ADMIN', 'Users').filter(function (u) {
+    return String(u.status).toLowerCase() === 'active' && /venue_approver|admin/.test(String(u.roles).toLowerCase());
+  }).map(function (u) { return u.line_user_id; });
+  return notify_(subs, text);
 }
 /**
  * Venues.gs — list, duplicate check, link resolve, submit (add/update).
@@ -566,7 +691,9 @@ function venueOut_(v) {
     lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
     lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
     gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
-    in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at
+    in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at,
+    has_photo: !!v.photo_id, photo_at: v.photo_at || '', follow_up_at: String(v.follow_up_at || '').slice(0, 10), follow_up_note: v.follow_up_note || '',
+    created_at: v.created_at || ''
   };
 }
 
@@ -609,7 +736,7 @@ function checkDuplicates_(b) {
   var p = b.venue || {};
   var cand = CORE.duplicateCandidates({
     uuid: CORE.clean(p.uuid, 40), name_th: CORE.clean(p.name_th, 120), name_en: CORE.clean(p.name_en, 120),
-    maps_url: CORE.clean(p.maps_url, 2000), lat: Number(p.lat), lng: Number(p.lng)
+    maps_url: CORE.clean(p.maps_url, 2000), contact: CORE.clean(p.contact, 160), lat: Number(p.lat), lng: Number(p.lng)
   }, new Tbl('DB', 'Venues').filter(function (v) { return v.approval_status !== 'rejected'; }).map(venueOut_), cfg_().duplicateRadiusM || 150);
   return { candidates: cand };
 }
@@ -649,7 +776,7 @@ function submitVenue_(b) {
   if (!val.ok) throw new AppError('invalid', 'Some fields need fixing', { errors: val.errors });
   var v = val.value;
 
-  return withLock_(function () {
+  var out = withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub);   // a retry that raced us
     if (again) return again;
 
@@ -668,7 +795,7 @@ function submitVenue_(b) {
     }
 
     if (!venue && !b.confirmNotDuplicate) {
-      var cand = CORE.duplicateCandidates({ name_th: v.name_th, name_en: v.name_en, maps_url: v.maps_url, lat: v.gps && v.gps.lat, lng: v.gps && v.gps.lng },
+      var cand = CORE.duplicateCandidates({ name_th: v.name_th, name_en: v.name_en, maps_url: v.maps_url, contact: v.contact, lat: v.gps && v.gps.lat, lng: v.gps && v.gps.lng },
         V.filter(function (x) { return x.approval_status !== 'rejected'; }).map(venueOut_), c.duplicateRadiusM || 150);
       if (cand.length) return { ok: false, code: 'duplicate', candidates: cand };   // nothing saved, not recorded
     }
@@ -721,13 +848,22 @@ function submitVenue_(b) {
     if (taskRes.newNames.length) proposed.example_tasks_add = taskRes.newNames;
     if (v.gps && !v.maps_url && !venue.maps_url) proposed.maps_url = 'https://maps.google.com/?q=' + v.gps.lat + ',' + v.gps.lng;
 
-    var changeId = '';
-    if (Object.keys(proposed).length) changeId = upsertChange_(venue, isNew, proposed, base, me, now, b.submissionId);
+    // ---- app-owned: storefront photo (applied now) ----
+    var photoChanged = false;
+    if (b.photoId) {
+      var pid = CORE.clean(b.photoId, 80);
+      if (!isOurPhoto_(pid)) throw new AppError('invalid', 'Photo not found');
+      if (pid !== venue.photo_id) { venue.photo_id = pid; venue.photo_at = now; venue.photo_by = me.sub; photoChanged = true; audit_(me.sub, 'venue.photo', 'venue', venue.uuid, null, { photo_id: pid }, 'ok'); }
+    }
+
+    var changeId = '', reopened = false;
+    if (Object.keys(proposed).length) { var up = upsertChange_(venue, isNew, proposed, base, me, now, b.submissionId); changeId = up.id; reopened = up.reopened; }
 
     // pending new venues show the proposed values; approved venues keep master values until approval
     var patch = { updated_by: me.sub, updated_at: now, version: (Number(venue.version) || 1) + (isNew ? 0 : 1) };
     if (gpsChanged) { patch.lat = venue.lat; patch.lng = venue.lng; patch.gps_source = venue.gps_source; patch.gps_accuracy_m = venue.gps_accuracy_m; patch.gps_at = venue.gps_at; patch.gps_by = venue.gps_by; patch.gps_verified = venue.gps_verified; }
     if (changeId) patch.pending_change = changeId;
+    if (photoChanged) { patch.photo_id = venue.photo_id; patch.photo_at = venue.photo_at; patch.photo_by = venue.photo_by; }
     if (!isNew && venue.approval_status === 'pending_new') {
       MASTER_FIELDS.forEach(function (f) { if (proposed[f] !== undefined) patch[f] = f === 'projects' ? proposed[f].join(',') : proposed[f]; });
     }
@@ -736,12 +872,91 @@ function submitVenue_(b) {
 
     var result = {
       ok: true, venue: venueOut_(venue), changeId: changeId, isNew: isNew,
-      changed: Object.keys(proposed).concat(gpsChanged ? ['gps'] : []).concat(taskRes.changed ? ['tasks'] : []),
+      changed: Object.keys(proposed).filter(function (k) { return k.charAt(0) !== '_'; }).concat(gpsChanged ? ['gps'] : []).concat(taskRes.changed ? ['tasks'] : []).concat(photoChanged ? ['photo'] : []),
       tasksAdded: taskRes.added, savedAt: now
     };
     idemPut_(b.submissionId, me.sub, 'submitVenue', result);
+    result._notify = changeId ? { isNew: isNew, reopened: reopened, name: v.name_th || v.name_en, region: v.region, by: who } : null;
     return result;
   });
+  if (out._notify) {   // only on a fresh save, never on a replayed one
+    var nt = out._notify; delete out._notify;
+    notifyApprovers_((nt.isNew ? '📍 สถานที่ใหม่รออนุมัติ: ' : nt.reopened ? '🔁 แก้ไขตามที่ขอแล้ว: ' : '✏️ มีการแก้ไขรออนุมัติ: ') + nt.name + (nt.region ? ' (' + nt.region + ')' : '') + ' — โดย ' + nt.by);
+  }
+  return out;
+}
+
+/** A photo id is accepted only if the file sits in our photo folder. */
+function isOurPhoto_(id) {
+  try { var f = DriveApp.getFileById(id), it = f.getParents(), folder = photoFolderId_(); while (it.hasNext()) if (it.next().getId() === folder) return true; } catch (e) { }
+  return false;
+}
+function photoFolderId_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('PHOTO_FOLDER_ID');
+  if (id) return id;
+  id = DriveApp.createFolder('Gripper Venues photos').getId();
+  props.setProperty('PHOTO_FOLDER_ID', id);
+  return id;
+}
+
+/** body: { submissionId, data: base64 JPEG (already resized on the phone) } -> { photoId }. Same submissionId -> same file. */
+function uploadPhoto_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  checkSubmissionId_(b.submissionId);
+  var data = String(b.data || '').replace(/^data:image\/\w+;base64,/, '');
+  if (!/^[A-Za-z0-9+\/=]+$/.test(data) || data.length > 1400000) throw new AppError('invalid', 'Photo is too large or not an image');
+  var bytes = Utilities.base64Decode(data);
+  if (bytes.length < 200 || !(bytes[0] === -1 && bytes[1] === -40)) throw new AppError('invalid', 'Photo must be a JPEG');   // FF D8
+  var folder = DriveApp.getFolderById(photoFolderId_()), name = b.submissionId + '.jpg';
+  var it = folder.getFilesByName(name);
+  if (it.hasNext()) return { photoId: it.next().getId() };
+  var file = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  file.setDescription('Uploaded by ' + (me.nickname || me.sub) + ' via Gripper Venues');
+  audit_(me.sub, 'photo.upload', 'photo', file.getId(), null, { bytes: bytes.length }, 'ok');
+  return { photoId: file.getId() };
+}
+
+/** body: { venueUuid } -> { data: base64 JPEG } for a venue the caller can see. */
+function getPhoto_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var v = new Tbl('DB', 'Venues').find('uuid', CORE.clean(b.venueUuid, 40));
+  if (!v || !v.photo_id) throw new AppError('not_found', 'No photo');
+  if (!hasRole_(me, ROLES.VENUE_APPROVER) && !visibleTo_(me, cfg_())(v)) throw new AppError('forbidden', 'Not your venue');
+  var blob = DriveApp.getFileById(v.photo_id).getBlob();
+  return { data: Utilities.base64Encode(blob.getBytes()), at: v.photo_at };
+}
+
+/** body: { venueUuid, date: 'YYYY-MM-DD' | '', note } — app-owned follow-up reminder, applied at once. */
+function setFollowUp_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var date = CORE.clean(b.date, 10), note = CORE.clean(b.note, 200);
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('invalid', 'Date must be YYYY-MM-DD');
+  return withLock_(function () {
+    var V = new Tbl('DB', 'Venues'), v = V.find('uuid', CORE.clean(b.venueUuid, 40));
+    if (!v) throw new AppError('not_found', 'Venue not found');
+    if (!hasRole_(me, ROLES.VENUE_APPROVER) && !visibleTo_(me, cfg_())(v)) throw new AppError('forbidden', 'Not your venue');
+    var before = { at: v.follow_up_at, note: v.follow_up_note };
+    V.update(v, { follow_up_at: date, follow_up_note: date ? note : '', follow_up_by: me.sub, updated_at: CORE.nowIso() });
+    audit_(me.sub, 'venue.follow_up', 'venue', v.uuid, before, { at: date, note: note }, 'ok');
+    return { venue: venueOut_(v) };
+  });
+}
+
+/** Staff's own submissions (last 60 days) with review status. */
+function mySubmissions_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var nick = me.nickname || '', cutoff = CORE.nowIso(new Date(Date.now() - 60 * 864e5));
+  var V = new Tbl('DB', 'Venues');
+  var items = new Tbl('DB', 'Changes').filter(function (ch) {
+    if (String(ch.created_at) < cutoff) return false;
+    if (ch.created_by === me.sub) return true;
+    try { return nick && (JSON.parse(ch.proposed_json || '{}')._contributors || []).indexOf(nick) >= 0; } catch (e) { return false; }
+  }).map(function (ch) {
+    var v = V.find('uuid', ch.venue_uuid);
+    return { changeId: ch.uuid, kind: ch.kind, status: ch.status, reason: ch.decision_reason || '', infoNote: ch.info_note || '', infoAt: ch.info_at || '',
+      createdAt: ch.created_at, decidedAt: ch.decided_at || '', venue: v ? { uuid: v.uuid, name: v.name_th || v.name_en, master_id: v.master_id, region: v.region, approval_status: v.approval_status } : null };
+  }).sort(function (a, z) { return String(z.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 50);
+  return { items: items, needsInfo: items.filter(function (x) { return x.status === 'needs_info'; }).length };
 }
 
 /** Insert/update/deactivate venue tasks; add new names to the catalog. */
@@ -792,7 +1007,8 @@ function saveTasks_(venue, tasks, me, now) {
 function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
   var Ch = new Tbl('DB', 'Changes');
   var open = venue.pending_change ? Ch.find('uuid', venue.pending_change) : null;
-  if (open && ['pending', 'failed'].indexOf(open.status) >= 0) {
+  if (open && ['pending', 'failed', 'needs_info'].indexOf(open.status) >= 0) {
+    var wasInfo = open.status === 'needs_info';
     var p = JSON.parse(open.proposed_json || '{}'), bs = JSON.parse(open.base_json || '{}');
     Object.keys(proposed).forEach(function (k) {
       if (/_add$/.test(k) && Array.isArray(proposed[k]) && Array.isArray(p[k])) p[k] = p[k].concat(proposed[k].filter(function (x) { return p[k].indexOf(x) < 0; }));
@@ -802,8 +1018,8 @@ function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
     });
     p._contributors = (p._contributors || []).concat([me.nickname || me.sub]).filter(function (x, i, a) { return a.indexOf(x) === i; });
     Ch.update(open, { proposed_json: JSON.stringify(p), base_json: JSON.stringify(bs), status: 'pending', error: '', version: (Number(open.version) || 1) + 1 });
-    audit_(me.sub, 'change.merge', 'change', open.uuid, null, proposed, 'ok');
-    return open.uuid;
+    audit_(me.sub, wasInfo ? 'change.resubmit' : 'change.merge', 'change', open.uuid, null, proposed, 'ok');
+    return { id: open.uuid, reopened: wasInfo };
   }
   proposed._contributors = [me.nickname || me.sub];
   var ch = Ch.insert({
@@ -812,7 +1028,7 @@ function upsertChange_(venue, isNew, proposed, base, me, now, submissionId) {
     target_master_id: '', target_tab: '', attempts: 0, error: '', created_by: me.sub, created_at: now, decided_by: '', decided_at: '', version: 1
   });
   audit_(me.sub, 'change.create', 'change', ch.uuid, null, proposed, 'ok');
-  return ch.uuid;
+  return { id: ch.uuid, reopened: false };
 }
 /**
  * Master.gs — read/write the Leads master by header name.
@@ -956,7 +1172,7 @@ function contributorsMap_() {
 function listReview_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.VENUE_APPROVER });
   var c = cfg_();
-  var open = new Tbl('DB', 'Changes').filter(function (x) { return ['pending', 'failed', 'approving'].indexOf(x.status) >= 0; });
+  var open = new Tbl('DB', 'Changes').filter(function (x) { return ['pending', 'failed', 'approving', 'needs_info'].indexOf(x.status) >= 0; });
   var V = new Tbl('DB', 'Venues'), T = new Tbl('DB', 'VenueTasks');
   var names = contributorsMap_();
   var tabs = null, masterErr = '';
@@ -972,7 +1188,7 @@ function listReview_(b) {
     return {
       changeId: ch.uuid, kind: ch.kind, status: ch.status, error: ch.error, createdAt: ch.created_at, by: names[ch.created_by] || '',
       contributors: p._contributors || [], venue: v ? venueOut_(v) : null, proposed: p, base: base, current: current, conflicts: conflicts,
-      version: Number(ch.version) || 1,
+      version: Number(ch.version) || 1, infoNote: ch.info_note || '', infoAt: ch.info_at || '',
       tasks: v ? T.filter(function (t) { return t.venue_uuid === v.uuid && String(t.active) !== 'FALSE'; })
         .map(function (t) { return { project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot }; }) : [],
       duplicates: v && ch.kind === 'new' ? CORE.duplicateCandidates(venueOut_(v), V.filter(function (x) { return x.approval_status === 'approved'; }).map(venueOut_), c.duplicateRadiusM || 150) : []
@@ -993,7 +1209,7 @@ function changeConflicts_(p, base, current) {
   return out;
 }
 
-/** body: { submissionId, changeId, decision:'approve'|'reject', reason?, opStatus?, overwrite? } */
+/** body: { submissionId, changeId, decision:'approve'|'reject'|'needs_info', reason?, opStatus?, overwrite? } */
 function decideChange_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.VENUE_APPROVER });
   checkSubmissionId_(b.submissionId);
@@ -1003,8 +1219,9 @@ function decideChange_(b) {
   if (b.opStatus && c.statuses.indexOf(b.opStatus) < 0) throw new AppError('invalid', 'Unknown status');
   var reason = CORE.clean(b.reason, 300);
   if (b.decision === 'reject' && !reason) throw new AppError('invalid', 'A reason is required to reject');
+  if (b.decision === 'needs_info' && !reason) throw new AppError('invalid', 'Say what information is needed');
 
-  return withLock_(function () {
+  var out = withLock_(function () {
     var Ch = new Tbl('DB', 'Changes'), V = new Tbl('DB', 'Venues');
     var ch = Ch.find('uuid', CORE.clean(b.changeId, 40));
     if (!ch) throw new AppError('not_found', 'Change not found');
@@ -1020,7 +1237,11 @@ function decideChange_(b) {
     if (!v) throw new AppError('not_found', 'Venue not found');
     var now = CORE.nowIso(), result;
 
-    if (b.decision === 'reject') {
+    if (b.decision === 'needs_info') {   // back to the submitter; the venue stays pending
+      Ch.update(ch, { status: 'needs_info', info_note: reason, info_at: now, info_by: me.sub, version: (Number(ch.version) || 1) + 1 });
+      audit_(me.sub, 'change.needs_info', 'change', ch.uuid, null, { note: reason }, 'ok');
+      result = { ok: true, changeId: ch.uuid, status: 'needs_info' };
+    } else if (b.decision === 'reject') {
       Ch.update(ch, { status: 'rejected', decision_reason: reason, decided_by: me.sub, decided_at: now });
       V.update(v, ch.kind === 'new'
         ? { approval_status: 'rejected', pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 }
@@ -1037,11 +1258,20 @@ function decideChange_(b) {
         health_('last_approval_error', { at: now, change: ch.uuid, msg: String(err.message).slice(0, 300) });
         throw err;
       }
-    } else throw new AppError('invalid', 'decision must be approve or reject');
+    } else throw new AppError('invalid', 'decision must be approve, reject or needs_info');
 
     idemPut_(b.submissionId, me.sub, 'decideChange', result);
+    result._notify = { to: ch.created_by, name: v.name_th || v.name_en, masterId: result.masterId || v.master_id || '' };
     return result;
   }, 30000);
+  if (out._notify) {
+    var nt = out._notify; delete out._notify;
+    var msg = out.status === 'approved' ? '✅ อนุมัติแล้ว: ' + nt.name + (nt.masterId ? ' (' + nt.masterId + ')' : '')
+      : out.status === 'rejected' ? '❌ ไม่ได้รับอนุมัติ: ' + nt.name + ' — ' + reason
+      : out.status === 'needs_info' ? '📝 ขอข้อมูลเพิ่ม: ' + nt.name + ' — ' + reason + '\nเปิดแอป > แท็บ "ของฉัน" เพื่อแก้ไขและส่งใหม่' : '';
+    if (msg && nt.to && nt.to !== me.sub) notify_([nt.to], msg);
+  }
+  return out;
 }
 
 function approve_(ch, v, b, me, now, c, Ch, V) {
@@ -1150,6 +1380,7 @@ function finalizeNew_(ch, v, newId, tab, fields, me, now, Ch, V) {
  */
 
 function syncJob() {
+  tblReset_(true);
   var t0 = Date.now();
   try {
     var r = withLock_(function () { return syncMaster_(); }, 60000);
@@ -1474,6 +1705,7 @@ var SEED_CONFIG = {
 };
 
 function setup() {
+  tblReset_(true);
   var props = PropertiesService.getScriptProperties();
   ['MASTER_ID', 'LINE_CHANNEL_ID'].forEach(function (k) { if (!props.getProperty(k)) throw new Error('Set Script Property ' + k + ' first'); });
   ['DB', 'ADMIN'].forEach(function (which) {

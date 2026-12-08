@@ -12,7 +12,7 @@ function contributorsMap_() {
 function listReview_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.VENUE_APPROVER });
   var c = cfg_();
-  var open = new Tbl('DB', 'Changes').filter(function (x) { return ['pending', 'failed', 'approving'].indexOf(x.status) >= 0; });
+  var open = new Tbl('DB', 'Changes').filter(function (x) { return ['pending', 'failed', 'approving', 'needs_info'].indexOf(x.status) >= 0; });
   var V = new Tbl('DB', 'Venues'), T = new Tbl('DB', 'VenueTasks');
   var names = contributorsMap_();
   var tabs = null, masterErr = '';
@@ -28,7 +28,7 @@ function listReview_(b) {
     return {
       changeId: ch.uuid, kind: ch.kind, status: ch.status, error: ch.error, createdAt: ch.created_at, by: names[ch.created_by] || '',
       contributors: p._contributors || [], venue: v ? venueOut_(v) : null, proposed: p, base: base, current: current, conflicts: conflicts,
-      version: Number(ch.version) || 1,
+      version: Number(ch.version) || 1, infoNote: ch.info_note || '', infoAt: ch.info_at || '',
       tasks: v ? T.filter(function (t) { return t.venue_uuid === v.uuid && String(t.active) !== 'FALSE'; })
         .map(function (t) { return { project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot }; }) : [],
       duplicates: v && ch.kind === 'new' ? CORE.duplicateCandidates(venueOut_(v), V.filter(function (x) { return x.approval_status === 'approved'; }).map(venueOut_), c.duplicateRadiusM || 150) : []
@@ -49,7 +49,7 @@ function changeConflicts_(p, base, current) {
   return out;
 }
 
-/** body: { submissionId, changeId, decision:'approve'|'reject', reason?, opStatus?, overwrite? } */
+/** body: { submissionId, changeId, decision:'approve'|'reject'|'needs_info', reason?, opStatus?, overwrite? } */
 function decideChange_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.VENUE_APPROVER });
   checkSubmissionId_(b.submissionId);
@@ -59,8 +59,9 @@ function decideChange_(b) {
   if (b.opStatus && c.statuses.indexOf(b.opStatus) < 0) throw new AppError('invalid', 'Unknown status');
   var reason = CORE.clean(b.reason, 300);
   if (b.decision === 'reject' && !reason) throw new AppError('invalid', 'A reason is required to reject');
+  if (b.decision === 'needs_info' && !reason) throw new AppError('invalid', 'Say what information is needed');
 
-  return withLock_(function () {
+  var out = withLock_(function () {
     var Ch = new Tbl('DB', 'Changes'), V = new Tbl('DB', 'Venues');
     var ch = Ch.find('uuid', CORE.clean(b.changeId, 40));
     if (!ch) throw new AppError('not_found', 'Change not found');
@@ -76,7 +77,11 @@ function decideChange_(b) {
     if (!v) throw new AppError('not_found', 'Venue not found');
     var now = CORE.nowIso(), result;
 
-    if (b.decision === 'reject') {
+    if (b.decision === 'needs_info') {   // back to the submitter; the venue stays pending
+      Ch.update(ch, { status: 'needs_info', info_note: reason, info_at: now, info_by: me.sub, version: (Number(ch.version) || 1) + 1 });
+      audit_(me.sub, 'change.needs_info', 'change', ch.uuid, null, { note: reason }, 'ok');
+      result = { ok: true, changeId: ch.uuid, status: 'needs_info' };
+    } else if (b.decision === 'reject') {
       Ch.update(ch, { status: 'rejected', decision_reason: reason, decided_by: me.sub, decided_at: now });
       V.update(v, ch.kind === 'new'
         ? { approval_status: 'rejected', pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 }
@@ -93,11 +98,20 @@ function decideChange_(b) {
         health_('last_approval_error', { at: now, change: ch.uuid, msg: String(err.message).slice(0, 300) });
         throw err;
       }
-    } else throw new AppError('invalid', 'decision must be approve or reject');
+    } else throw new AppError('invalid', 'decision must be approve, reject or needs_info');
 
     idemPut_(b.submissionId, me.sub, 'decideChange', result);
+    result._notify = { to: ch.created_by, name: v.name_th || v.name_en, masterId: result.masterId || v.master_id || '' };
     return result;
   }, 30000);
+  if (out._notify) {
+    var nt = out._notify; delete out._notify;
+    var msg = out.status === 'approved' ? '✅ อนุมัติแล้ว: ' + nt.name + (nt.masterId ? ' (' + nt.masterId + ')' : '')
+      : out.status === 'rejected' ? '❌ ไม่ได้รับอนุมัติ: ' + nt.name + ' — ' + reason
+      : out.status === 'needs_info' ? '📝 ขอข้อมูลเพิ่ม: ' + nt.name + ' — ' + reason + '\nเปิดแอป > แท็บ "ของฉัน" เพื่อแก้ไขและส่งใหม่' : '';
+    if (msg && nt.to && nt.to !== me.sub) notify_([nt.to], msg);
+  }
+  return out;
 }
 
 function approve_(ch, v, b, me, now, c, Ch, V) {

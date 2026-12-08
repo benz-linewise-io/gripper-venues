@@ -15,8 +15,10 @@
     statuses: ['TBC', 'Shortlisted', 'OK to go in', 'Contract pending', 'Scheduled', 'Active', 'Filmed', 'Dropped'],
     environmentTypes: ['Real environment, real task', 'Real environment, staged task'], defaultStatus: 'TBC',
     regionMap: [['กรุงเทพมหานคร', 'Bangkok'], ['สมุทรสาคร', 'Samut Sakhon'], ['อุบลราชธานี', 'Ubon Ratchathani'], ['สกลนคร', 'Sakon Nakhon'], ['นนทบุรี', 'Nonthaburi'], ['เชียงใหม่', 'Chiang Mai'], ['ชลบุรี', 'Chonburi']].map(([th, en]) => ({ th, en })),
-    hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45
+    hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45,
+    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping']
   };
+  const photos = {};
   const V = (mid, th, en, region, projects, lat, lng, st, extra) => Object.assign({ uuid: id(), master_id: mid, name_th: th, name_en: en, region, projects, industry: 'Retail', environment_type: 'Real environment, real task', task_types: '', op_status: st, approval_status: mid ? 'approved' : 'pending_new', pending: !mid, lead: 'Demo', contact: 'คุณเอ 080-000-0000', address: '', maps_url: '', notes: '', lat, lng, gps_source: lat ? 'gps' : '', gps_accuracy_m: lat ? 9 : '', gps_verified: !!lat, in_master: true, version: 1 }, extra || {});
   const venues = [
     V('BKK-01', 'ร้านตัวอย่าง กล่องดี', 'Demo Box Shop', 'Bangkok', ['grape', 'guava'], 13.7466, 100.5101, 'Active'),
@@ -66,6 +68,11 @@
         case 'bootstrap': return { ok: true, me: me(), config: status === 'active' ? cfg : { projects: cfg.projects }, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
         case 'requestAccess': status = 'requested'; return { ok: true, status };
         case 'listVenues': return { ok: true, venues: venues.filter(v => v.approval_status !== 'rejected').map(out), tasks: tasks.slice(), catalog, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
+        case 'ping': return { ok: true };
+        case 'uploadPhoto': { if (!/^data:image\/jpeg;base64,/.test(b.data) && !/^[A-Za-z0-9+/=]+$/.test(b.data)) return { ok: false, code: 'invalid', message: 'not a jpeg' }; const pid = 'ph-' + b.submissionId; photos[pid] = b.data.replace(/^data:image\/jpeg;base64,/, ''); return { ok: true, photoId: pid }; }
+        case 'getPhoto': { const v = venues.find(x => x.uuid === b.venueUuid); return v && v.photo_id ? { ok: true, data: photos[v.photo_id] } : { ok: false, code: 'not_found', message: 'No photo' }; }
+        case 'setFollowUp': { const v = venues.find(x => x.uuid === b.venueUuid); v.follow_up_at = b.date; v.follow_up_note = b.date ? b.note : ''; return { ok: true, venue: out(v) }; }
+        case 'mySubmissions': { const items = changes.filter(c => (c.contributors || []).includes('Demo')).map(c => { const v = venues.find(x => x.uuid === c.venue_uuid); return { changeId: c.changeId, kind: c.kind, status: c.status, reason: c.reason || '', infoNote: c.infoNote || '', createdAt: c.createdAt, venue: v ? { uuid: v.uuid, name: v.name_th || v.name_en, master_id: v.master_id, region: v.region } : null }; }).reverse(); return { ok: true, items, needsInfo: items.filter(x => x.status === 'needs_info').length }; }
         case 'resolveLink': return { ok: true, coords: { lat: 13.7650, lng: 100.5380 }, state: 'ok' };
         case 'submissionStatus': return { ok: true, found: !!subs[b.submissionId], result: subs[b.submissionId] };
         case 'submitVenue': {
@@ -79,6 +86,7 @@
           }
           const isNew = !v;
           if (isNew) { v = V('', f.name_th, f.name_en, f.region, f.projects, null, null, f.op_status || 'TBC', { contact: f.contact, address: f.address, industry: f.industry, maps_url: f.maps_url, lead: 'Demo' }); venues.push(v); }
+          if (b.photoId) { v.photo_id = b.photoId; v.has_photo = true; }
           if (b.gps) Object.assign(v, { lat: b.gps.lat, lng: b.gps.lng, gps_source: b.gps.source, gps_accuracy_m: b.gps.accuracy, gps_verified: b.gps.source === 'gps' && b.gps.accuracy <= 100 });
           (b.tasks || []).forEach(t => {
             const ex = t.uuid && tasks.find(x => x.uuid === t.uuid);
@@ -87,14 +95,17 @@
             if (!catalog.find(c => norm(c.name) === norm(t.name))) catalog.push({ uuid: id(), task_type: t.task_type, name: t.name, projects: [t.project] });
           });
           v.version++; v.pending = true;
+          const open = changes.find(c => c.venue_uuid === v.uuid && ['pending', 'needs_info'].includes(c.status));
+          if (open) { open.status = 'pending'; const r = { ok: true, venue: out(v), changeId: open.changeId, isNew: false, changed: ['contact'], savedAt: now() }; subs[b.submissionId] = r; return r; }
           const ch = { changeId: id(), kind: isNew ? 'new' : 'update', status: 'pending', venue_uuid: v.uuid, createdAt: now(), contributors: ['Demo'], version: 1, proposed: isNew ? Object.assign({}, f) : { contact: f.contact }, base: {}, current: isNew ? null : { contact: v.contact }, conflicts: [] };
           changes.push(ch);
           const r = { ok: true, venue: out(v), changeId: ch.changeId, isNew, changed: isNew ? [] : ['contact'].concat(b.gps ? ['gps'] : []), savedAt: now() };
           subs[b.submissionId] = r; return r;
         }
-        case 'listReview': return { ok: true, statuses: cfg.statuses, items: changes.filter(c => c.status === 'pending').map(c => Object.assign({}, c, { venue: out(venues.find(v => v.uuid === c.venue_uuid)), tasks: tasks.filter(t => t.venue_uuid === c.venue_uuid), duplicates: [] })) };
+        case 'listReview': return { ok: true, statuses: cfg.statuses, items: changes.filter(c => ['pending', 'needs_info'].includes(c.status)).map(c => Object.assign({}, c, { venue: out(venues.find(v => v.uuid === c.venue_uuid)), tasks: tasks.filter(t => t.venue_uuid === c.venue_uuid), duplicates: [] })) };
         case 'decideChange': {
           const c = changes.find(x => x.changeId === b.changeId), v = venues.find(x => x.uuid === c.venue_uuid);
+          if (b.decision === 'needs_info') { c.status = 'needs_info'; c.infoNote = b.reason; c.infoAt = now(); return { ok: true, status: 'needs_info' }; }
           if (b.decision === 'reject') { c.status = 'rejected'; if (c.kind === 'new') v.approval_status = 'rejected'; v.pending = false; return { ok: true, status: 'rejected' }; }
           if (c.conflicts.length && !b.overwrite) return { ok: false, code: 'conflict', message: 'conflict', extra: { conflicts: c.conflicts } };
           c.status = 'approved'; v.pending = false;
