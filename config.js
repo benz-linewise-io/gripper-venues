@@ -2,7 +2,7 @@
 // the backend checks the LINE token and the staff registry on every call).
 window.GV_CONFIG = {
   CLIENT_VERSION: '0.1.1',
-  LIFF_ID: 'REPLACE_WITH_NEW_LIFF_ID',          // LINE Developers > channel 2011743278 > LIFF > new app
-  API_URL: 'REPLACE_WITH_APPS_SCRIPT_WEBAPP_URL', // Apps Script > Deploy > Web app URL (ends with /exec)
+  LIFF_ID: '2011743278-PUti1Jks',               // LINE Developers > channel 2011743278 > LIFF > Gripper Venues
+  API_URL: 'https://script.google.com/macros/s/AKfycbypLoyJd4j_DIbboU93b0PIWc9eoxwk6mcNF7AcwRphtjZGuY9URX5w-cCxgjYE_zGo/exec',
   REQUEST_TIMEOUT_MS: 30000
 };
