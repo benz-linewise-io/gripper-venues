@@ -124,7 +124,13 @@ with sync_playwright() as p:
     pg.click('[data-add="grape"]'); pg.select_option('select[data-k="task_type"]', 'Labelling'); pg.wait_for_timeout(150)
     pg.fill('input[data-k="name"]', 'Labelling cartons'); pg.dispatch_event('input[data-k="name"]', 'change')
     pg.click('button[data-k="posture"][data-val="sitting"]'); pg.click('button[data-k="movement"][data-val="stationary"]')
+    pg.fill('#c_name', 'คุณสมชาย (เจ้าของ)'); pg.fill('#c_phone', '12'); pg.fill('#c_line', 'somchai01')
     pg.click('#saveBtn'); pg.wait_for_timeout(300)
+    check(pg.locator('#c_phone.err').count() == 1 and pg.locator('#confirmSheet').count() == 0, 'bad phone number blocked')
+    pg.fill('#c_phone', '081-234-5678')
+    pg.click('#saveBtn'); pg.wait_for_timeout(300)
+    sheet0 = pg.inner_text('#confirmSheet') if pg.locator('#confirmSheet').count() else ''
+    check('คุณสมชาย (เจ้าของ) · Tel 081-234-5678 · LINE somchai01' in sheet0, 'contact name, phone and LINE ID in the message')
     sheet = pg.inner_text('#confirmSheet') if pg.locator('#confirmSheet').count() else ''
     check('อัตโนมัติ' in sheet and 'แก้ไขภายหลัง' in sheet, 'confirm sheet shows auto-post disclaimer')
     check('NEW VENUE' in sheet and 'ร้านทดสอบมือถือ' in sheet, 'confirm sheet previews the LINE message')
@@ -140,12 +146,12 @@ with sync_playwright() as p:
     pg.goto('https://app.local/index.html?mock=1&as=staff&client=1&p=grape&tour=0'); pg.wait_for_timeout(900)
     pg.locator('.vcard', has_text='Demo Pharmacy').first.click(); pg.wait_for_timeout(400)
     pg.click('#edit'); pg.wait_for_timeout(400)
-    pg.click('#detMore summary') if pg.is_hidden('#contact') else None
-    pg.fill('#contact', 'คุณดี 089-999-9999'); pg.dispatch_event('#contact', 'input')
+    check(pg.input_value('#c_name') == 'คุณเอ' and pg.input_value('#c_phone') == '080-000-0000', 'old contact text split into name and phone')
+    pg.fill('#c_name', 'คุณดี'); pg.fill('#c_phone', '089-999-9999'); pg.fill('#c_line', 'khundee')
     pg.evaluate("() => { const v = GV_MOCK._venues.find(x => x.name_en === 'Demo Pharmacy'); v.version = (v.version || 1) + 5; v.industry = 'Clinic'; }")
     save(pg)
     check('ยังอยู่ครบ' in pg.inner_text('#formMsg') and 'Clinic' in pg.inner_text('#formMsg'), 'conflict shows the other person\'s change')
-    check(pg.input_value('#contact') == 'คุณดี 089-999-9999', 'conflict keeps typed input')
+    check(pg.input_value('#c_phone') == '089-999-9999' and pg.input_value('#c_line') == 'khundee', 'conflict keeps typed input')
     save(pg)
     check('สำเร็จ' in pg.inner_text('main'), 'save works after conflict')
     # ---- app left open: sign-in about to expire -> renews and returns to the form with typed data ----
@@ -179,7 +185,9 @@ with sync_playwright() as p:
     shot(pg, '12_tour_step1')
     pg.click('#tour [data-tl="en"]'); pg.wait_for_timeout(200)
     check('Venues on the map' in pg.inner_text('#tour'), 'walkthrough switches language')
-    for _ in range(6):
+    for i in range(7):
+        if i == 1: shot(pg, '13_tour_filter')
+        if i == 5: check('Authorized staff review it' in pg.inner_text('#tour'), 'walkthrough says authorized personnel review')
         if pg.locator('#tNext').count(): pg.click('#tNext'); pg.wait_for_timeout(150)
     check(pg.locator('#tour').count() == 0, 'walkthrough closes')
     pg.reload(); pg.wait_for_timeout(900)

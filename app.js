@@ -150,7 +150,8 @@
       ['🔎 เลือกโปรเจกต์และจังหวัด', 'ใช้ตัวกรองด้านบนเพื่อเลือกโปรเจกต์ จังหวัด สถานะ หรือประเภทงานที่ต้องการ แผนที่จะแสดงสถานที่ตามที่เลือก', 'filter'],
       ['📍 บันทึกพิกัดเมื่อถึงสถานที่จริง', 'ไปที่แท็บ "เพิ่มสถานที่" กรอกชื่อสถานที่ แล้วกด "ใช้ตำแหน่งปัจจุบัน" เมื่อคุณอยู่ที่สถานที่นั้น', 'gps'],
       ['✋ ระบุงานที่สามารถถ่ายได้', 'กด "เพิ่มงาน" เลือกประเภทงาน ระบุชื่องาน แล้วเลือกว่าทำงานในท่ายืนหรือนั่ง และอยู่กับที่หรือเดินเคลื่อนที่', 'task'],
-      ['✅ บันทึกข้อมูลและแจ้งทีม', 'เมื่อบันทึกสำเร็จ ระบบจะส่งข้อมูลเข้ากลุ่ม LINE หากส่งอัตโนมัติไม่ได้ ให้กด "คัดลอกข้อความ" แล้วนำไปส่งในกลุ่ม ข้อมูลที่ต้องอนุมัติจะถูกส่งให้ผู้อนุมัติตรวจสอบ', 'line'],
+      ['✅ บันทึกข้อมูลและแจ้งทีม', 'เมื่อบันทึกสำเร็จ ระบบจะส่งข้อมูลเข้ากลุ่ม LINE หากส่งอัตโนมัติไม่ได้ ให้กด "คัดลอกข้อความ" แล้วนำไปส่งในกลุ่ม', 'line'],
+      ['🛡️ ผู้ได้รับมอบหมายเป็นผู้ตรวจสอบ', 'ข้อมูลที่ส่งจะได้รับการตรวจสอบและยืนยันความถูกต้องโดยผู้ที่ได้รับมอบหมายเท่านั้น คุณไม่ต้องตรวจสอบเอง เพียงกรอกข้อมูลให้ครบและถูกต้องที่สุด', 'check'],
       ['🌐 เปลี่ยนภาษาได้ตลอดเวลา', 'กดปุ่ม TH / EN ที่มุมขวาบนเพื่อเปลี่ยนภาษา หรือกดปุ่ม ? เพื่อดูวิธีใช้งานอีกครั้ง', 'lang']
     ],
     en: [
@@ -158,7 +159,8 @@
       ['🔎 Pick a project and province', 'Use the pills at the top to filter by project, province, status or task type. The map zooms to those venues.', 'filter'],
       ['📍 At the venue, save its location', 'Open "Add venue", type the name, then tap "Use my current location" while standing at the venue.', 'gps'],
       ['✋ Say what can be filmed', 'Add a task: pick the type, then standing/sitting and stationary/moving around.', 'task'],
-      ['✅ Save — we post it to the group', 'After saving, a summary goes to the LINE group and an approver reviews it. On a laptop, tap Copy message.', 'line'],
+      ['✅ Save — we post it to the group', 'After saving, a summary goes to the LINE group. If it cannot post automatically, tap Copy message and paste it in the group.', 'line'],
+      ['🛡️ Authorized staff review it', 'Everything you send is reviewed and validated by authorized personnel only. You do not need to check it yourself — just fill it in as completely and accurately as you can.', 'check'],
       ['🌐 Switch language any time', 'Use TH | EN at the top right. Tap ? to see this guide again.', 'lang']
     ]
   };
@@ -166,7 +168,8 @@
     const phone = inner => `<div class="phone"><div class="gbar"></div>${inner}</div>`;
     return ({
       map: `<div class="sc">${phone(`<div class="mapbox"><i class="pinA" style="left:20px;top:14px"></i><i class="pinA" style="left:60px;top:24px;animation-delay:.3s"></i><i class="pinA" style="left:88px;top:10px;animation-delay:.6s"></i></div><div class="card1"></div><div class="card2"></div><div class="card3"></div>`)}<span class="finger" style="left:58%;top:105px">👆</span></div>`,
-      filter: `<div class="sc"><div class="seg2" style="top:40px"><span class="blink">Grape</span><span>Bangkok</span><span>TBC</span></div><div class="seg2" style="top:90px"><span>Guava</span><span class="blink" style="animation-delay:1s">Ubon</span><span>Active</span></div><span class="finger" style="left:30%;top:52px">👆</span></div>`,
+      filter: `<div class="sc"><div class="seg2" style="top:40px"><span class="pickA">Grape</span><span>Bangkok</span><span>TBC</span></div><div class="seg2" style="top:90px"><span>Guava</span><span class="pickB">Ubon</span><span>Active</span></div><span class="finger fmove">👆</span></div>`,
+      check: `<div class="sc"><div class="bubble" style="opacity:.55">📍 NEW VENUE · Grape<br>Demo Box Shop</div><span class="big" style="top:74%;font-size:38px">🛡️</span></div>`,
       gps: `<div class="sc">${phone(`<div class="mapbox"></div>`)}<i class="gpsring"></i><i class="gpsring" style="animation-delay:.7s"></i><span class="big" style="font-size:34px;top:58%">📍</span></div>`,
       task: `<div class="sc"><div class="seg2" style="top:40px"><span class="blink">${S.lang === 'th' ? 'ยืน' : 'Standing'}</span><span>${S.lang === 'th' ? 'นั่ง' : 'Sitting'}</span></div><div class="seg2" style="top:92px"><span>${S.lang === 'th' ? 'อยู่กับที่' : 'Stationary'}</span><span class="blink" style="animation-delay:1s">${S.lang === 'th' ? 'เดินไปมา' : 'Moving'}</span></div></div>`,
       line: `<div class="sc"><div class="bubble">📍 NEW VENUE · Grape<br>Demo Box Shop<br>Tasks: Folding boxes (standing)<br>GPS ✅ ±8 m</div><span class="big" style="top:78%;font-size:30px">✅</span></div>`,
@@ -182,8 +185,7 @@
   function closeTour() { const d = $('tour'); if (d) d.remove(); ls.set('gv_tour_v1:' + S.sub, 1); }
   function drawTour() {
     const steps = TOUR[S.lang] || TOUR.th;
-    const extra = isRole('venue_approver') || isRole('user_approver');
-    const list = extra ? steps.slice(0, 5).concat([[S.lang === 'th' ? '📋 แท็บ "ตรวจ" สำหรับผู้อนุมัติ' : '📋 The Review tab (approvers)', S.lang === 'th' ? 'อนุมัติร้านใหม่ การแก้ไข และพนักงานใหม่ได้ที่นี่ ตัวเลขสีแดงคือจำนวนที่รอ' : 'Approve new venues, edits and new staff here. The red number shows what is waiting.', 'line']]).concat(steps.slice(5)) : steps;
+    const list = steps;
     const s = list[Math.min(tourStep, list.length - 1)], last = tourStep >= list.length - 1;
     $('tour').innerHTML = `<div class="sheet"><div class="langrow"><div class="lang">${['th', 'en'].map(l => `<button type="button" data-tl="${l}" class="${S.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
       <div class="stage">${scene(s[2])}</div><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p>
@@ -438,10 +440,12 @@
     tasks.forEach(tk => (byP[tk.project] = byP[tk.project] || []).push(tk));
     const dirUrl = hasGps(v) ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : (v.maps_url || '');
     const gpsTxt = !hasGps(v) ? t('noGps') : (v.gps_verified ? '✅ ' + t('verified') + (v.gps_accuracy_m ? ' ±' + v.gps_accuracy_m + ' ' + t('m') : '') : '⚠ ' + t('unverified'));
+    const contactRow = c => { if (!c) return ''; const o = splitContact(c); const tel = o.phone.replace(/[\s-]/g, '');
+      return `<div><span class="k">${esc(t('contact'))}:</span> ${esc(o.name)}${o.phone ? ` · 📞 <a href="tel:${esc(tel)}">${esc(o.phone)}</a>` : ''}${o.line ? ` · LINE ${esc(o.line)}` : ''}</div>`; };
     const row = (k, val) => val ? `<div><span class="k">${esc(k)}:</span> ${esc(val)}</div>` : '';
     return `<div class="vbody">
       <div>${projTags(v)} ${statusTags(v)}</div>
-      ${row(t('region'), v.region)}${row(t('industry'), v.industry)}${row(t('contact'), v.contact)}${row(t('address'), v.address)}
+      ${row(t('region'), v.region)}${row(t('industry'), v.industry)}${contactRow(v.contact)}${row(t('address'), v.address)}
       <div><span class="k">GPS:</span> ${esc(gpsTxt)}</div>
       ${v.notes ? `<div style="white-space:pre-wrap"><span class="k">${esc(t('notes'))}:</span> ${esc(v.notes)}</div>` : ''}
       <div><span class="k">${esc(t('tasks'))}:</span> ${Object.keys(byP).length ? Object.keys(byP).map(p => `<div><span class="tag ${p}">${esc(projLabel(p))}</span><ul class="tasklist">${byP[p].map(tk => `<li>${esc(tk.task_type)}: ${esc(tk.name)} <span class="muted">(${esc(t(tk.posture))}, ${esc(t(tk.movement))}${tk.spot ? ', ' + esc(tk.spot) : ''})</span></li>`).join('')}</ul></div>`).join('') : `<span class="muted">${esc(t('noTasks'))}${v.task_types ? ' · ' + esc(v.task_types) : ''}</span>`}</div>
@@ -527,6 +531,7 @@
     const allOn = myP.length > 1 && myP.every(p => f.projects.includes(p));
     const err = k => E.errors[k] ? ' err' : '';
     const industries = [...new Set(S.venues.map(v => v.industry).filter(Boolean))].sort();
+    const ct = splitContact(f.contact);
     const sec = (n, txt) => `<div class="small" style="font-weight:800;color:var(--g-dk);margin:2px 0 4px">${n} · ${esc(txt)}</div>`;
     m.innerHTML = `<div class="formwrap">
       ${target ? `<div class="card small"><b>${esc(target.master_id || t('pending'))}</b> · ${esc(vName(target))}</div>` : ''}
@@ -547,10 +552,15 @@
         <div class="small muted" style="margin-top:8px">${esc(t('orPick'))}</div><div id="mini" class="mini"></div></details>
       </div>
       <div class="card" style="padding-bottom:4px">${sec(3, t('tasks'))}<div id="taskSecs"></div></div>
-      <div class="card">${sec(4, t('secMore'))}
+      <div class="card">${sec(4, t('secContact'))}
+      <label class="f" for="c_name">${esc(t('cName'))}</label><input class="in" id="c_name" maxlength="60" autocomplete="off" placeholder="${esc(t('cNamePh'))}" value="${esc(ct.name)}">
+      <label class="f" for="c_phone">${esc(t('cPhone'))}</label><input class="in${err('c_phone')}" id="c_phone" maxlength="20" type="tel" inputmode="tel" autocomplete="off" placeholder="${esc(t('cPhonePh'))}" value="${esc(ct.phone)}">
+      ${E.errors.c_phone ? `<div class="errtxt">${esc(t('cPhoneBad'))}</div>` : ''}
+      <label class="f" for="c_line">${esc(t('cLine'))}</label><input class="in" id="c_line" maxlength="40" autocapitalize="off" autocomplete="off" placeholder="${esc(t('cLinePh'))}" value="${esc(ct.line)}">
+      </div>
+      <div class="card">${sec(5, t('secMore'))}
       <details id="detMore" ${E.showMore || target ? 'open' : ''}><summary class="small" style="font-weight:700;cursor:pointer">${esc(t('showMore'))}</summary>
       <label class="f" for="name_en">${esc(t('nameEn'))}</label><input class="in" id="name_en" maxlength="120" value="${esc(f.name_en)}">
-      <label class="f" for="contact">${esc(t('contact'))}</label><input class="in" id="contact" maxlength="160" placeholder="${esc(t('contactPh'))}" value="${esc(f.contact)}">
       <label class="f" for="op_status">${esc(t('statusLbl'))}</label><select class="in" id="op_status">${(S.config.statuses || []).map(x => `<option ${f.op_status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <label class="f" for="industry">${esc(t('industry'))}</label><input class="in" id="industry" list="dlInd" maxlength="80" value="${esc(f.industry)}"><datalist id="dlInd">${industries.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <label class="f" for="environment_type">${esc(t('envType'))}</label><select class="in" id="environment_type"><option value="">${esc(t('envNone'))}</option>${(S.config.environmentTypes || []).map(x => `<option ${f.environment_type === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -561,7 +571,8 @@
     $('locMore').ontoggle = () => { E.showLoc = $('locMore').open; if (E.showLoc) drawMini(); };
     $('detMore').ontoggle = () => { E.showMore = $('detMore').open; };
     if ($('discard')) $('discard').onclick = () => { ls.del(draftKey(E.venueUuid)); S.draftNote = false; S.edit = null; renderForm(); };
-    ['name_th', 'name_en', 'industry', 'contact', 'address', 'notes', 'region', 'environment_type', 'op_status'].forEach(id => $(id).oninput = $(id).onchange = e => { f[id] = e.target.value; if (id === 'region') ls.set('gv_region', f.region); saveDraftSoon(); });
+    ['c_name', 'c_phone', 'c_line'].forEach(id => $(id).oninput = $(id).onchange = () => { f.contact = joinContact({ name: $('c_name').value, phone: $('c_phone').value, line: $('c_line').value }); saveDraftSoon(); });
+    ['name_th', 'name_en', 'industry', 'address', 'notes', 'region', 'environment_type', 'op_status'].forEach(id => $(id).oninput = $(id).onchange = e => { f[id] = e.target.value; if (id === 'region') ls.set('gv_region', f.region); saveDraftSoon(); });
     $('maps_url').onchange = onMapsUrl;
     document.querySelectorAll('#pChips .chip').forEach(c => c.onclick = () => {
       if (c.dataset.p === '__all') f.projects = allOn ? [] : myP.slice();
@@ -646,12 +657,31 @@
       <div class="grid2"><div><label class="f small">${esc(t('posture'))} *</label>${seg('posture', ['standing', 'sitting'])}</div><div><label class="f small">${esc(t('movement'))} *</label>${seg('movement', ['stationary', 'ambulatory'])}</div></div>
       <label class="f small">${esc(t('spot'))}</label><input class="in" list="dlSpot${i}" maxlength="80" placeholder="${esc(t('spotPh'))}" data-i="${i}" data-k="spot" value="${esc(tk.spot)}"><datalist id="dlSpot${i}">${spots.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
   }
+  // Venue contact person: stored in the master's single "Venue contact" column as "Name · Tel 08x · LINE id"
+  const PHONE_RE = /(\+?\d[\d\s-]{7,}\d)/;
+  function splitContact(c) {
+    const o = { name: '', phone: '', line: '' }; c = String(c || '').trim(); if (!c) return o;
+    const rest = []; let m2;
+    c.split(/\s*·\s*/).forEach(p => {
+      let m;
+      if ((m = p.match(/^(?:tel|โทร)[:.]?\s*(.+)$/i))) o.phone = m[1].trim();
+      else if ((m = p.match(/^line(?:\s*id)?[:.]?\s*(.+)$/i))) o.line = m[1].trim();
+      else rest.push(p);
+    });
+    let name = rest.join(' ');
+    if (!o.phone && (m2 = name.match(PHONE_RE))) { o.phone = m2[1].trim(); name = name.replace(m2[1], ''); }
+    o.name = name.replace(/\s{2,}/g, ' ').replace(/[\s,/|-]+$/, '').trim();
+    return o;
+  }
+  const joinContact = o => [o.name, o.phone && 'Tel ' + o.phone, o.line && 'LINE ' + o.line].map(x => (x || '').trim()).filter(Boolean).join(' · ');
+  const phoneOk = p => { const d = String(p || '').replace(/[\s-]/g, ''); return !d || /^0\d{8,9}$/.test(d) || /^\+\d{9,13}$/.test(d); };
   function validateForm() {
     const E = S.edit, f = E.f, er = {};
     if (!f.name_th.trim() && !f.name_en.trim()) er.name_th = 1;
     if (!f.projects.length) er.projects = 1;
     if (!f.region) er.region = 1;
     if (f.maps_url && !/^https:\/\/\S+$/i.test(f.maps_url)) er.maps_url = 1;
+    if (f.contact !== (E.base || {}).contact && !phoneOk(splitContact(f.contact).phone)) er.c_phone = 1;   // only check what was typed
     const seen = {};
     E.tasks.forEach((tk, i) => {
       if (tk.remove || !f.projects.includes(tk.project)) return;
