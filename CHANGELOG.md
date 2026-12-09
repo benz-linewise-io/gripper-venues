@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1 — 2026-12-09
+- Review decisions post to the LINE chat, like submissions: ✅ APPROVED / 📝 MORE INFO NEEDED (with the note and where to fix it) / ❌ NOT APPROVED (with the reason), tagging the sender by nickname. Posted automatically when the reviewer opened the app from the group; on a laptop the message is shown with a Copy button.
+
 ## 0.2.0 — 2026-12-09 (frontend + backend)
 - **Duplicate check by phone number**: a new venue whose contact phone matches an existing venue is flagged ("same phone number"). Duplicate reasons are shown in plain Thai/English.
 - **Storefront photo (optional)**: taken in the form, shrunk on the phone (≤1024 px JPEG), uploaded to a private Drive folder ("Gripper Venues photos"), viewable on the venue card and the review card. The LINE message says a photo is in the app.
