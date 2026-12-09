@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 — 2026-12-09
+- Fix: approving staff left the card in "waiting" with the approve button still showing. The list now redraws: the person moves to Active and a clear "✅ อนุมัติ <name> แล้ว · สิทธิ์: …" message shows.
+- Role tick-boxes in plain Thai (อนุมัติสถานที่ / อนุมัติพนักงาน / แอดมิน (ทุกสิทธิ์)) with a hint; giving admin asks for confirmation.
+
 ## 0.2.1 — 2026-12-09
 - Review decisions post to the LINE chat, like submissions: ✅ APPROVED / 📝 MORE INFO NEEDED (with the note and where to fix it) / ❌ NOT APPROVED (with the reason), tagging the sender by nickname. Posted automatically when the reviewer opened the app from the group; on a laptop the message is shown with a Copy button.
 

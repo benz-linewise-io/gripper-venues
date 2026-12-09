@@ -954,8 +954,12 @@
     const m = $('main');
     m.innerHTML = `<div class="revwrap"><div class="center pad muted">${esc(t('loading'))}</div></div>`;
     await countReview();
+    drawReview();
+  }
+  function drawReview(flash) {
+    const m = $('main'), y = window.scrollY;
     const items = (S.review && S.review.items) || [], users = S.users || [];
-    let html = '<div class="revwrap">';
+    let html = '<div class="revwrap">' + (flash ? `<div class="banner ok" style="margin:8px">${esc(flash)}</div>` : '');
     if (isRole('venue_approver')) {
       const open = items.filter(i => i.status !== 'needs_info'), waiting = items.filter(i => i.status === 'needs_info');
       html += `<h3 class="sec">${esc(t('revVenues'))} (${open.length})</h3>`;
@@ -970,6 +974,7 @@
     }
     m.innerHTML = html + '</div>';
     bindReview();
+    if (flash) window.scrollTo(0, y);
   }
   function fieldVal(k, v) { if (Array.isArray(v)) return v.map(x => k === 'projects' ? projLabel(x) : x).join(', '); if (k === 'projects') return String(v || '').split(',').filter(Boolean).map(projLabel).join(', '); return v == null ? '' : String(v); }
   function revCard(it) {
@@ -1056,21 +1061,25 @@
         const act = btn.dataset.uact;
         if (act === 'disable' && !confirm(t('confirmDisable', u.nickname))) return;
         const roles = card.querySelector('[data-roles]') ? [...card.querySelectorAll('[data-role]:checked')].map(c => c.dataset.role) : undefined;
+        if (roles && roles.includes('admin') && !String(u.roles).includes('admin') && !confirm(t('adminConfirm', u.nickname))) return;
         btn.disabled = true;
         const r = await api('decideUser', { submissionId: uuid(), lineUserId: id, userAction: act, roles });
         btn.disabled = false;
-        extra.innerHTML = r.ok ? `<div class="banner ok">✓ ${esc(r.user.status)}</div>` : `<div class="badbox">${esc(errText(r))}</div>`;
-        if (r.ok) countReview();
+        if (!r.ok) { extra.innerHTML = `<div class="badbox">${esc(errText(r))}</div>`; return; }
+        Object.assign(u, r.user);
+        const msg = act === 'disable' ? t('userDisabledMsg', u.nickname) : act === 'update' ? t('userUpdatedMsg', u.nickname, roleText(u.roles)) : t('userApprovedMsg', u.nickname, roleText(u.roles));
+        drawReview(msg); countReview();
       });
     });
   }
+  const roleText = roles => String(roles || '').split(',').map(x => x.trim()).filter(Boolean).map(x => t('role_' + x)).join(', ');
   function userCard(u) {
     const admin = isRole('admin') && S.me.roles.includes('admin');
     return `<div class="card" data-user="${esc(u.line_user_id)}"><div class="row"><b>${esc(u.nickname)}</b><span class="small muted">LINE: ${esc(u.display_name)}</span>
       <span class="tag ${u.status === 'active' ? 'ok' : u.status === 'disabled' ? 'bad' : 'pending'}">${esc(t(u.status === 'active' ? 'staffActive' : u.status === 'disabled' ? 'staffDisabled' : 'staffReq'))}</span></div>
-      <div class="small muted">${esc(t('roles'))}: ${esc(u.roles)} · ${esc(t('lastSeen'))}: ${esc(fmtTime(u.last_seen_at))}</div>
+      <div class="small muted">${esc(t('roles'))}: ${esc(roleText(u.roles))} · ${esc(t('lastSeen'))}: ${esc(fmtTime(u.last_seen_at))}</div>
 
-      ${admin ? `<div class="row small" data-roles style="margin-top:6px">${['venue_approver', 'user_approver', 'admin'].map(r => `<label><input type="checkbox" data-role="${r}" ${String(u.roles).includes(r) ? 'checked' : ''}> ${r}</label>`).join('')}<input type="checkbox" data-role="staff" checked class="hide"></div>` : ''}
+      ${admin ? `<div class="row small" data-roles style="margin-top:6px">${['venue_approver', 'user_approver', 'admin'].map(r => `<label><input type="checkbox" data-role="${r}" ${String(u.roles).includes(r) ? 'checked' : ''}> ${esc(t('role_' + r))}</label>`).join('')}<div class="small muted" style="width:100%">${esc(t('roleHint'))}</div><input type="checkbox" data-role="staff" checked class="hide"></div>` : ''}
       <div class="revbtns">${u.status === 'active' ? `<button class="btn" data-uact="update">${esc(t('save'))}</button><button class="btn danger" data-uact="disable">${esc(t('disable'))}</button>`
         : u.status === 'disabled' ? `<button class="btn" data-uact="reactivate">${esc(t('reactivate'))}</button>`
         : `<button class="btn primary" data-uact="approve">✓ ${esc(t('activate'))}</button><button class="btn danger" data-uact="disable">✕ ${esc(t('disable'))}</button>`}</div><div data-extra></div></div>`;
