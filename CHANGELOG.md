@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.3 (frontend + backend 0.2.2) — 2026-12-09
+- 🔄 รีเฟรช button on the map: asks the server to re-read the Leads master now (new rows, new Google Maps links) instead of waiting for the 15-minute sync, then reloads. Any active user; throttled to once a minute for non-admins.
+
 ## 0.2.2 — 2026-12-09
 - Fix: approving staff left the card in "waiting" with the approve button still showing. The list now redraws: the person moves to Active and a clear "✅ อนุมัติ <name> แล้ว · สิทธิ์: …" message shows.
 - Role tick-boxes in plain Thai (อนุมัติสถานที่ / อนุมัติพนักงาน / แอดมิน (ทุกสิทธิ์)) with a hint; giving admin asks for confirmation.

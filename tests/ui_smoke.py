@@ -167,6 +167,11 @@ with sync_playwright() as p:
     check(pg.input_value('#c_phone') == '089-999-9999' and pg.input_value('#c_line') == 'khundee', 'conflict keeps typed input')
     save(pg)
     check('สำเร็จ' in pg.inner_text('main'), 'save works after conflict')
+    # ---- refresh button pulls the latest from the master ----
+    pg = page(b, 390, 844, 'mock=1&as=staff&client=1&p=grape&tour=0', mobile=True)
+    pg.evaluate("() => { GV_MOCK._venues[0].name_en = 'Refreshed Name'; }")
+    pg.click('#refreshBtn'); pg.wait_for_timeout(1500)
+    check(pg.evaluate("() => window.__synced") == 1 and 'Refreshed Name' in pg.inner_text('#list') and 'อัปเดตข้อมูลล่าสุด' in pg.inner_text('#banner'), 'refresh button syncs and reloads the list')
     # ---- 0.2: photo, my submissions, ask-for-info loop, follow-up, call buttons (admin = staff + approver) ----
     pg = page(b, 390, 844, 'mock=1&client=1&p=grape&tour=0', mobile=True)
     check(pg.locator('#tabsMob a[data-v="mine"]').count() == 1, 'Mine tab shown')

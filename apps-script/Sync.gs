@@ -24,8 +24,12 @@ function syncJob() {
   } catch (e2) { }
 }
 
+/** Refresh button: anyone active can pull the latest from the Leads master. At most once a minute for non-admins. */
 function syncNowApi_(b) {
-  var me = caller_(b.idToken, { needActive: true, role: ROLES.ADMIN });
+  var me = caller_(b.idToken, { needActive: true });
+  var cache = CacheService.getScriptCache();
+  if (!hasRole_(me, ROLES.ADMIN) && cache.get('sync_recent')) return { skipped: true, health: healthAll_() };
+  cache.put('sync_recent', '1', 60);
   syncJob();
   audit_(me.sub, 'sync.manual', 'system', '', null, null, 'ok');
   return { health: healthAll_() };

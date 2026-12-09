@@ -354,6 +354,14 @@ t('0.2.1: a new access request alerts staff approvers once', () => {
   delete env.props.LINE_MSG_TOKEN;
 });
 
+t('0.2.2: refresh button: any active user can sync, throttled to once a minute', () => {
+  ctx.CacheService.getScriptCache().remove('sync_recent');
+  const a = call({ action: 'syncNow', idToken: STAFF2 });
+  assert.ok(a.ok && !a.skipped, JSON.stringify(a));
+  const b2 = call({ action: 'syncNow', idToken: STAFF2 });
+  assert.ok(b2.ok && b2.skipped, 'second sync within a minute is skipped');
+});
+
 t('0.2: new columns are added to an existing DB automatically', () => {
   const db = env.books[env.props.DB_ID], sh = db.getSheetByName('Venues');
   const cols = ctx.SCHEMA.DB.Venues, at = cols.indexOf('photo_id') + 1;
