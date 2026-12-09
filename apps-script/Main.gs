@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.2.2';
+var APP_VERSION = '0.2.3';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -23,7 +23,8 @@ var ACTIONS = {
   uploadPhoto: function (b) { return uploadPhoto_(b); },
   getPhoto: function (b) { return getPhoto_(b); },
   setFollowUp: function (b) { return setFollowUp_(b); },
-  mySubmissions: function (b) { return mySubmissions_(b); }
+  mySubmissions: function (b) { return mySubmissions_(b); },
+  decideUsers: function (b) { return decideUsers_(b); }
 };
 var MAX_BODY = { uploadPhoto: 1500000 };
 
@@ -90,7 +91,7 @@ function bootstrap_(b) {
   }
   var h = healthAll_();
   return {
-    me: { status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
+    me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
     config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },
     sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '', staleAfterMin: c.staleAfterMin || 45 }
   };
@@ -100,7 +101,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 

@@ -362,6 +362,22 @@ t('0.2.2: refresh button: any active user can sync, throttled to once a minute',
   assert.ok(b2.ok && b2.skipped, 'second sync within a minute is skipped');
 });
 
+t('0.2.3: bulk staff save; cannot remove own admin; last admin protected', () => {
+  const A = user('tk-bulk-a', 'Ubulk_a', 'A'), Bq = user('tk-bulk-b', 'Ubulk_b', 'B');
+  call({ action: 'requestAccess', idToken: A, nickname: 'A' }); call({ action: 'requestAccess', idToken: Bq, nickname: 'B' });
+  const r = call({ action: 'decideUsers', idToken: ADMIN1, submissionId: uuid(), items: [
+    { lineUserId: 'Ubulk_a', userAction: 'approve', roles: ['user_approver'] },
+    { lineUserId: 'Ubulk_b', userAction: 'approve', roles: [] },
+    { lineUserId: 'nobody', userAction: 'approve' }] });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.strictEqual(r.saved, 2);
+  assert.strictEqual(r.results[0].user.roles, 'user_approver,staff');
+  assert.strictEqual(r.results[2].code, 'not_found');
+  const self = call({ action: 'decideUsers', idToken: ADMIN1, submissionId: uuid(), items: [{ lineUserId: 'Uadmin1', userAction: 'update', roles: ['user_approver'] }] });
+  assert.strictEqual(self.results[0].ok, false);
+  assert.ok(/own admin/.test(self.results[0].message));
+});
+
 t('0.2: new columns are added to an existing DB automatically', () => {
   const db = env.books[env.props.DB_ID], sh = db.getSheetByName('Venues');
   const cols = ctx.SCHEMA.DB.Venues, at = cols.indexOf('photo_id') + 1;
@@ -386,7 +402,7 @@ t('save is lean on sheet calls', () => {
 
 t('no tokens stored anywhere', () => {
   const dump = JSON.stringify(Object.values(env.books).map(b => b.sheets.map(s => s.cells)));
-  ['tk-admin1', 'tk-staff1', 'tk-staff2', 'tk-approver1', 'tk-super1', 'tk-new3', 'test-token'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
+  ['tk-admin1', 'tk-staff1', 'tk-staff2', 'tk-approver1', 'tk-super1', 'tk-new3', 'tk-bulk-a', 'tk-bulk-b', 'test-token'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
   assert.strictEqual(env.errors.filter(e => /tk-/.test(e)).length, 0);
 });
 
