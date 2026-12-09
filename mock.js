@@ -114,7 +114,7 @@
           return { ok: true, status: 'approved', masterId: v.master_id };
         }
         case 'listUsers': return { ok: true, users: users.slice() };
-        case 'decideUser': { const u = users.find(x => x.line_user_id === b.lineUserId); u.status = b.userAction === 'disable' ? 'disabled' : 'active'; if (b.projects) u.projects = b.projects.join(','); return { ok: true, user: u }; }
+        case 'decideUser': { const u = users.find(x => x.line_user_id === b.lineUserId); u.status = b.userAction === 'disable' ? 'disabled' : 'active'; if (b.projects) u.projects = b.projects.join(','); if (b.roles) u.roles = b.roles.join(','); return { ok: true, user: Object.assign({}, u) }; }
         default: return { ok: false, code: 'bad_request' };
       }
     }
