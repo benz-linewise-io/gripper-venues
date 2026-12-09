@@ -95,6 +95,7 @@ with sync_playwright() as p:
     check(upd.locator('[data-ow]').count() == 1, 'conflict needs explicit overwrite')
     upd.locator('[data-ow]').click(); pg.wait_for_timeout(600)
     check('อนุมัติเรียบร้อยแล้ว' in upd.inner_text(), 'overwrite approve ok')
+    check('APPROVED' in upd.inner_text() and '@Demo B' in upd.inner_text() and upd.locator('[data-copy]').count() == 1, 'laptop: approval message ready to copy for the group')
     new = pg.locator('[data-card]').first
     new.locator('[data-act="reject"]').click(); new.locator('[data-rj]').click(); pg.wait_for_timeout(200)
     check(new.locator('[data-reason].err').count() == 1, 'reject needs reason')
@@ -190,6 +191,8 @@ with sync_playwright() as p:
     check(card.locator('[data-reason].err').count() == 1, 'ask-for-info needs a note')
     card.locator('[data-reason]').fill('ขอรูปป้ายร้านให้ชัดขึ้น'); card.locator('[data-ia]').click(); pg.wait_for_timeout(1500)
     check('ส่งคำขอข้อมูล' in card.inner_text(), 'ask-for-info sent')
+    posted = pg.evaluate("() => (window.__posted || []).slice(-1)[0] || ''")
+    check('MORE INFO NEEDED' in posted and 'ขอรูปป้ายร้านให้ชัดขึ้น' in posted and '@Demo' in posted, 'ask-for-info posted to the LINE chat with the note and a tag')
     shot(pg, '14_review_askinfo')
     # staff sees it under Mine with a badge, fixes and resends
     pg.wait_for_timeout(600)

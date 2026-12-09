@@ -898,6 +898,30 @@
     catch (e) { note.textContent = t('notPosted'); $('repost') && $('repost').classList.remove('hide'); }
   }
 
+  /** Post any text to the chat the app was opened from; otherwise (laptop / no chat) offer a copy button. */
+  async function sendToChat(text, box) {
+    const copyUi = note => {
+      box.innerHTML = `<div class="small muted">${esc(note)}</div><pre class="msg">${esc(text)}</pre><button type="button" class="btn" data-copy>📋 ${esc(t('copy'))}</button>`;
+      box.querySelector('[data-copy]').onclick = async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = t('copied'); } catch (x) { } };
+    };
+    if (!canPost()) { copyUi(t('notPosted')); return false; }
+    box.innerHTML = `<div class="small muted">${esc(t('busyPosting'))}</div>`;
+    try { await Promise.race([LF().sendMessages([{ type: 'text', text: text.slice(0, 4900) }]), sleep(12000).then(() => { throw new Error('timeout'); })]); box.innerHTML = `<div class="small">✅ ${esc(t('postedLine'))}</div>`; return true; }
+    catch (e) { copyUi(t('notPosted')); return false; }
+  }
+  /** Message for the group after a review decision, in the same style as the submission message. */
+  function decisionMessage(it, decision, r, more) {
+    const v = it.venue || {}, p = it.proposed || {}, name = vName(Object.assign({}, v, p)) || vName(v);
+    const projs = (p.projects || v.projects || []).map(projLabel).join(', ');
+    const who = (it.contributors || []).filter(Boolean).map(n => '@' + n).join(' ') || (it.by ? '@' + it.by : '');
+    const me = (S.me && (S.me.nickname || S.me.display_name)) || '';
+    const id = r.masterId || v.master_id || '';
+    const kind = it.kind === 'new' ? 'NEW VENUE' : 'UPDATE';
+    if (decision === 'approve') return [`✅ APPROVED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), more.status ? `Status: ${more.status}` : '', more.followUp ? `Follow-up: ${more.followUp}` : '', `Approved by ${me}`, who].filter(Boolean).join('\n');
+    if (decision === 'needs_info') return [`📝 MORE INFO NEEDED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), `ขอข้อมูลเพิ่ม: ${more.reason}`, 'แก้ไขและส่งใหม่ได้ที่แอป Gripper Venues > แท็บ "ของฉัน"', `Requested by ${me}`, who].filter(Boolean).join('\n');
+    return [`❌ NOT APPROVED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), `เหตุผล: ${more.reason}`, `Reviewed by ${me}`, who].filter(Boolean).join('\n');
+  }
+
   // ---------------- my submissions ----------------
   async function countMine() {
     if (!feat('mine')) return;
@@ -992,6 +1016,8 @@
           card.querySelector('.revbtns').classList.add('hide');
           const fu = card.querySelector('[data-fu]');
           if (decision === 'approve' && fu && fu.value && it.venue) await api('setFollowUp', { venueUuid: it.venue.uuid, date: fu.value, note: '' });
+          const post = document.createElement('div'); post.className = 'postbox'; extra.appendChild(post);
+          sendToChat(decisionMessage(it, decision, r, { status: card.querySelector('[data-status]').value, followUp: fu && fu.value ? fmtDate(fu.value) : '', reason: (more && more.reason) || '' }), post);
           refreshData(); countReview(); countMine(); return;
         }
         if (r.code === 'conflict' && r.extra && r.extra.conflicts) {

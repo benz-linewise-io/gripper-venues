@@ -60,7 +60,7 @@
     liff: {
       init: async () => { }, isLoggedIn: () => true, isInClient: () => inClient, login() { }, logout() { },
       getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: () => true,
-      sendMessages: async m => { console.log('[mock] LINE post:\n' + m[0].text); }
+      sendMessages: async m => { (window.__posted = window.__posted || []).push(m[0].text); console.log('[mock] LINE post:\n' + m[0].text); }
     },
     async api(b) {
       await delay(b.action === 'submitVenue' ? 900 : 250);   // saving is the slow call in real life
