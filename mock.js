@@ -16,7 +16,7 @@
     environmentTypes: ['Real environment, real task', 'Real environment, staged task'], defaultStatus: 'TBC',
     regionMap: [['กรุงเทพมหานคร', 'Bangkok'], ['สมุทรสาคร', 'Samut Sakhon'], ['อุบลราชธานี', 'Ubon Ratchathani'], ['สกลนคร', 'Sakon Nakhon'], ['นนทบุรี', 'Nonthaburi'], ['เชียงใหม่', 'Chiang Mai'], ['ชลบุรี', 'Chonburi']].map(([th, en]) => ({ th, en })),
     hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45,
-    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping']
+    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now']
   };
   const photos = {};
   const V = (mid, th, en, region, projects, lat, lng, st, extra) => Object.assign({ uuid: id(), master_id: mid, name_th: th, name_en: en, region, projects, industry: 'Retail', environment_type: 'Real environment, real task', task_types: '', op_status: st, approval_status: mid ? 'approved' : 'pending_new', pending: !mid, lead: 'Demo', contact: 'คุณเอ 080-000-0000', address: '', maps_url: '', notes: '', lat, lng, gps_source: lat ? 'gps' : '', gps_accuracy_m: lat ? 9 : '', gps_verified: !!lat, in_master: true, version: 1 }, extra || {});
@@ -69,6 +69,7 @@
         case 'requestAccess': status = 'requested'; return { ok: true, status };
         case 'listVenues': return { ok: true, venues: venues.filter(v => v.approval_status !== 'rejected').map(out), tasks: tasks.slice(), catalog, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
         case 'ping': return { ok: true };
+        case 'syncNow': window.__synced = (window.__synced || 0) + 1; return { ok: true, health: {} };
         case 'uploadPhoto': { if (!/^data:image\/jpeg;base64,/.test(b.data) && !/^[A-Za-z0-9+/=]+$/.test(b.data)) return { ok: false, code: 'invalid', message: 'not a jpeg' }; const pid = 'ph-' + b.submissionId; photos[pid] = b.data.replace(/^data:image\/jpeg;base64,/, ''); return { ok: true, photoId: pid }; }
         case 'getPhoto': { const v = venues.find(x => x.uuid === b.venueUuid); return v && v.photo_id ? { ok: true, data: photos[v.photo_id] } : { ok: false, code: 'not_found', message: 'No photo' }; }
         case 'setFollowUp': { const v = venues.find(x => x.uuid === b.venueUuid); v.follow_up_at = b.date; v.follow_up_note = b.date ? b.note : ''; return { ok: true, venue: out(v) }; }

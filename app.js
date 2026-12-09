@@ -263,6 +263,16 @@
   }
   // ---------------- long-open app: keep sign-in and data fresh ----------------
   const busyNow = () => !!($('busy') || $('confirmSheet') || $('tour'));
+  /** Refresh button: ask the server to re-read the Leads master (new rows, new map links), then reload. */
+  async function refreshNow() {
+    const b = $('refreshBtn'); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = '⏳ ' + t('refreshing');
+    if (feat('sync_now')) await api('syncNow');
+    await refreshData();
+    if ($('refreshBtn')) { $('refreshBtn').disabled = false; $('refreshBtn').textContent = '🔄 ' + t('refresh'); }
+    banner('✅ ' + t('refreshed'), 'ok');
+    setTimeout(() => banner(''), 3000);
+  }
   function startKeepFresh() {
     const REFRESH_MS = (CFG.REFRESH_MIN || 5) * 60000;
     const tick = () => {
@@ -368,6 +378,7 @@
       const sel = (id, label, opts, cur) => `<select class="pill ${cur ? 'on' : ''}" id="${id}" aria-label="${esc(label)}"><option value="">${esc(label)}</option>${opts.map(o => `<option value="${esc(o)}" ${cur === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       m.innerHTML = `<div class="sub">
           <button type="button" class="pill me" id="locBtn">📍 ${esc(S.pos ? t('nearMe') : t('useMyLocation'))}</button>
+          <button type="button" class="pill" id="refreshBtn" title="${esc(t('refresh'))}">🔄 ${esc(t('refresh'))}</button>
           ${sel('fRegion', t('anyRegion'), regions, S.filters.region)}
           ${sel('fStatus', t('anyStatus'), S.config.statuses || [], S.filters.status)}
           ${sel('fType', t('anyTask'), S.config.taskTypes || [], S.filters.type)}
@@ -381,6 +392,7 @@
       $('fNoGps').onclick = () => { S.filters.noGps = !S.filters.noGps; $('fNoGps').classList.toggle('on', S.filters.noGps); S.selected = null; drawList(true); };
       if ($('fFollow')) $('fFollow').onclick = () => { S.filters.follow = !S.filters.follow; $('fFollow').classList.toggle('on', S.filters.follow); S.selected = null; drawList(true); };
       $('locBtn').onclick = locate;
+      $('refreshBtn').onclick = refreshNow;
       if (S.map) { S.map.remove(); S.map = null; }
       S.map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(S.map);
