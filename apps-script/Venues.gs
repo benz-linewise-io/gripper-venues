@@ -209,7 +209,7 @@ function submitVenue_(b) {
   });
   if (out._notify) {   // only on a fresh save, never on a replayed one
     var nt = out._notify; delete out._notify;
-    notifyApprovers_((nt.isNew ? '📍 สถานที่ใหม่รออนุมัติ: ' : nt.reopened ? '🔁 แก้ไขตามที่ขอแล้ว: ' : '✏️ มีการแก้ไขรออนุมัติ: ') + nt.name + (nt.region ? ' (' + nt.region + ')' : '') + ' — โดย ' + nt.by);
+    notifyApprovers_((nt.isNew ? '📍 สถานที่ใหม่รออนุมัติ: ' : nt.reopened ? '🔁 แก้ไขตามที่ขอแล้ว: ' : '✏️ มีการแก้ไขรออนุมัติ: ') + nt.name + (nt.region ? ' (' + nt.region + ')' : '') + ' — โดย ' + nt.by + '\n' + appLink_('review'));
   }
   return out;
 }

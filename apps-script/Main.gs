@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.2.0';
+var APP_VERSION = '0.2.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -123,10 +123,17 @@ function notify_(subs, text) {
     return res.length - bad.length;
   } catch (e) { try { health_('last_notify_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } return 0; }
 }
-function notifyApprovers_(text) {
+function notifyApprovers_(text) { return notifyRole_(/venue_approver|admin/, text); }
+/** Push to every active user whose roles match. */
+function notifyRole_(roleRe, text) {
   if (!PropertiesService.getScriptProperties().getProperty('LINE_MSG_TOKEN')) return 0;
   var subs = new Tbl('ADMIN', 'Users').filter(function (u) {
-    return String(u.status).toLowerCase() === 'active' && /venue_approver|admin/.test(String(u.roles).toLowerCase());
+    return String(u.status).toLowerCase() === 'active' && roleRe.test(String(u.roles).toLowerCase());
   }).map(function (u) { return u.line_user_id; });
   return notify_(subs, text);
+}
+/** Link that opens the app (optionally on a tab). Config key appLink overrides the default LIFF link. */
+function appLink_(view) {
+  var base = cfg_().appLink || 'https://liff.line.me/2011743278-PUti1Jks?p=all';
+  return view ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'view=' + view : base;
 }

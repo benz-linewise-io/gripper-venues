@@ -341,6 +341,19 @@ t('0.2: needs-info loop: reviewer asks, staff sees it, resubmits, reviewer sees 
   delete env.props.LINE_MSG_TOKEN;
 });
 
+t('0.2.1: a new access request alerts staff approvers once', () => {
+  env.props.LINE_MSG_TOKEN = 'test-token'; env.pushes = [];
+  const NEWBIE = user('tk-new3', 'Unew3', 'Newbie LINE');
+  call({ action: 'requestAccess', idToken: NEWBIE, nickname: 'Pim' });
+  const hits = env.pushes.filter(p => /ขอสิทธิ์ใช้ Gripper Venues: Pim/.test(p.messages[0].text));
+  assert.ok(hits.length >= 1 && hits.every(p => p.to !== 'Unew3'), JSON.stringify(env.pushes));
+  assert.ok(/view=review/.test(hits[0].messages[0].text));
+  env.pushes = [];
+  call({ action: 'requestAccess', idToken: NEWBIE, nickname: 'Pim2' });
+  assert.strictEqual(env.pushes.length, 0, 'no repeat alert');
+  delete env.props.LINE_MSG_TOKEN;
+});
+
 t('0.2: new columns are added to an existing DB automatically', () => {
   const db = env.books[env.props.DB_ID], sh = db.getSheetByName('Venues');
   const cols = ctx.SCHEMA.DB.Venues, at = cols.indexOf('photo_id') + 1;
@@ -365,7 +378,7 @@ t('save is lean on sheet calls', () => {
 
 t('no tokens stored anywhere', () => {
   const dump = JSON.stringify(Object.values(env.books).map(b => b.sheets.map(s => s.cells)));
-  ['tk-admin1', 'tk-staff1', 'tk-staff2', 'tk-approver1', 'tk-super1', 'test-token'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
+  ['tk-admin1', 'tk-staff1', 'tk-staff2', 'tk-approver1', 'tk-super1', 'tk-new3', 'test-token'].forEach(tk => assert.ok(!dump.includes(tk), tk + ' leaked'));
   assert.strictEqual(env.errors.filter(e => /tk-/.test(e)).length, 0);
 });
 
