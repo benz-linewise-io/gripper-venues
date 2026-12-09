@@ -12,7 +12,7 @@ function requestAccess_(b) {
   var keys = cfg_().projects.map(function (p) { return p.key; });
   var want = (Array.isArray(b.projects) ? b.projects : []).map(function (p) { return String(p).toLowerCase(); })
     .filter(function (p) { return p === 'all' || keys.indexOf(p) >= 0; });
-  return withLock_(function () {
+  var out = withLock_(function () {
     var U = new Tbl('ADMIN', 'Users'), r = U.find('line_user_id', me.sub), now = CORE.nowIso();
     var rec = { display_name: me.display_name, nickname: nick };
     if (r) U.update(r, rec);
@@ -20,8 +20,14 @@ function requestAccess_(b) {
       requested_at: now, decided_by: '', decided_at: '', last_seen_at: now, notes: '' });
     userFlush_(me.sub);
     audit_(me.sub, 'user.request', 'user', me.sub, null, { nickname: nick, projects: want }, 'ok');
-    return { status: 'requested' };
+    return { status: 'requested', _first: !r };
   });
+  if (out._first) {   // tell the people who can approve staff (only on the first request, not on retries)
+    notifyRole_(/user_approver|admin/, '🙋 มีคนขอสิทธิ์ใช้ Gripper Venues: ' + nick + (me.display_name && me.display_name !== nick ? ' (LINE: ' + me.display_name + ')' : '') +
+      '\nอนุมัติได้ที่แอป > แท็บ "อนุมัติ"\n' + appLink_('review'));
+  }
+  delete out._first;
+  return out;
 }
 
 function listUsers_(b) {

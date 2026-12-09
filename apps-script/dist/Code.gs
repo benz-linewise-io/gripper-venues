@@ -544,7 +544,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.2.0';
+var APP_VERSION = '0.2.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -663,12 +663,19 @@ function notify_(subs, text) {
     return res.length - bad.length;
   } catch (e) { try { health_('last_notify_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } return 0; }
 }
-function notifyApprovers_(text) {
+function notifyApprovers_(text) { return notifyRole_(/venue_approver|admin/, text); }
+/** Push to every active user whose roles match. */
+function notifyRole_(roleRe, text) {
   if (!PropertiesService.getScriptProperties().getProperty('LINE_MSG_TOKEN')) return 0;
   var subs = new Tbl('ADMIN', 'Users').filter(function (u) {
-    return String(u.status).toLowerCase() === 'active' && /venue_approver|admin/.test(String(u.roles).toLowerCase());
+    return String(u.status).toLowerCase() === 'active' && roleRe.test(String(u.roles).toLowerCase());
   }).map(function (u) { return u.line_user_id; });
   return notify_(subs, text);
+}
+/** Link that opens the app (optionally on a tab). Config key appLink overrides the default LIFF link. */
+function appLink_(view) {
+  var base = cfg_().appLink || 'https://liff.line.me/2011743278-PUti1Jks?p=all';
+  return view ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'view=' + view : base;
 }
 /**
  * Venues.gs — list, duplicate check, link resolve, submit (add/update).
@@ -881,7 +888,7 @@ function submitVenue_(b) {
   });
   if (out._notify) {   // only on a fresh save, never on a replayed one
     var nt = out._notify; delete out._notify;
-    notifyApprovers_((nt.isNew ? '📍 สถานที่ใหม่รออนุมัติ: ' : nt.reopened ? '🔁 แก้ไขตามที่ขอแล้ว: ' : '✏️ มีการแก้ไขรออนุมัติ: ') + nt.name + (nt.region ? ' (' + nt.region + ')' : '') + ' — โดย ' + nt.by);
+    notifyApprovers_((nt.isNew ? '📍 สถานที่ใหม่รออนุมัติ: ' : nt.reopened ? '🔁 แก้ไขตามที่ขอแล้ว: ' : '✏️ มีการแก้ไขรออนุมัติ: ') + nt.name + (nt.region ? ' (' + nt.region + ')' : '') + ' — โดย ' + nt.by + '\n' + appLink_('review'));
   }
   return out;
 }
@@ -1565,7 +1572,7 @@ function requestAccess_(b) {
   var keys = cfg_().projects.map(function (p) { return p.key; });
   var want = (Array.isArray(b.projects) ? b.projects : []).map(function (p) { return String(p).toLowerCase(); })
     .filter(function (p) { return p === 'all' || keys.indexOf(p) >= 0; });
-  return withLock_(function () {
+  var out = withLock_(function () {
     var U = new Tbl('ADMIN', 'Users'), r = U.find('line_user_id', me.sub), now = CORE.nowIso();
     var rec = { display_name: me.display_name, nickname: nick };
     if (r) U.update(r, rec);
@@ -1573,8 +1580,14 @@ function requestAccess_(b) {
       requested_at: now, decided_by: '', decided_at: '', last_seen_at: now, notes: '' });
     userFlush_(me.sub);
     audit_(me.sub, 'user.request', 'user', me.sub, null, { nickname: nick, projects: want }, 'ok');
-    return { status: 'requested' };
+    return { status: 'requested', _first: !r };
   });
+  if (out._first) {   // tell the people who can approve staff (only on the first request, not on retries)
+    notifyRole_(/user_approver|admin/, '🙋 มีคนขอสิทธิ์ใช้ Gripper Venues: ' + nick + (me.display_name && me.display_name !== nick ? ' (LINE: ' + me.display_name + ')' : '') +
+      '\nอนุมัติได้ที่แอป > แท็บ "อนุมัติ"\n' + appLink_('review'));
+  }
+  delete out._first;
+  return out;
 }
 
 function listUsers_(b) {
