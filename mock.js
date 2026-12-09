@@ -16,7 +16,7 @@
     environmentTypes: ['Real environment, real task', 'Real environment, staged task'], defaultStatus: 'TBC',
     regionMap: [['กรุงเทพมหานคร', 'Bangkok'], ['สมุทรสาคร', 'Samut Sakhon'], ['อุบลราชธานี', 'Ubon Ratchathani'], ['สกลนคร', 'Sakon Nakhon'], ['นนทบุรี', 'Nonthaburi'], ['เชียงใหม่', 'Chiang Mai'], ['ชลบุรี', 'Chonburi']].map(([th, en]) => ({ th, en })),
     hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45,
-    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now']
+    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users']
   };
   const photos = {};
   const V = (mid, th, en, region, projects, lat, lng, st, extra) => Object.assign({ uuid: id(), master_id: mid, name_th: th, name_en: en, region, projects, industry: 'Retail', environment_type: 'Real environment, real task', task_types: '', op_status: st, approval_status: mid ? 'approved' : 'pending_new', pending: !mid, lead: 'Demo', contact: 'คุณเอ 080-000-0000', address: '', maps_url: '', notes: '', lat, lng, gps_source: lat ? 'gps' : '', gps_accuracy_m: lat ? 9 : '', gps_verified: !!lat, in_master: true, version: 1 }, extra || {});
@@ -46,11 +46,13 @@
   venues[1].pending = true;
   const users = [
     { line_user_id: 'U1', nickname: 'Demo A', display_name: 'Demo A', roles: 'staff', projects: '', status: 'requested', notes: 'requested: grape', requested_at: now(), last_seen_at: now() },
-    { line_user_id: 'U2', nickname: 'Demo B', display_name: 'Demo B', roles: 'staff', projects: 'guava', status: 'active', notes: '', requested_at: now(), last_seen_at: now() }
+    { line_user_id: 'U2', nickname: 'Demo B', display_name: 'Demo B', roles: 'staff', projects: 'guava', status: 'active', notes: '', requested_at: now(), last_seen_at: now() },
+    { line_user_id: 'U3', nickname: 'Demo C', display_name: 'Demo C', roles: 'staff', projects: '', status: 'requested', notes: '', requested_at: now(), last_seen_at: now() },
+    { line_user_id: 'UME', nickname: 'Demo', display_name: 'Demo user', roles: 'admin,staff', projects: 'all', status: 'active', notes: '', requested_at: now(), last_seen_at: now() }
   ];
   const subs = {};
   let status = as === 'new' ? 'new' : 'active';
-  const me = () => ({ status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], projects: as === 'staff' ? ['grape'] : ['guava', 'grape', 'rose'] });
+  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], projects: as === 'staff' ? ['grape'] : ['guava', 'grape', 'rose'] });
   const delay = ms => new Promise(r => setTimeout(r, ms));
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9฀-๿]/g, '');
   const out = v => Object.assign({}, v);
@@ -115,6 +117,7 @@
           return { ok: true, status: 'approved', masterId: v.master_id };
         }
         case 'listUsers': return { ok: true, users: users.slice() };
+        case 'decideUsers': { const results = b.items.map(it => { const u = users.find(x => x.line_user_id === it.lineUserId); if (!u) return { ok: false, lineUserId: it.lineUserId, message: 'not found' }; if (u.line_user_id === 'UME' && it.roles && !it.roles.includes('admin')) return { ok: false, lineUserId: u.line_user_id, message: 'You cannot remove your own admin role' }; if (it.userAction !== 'update') u.status = it.userAction === 'disable' ? 'disabled' : 'active'; if (it.roles) u.roles = it.roles.concat('staff').join(','); return { ok: true, lineUserId: u.line_user_id, user: Object.assign({}, u) }; }); return { ok: true, results, saved: results.filter(r => r.ok).length }; }
         case 'decideUser': { const u = users.find(x => x.line_user_id === b.lineUserId); u.status = b.userAction === 'disable' ? 'disabled' : 'active'; if (b.projects) u.projects = b.projects.join(','); if (b.roles) u.roles = b.roles.join(','); return { ok: true, user: Object.assign({}, u) }; }
         default: return { ok: false, code: 'bad_request' };
       }

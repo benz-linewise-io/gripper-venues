@@ -972,19 +972,20 @@
     const m = $('main'), y = window.scrollY;
     const items = (S.review && S.review.items) || [], users = S.users || [];
     let html = '<div class="revwrap">' + (flash ? `<div class="banner ok" style="margin:8px">${esc(flash)}</div>` : '');
-    if (isRole('venue_approver')) {
+    const canV = isRole('venue_approver'), canU = isRole('user_approver');
+    const vOpen = items.filter(i => ['pending', 'failed', 'approving'].includes(i.status)).length, uReq = users.filter(u => u.status === 'requested').length;
+    if (!S.rtab || (S.rtab === 'v' && !canV) || (S.rtab === 'u' && !canU)) S.rtab = canV && (vOpen || !uReq) ? 'v' : 'u';
+    if (canV && canU) html += `<div class="seg rtabs"><button type="button" class="${S.rtab === 'v' ? 'on' : ''}" data-rt="v">📍 ${esc(t('rtVenues'))}${vOpen ? ` <span class="dot">${vOpen}</span>` : ''}</button><button type="button" class="${S.rtab === 'u' ? 'on' : ''}" data-rt="u">👥 ${esc(t('staffTitle'))}${uReq ? ` <span class="dot">${uReq}</span>` : ''}</button></div>`;
+    if (canV && S.rtab === 'v') {
       const open = items.filter(i => i.status !== 'needs_info'), waiting = items.filter(i => i.status === 'needs_info');
       html += `<h3 class="sec">${esc(t('revVenues'))} (${open.length})</h3>`;
       if (S.review && S.review.masterError) html += `<div class="card badbox">${esc(t('masterErr'))} ${esc(S.review.masterError)}</div>`;
       html += open.length ? open.map(revCard).join('') : `<div class="card center muted">${esc(t('revEmpty'))}</div>`;
       if (waiting.length) html += `<details class="card"><summary>📝 ${esc(t('revWaiting'))} (${waiting.length})</summary>${waiting.map(it => `<div class="mrow"><b>${esc(vName(it.venue || {}))}</b> <span class="small muted">${esc((it.contributors || []).join(', '))} · ${esc(fmtTime(it.infoAt))}</span><div class="small">${esc(t('infoAskedShort'))}: ${esc(it.infoNote)}</div>${contactBtns((it.proposed || {}).contact || (it.venue || {}).contact)}</div>`).join('')}</details>`;
     }
-    if (isRole('user_approver')) {
-      const req = users.filter(u => u.status === 'requested'), act = users.filter(u => u.status !== 'requested');
-      html += `<h3 class="sec">${esc(t('revStaff'))} (${req.length})</h3>` + (req.length ? req.map(userCard).join('') : `<div class="card center muted">${esc(t('revEmpty'))}</div>`);
-      if (act.length) html += `<details class="card"><summary>${esc(t('staffActive'))} / ${esc(t('staffDisabled'))} (${act.length})</summary>${act.map(userCard).join('')}</details>`;
-    }
+    if (canU && S.rtab === 'u') html += staffSection(users);
     m.innerHTML = html + '</div>';
+    document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { S.rtab = b.dataset.rt; drawReview(); window.scrollTo(0, 0); });
     bindReview();
     if (flash) window.scrollTo(0, y);
   }
@@ -1067,34 +1068,86 @@
         extra.querySelector('[data-rj]').onclick = () => { const rs = extra.querySelector('[data-reason]'); if (!rs.value.trim()) { rs.classList.add('err'); return; } send('reject', { reason: rs.value.trim() }); };
       };
     });
-    document.querySelectorAll('[data-user]').forEach(card => {
-      const id = card.dataset.user, u = S.users.find(x => x.line_user_id === id), extra = card.querySelector('[data-extra]');
-      card.querySelectorAll('[data-uact]').forEach(btn => btn.onclick = async () => {
-        const act = btn.dataset.uact;
-        if (act === 'disable' && !confirm(t('confirmDisable', u.nickname))) return;
-        const roles = card.querySelector('[data-roles]') ? [...card.querySelectorAll('[data-role]:checked')].map(c => c.dataset.role) : undefined;
-        if (roles && roles.includes('admin') && !String(u.roles).includes('admin') && !confirm(t('adminConfirm', u.nickname))) return;
-        btn.disabled = true;
-        const r = await api('decideUser', { submissionId: uuid(), lineUserId: id, userAction: act, roles });
-        btn.disabled = false;
-        if (!r.ok) { extra.innerHTML = `<div class="badbox">${esc(errText(r))}</div>`; return; }
-        Object.assign(u, r.user);
-        const msg = act === 'disable' ? t('userDisabledMsg', u.nickname) : act === 'update' ? t('userUpdatedMsg', u.nickname, roleText(u.roles)) : t('userApprovedMsg', u.nickname, roleText(u.roles));
-        drawReview(msg); countReview();
-      });
-    });
+    bindStaff();
   }
   const roleText = roles => String(roles || '').split(',').map(x => x.trim()).filter(Boolean).map(x => t('role_' + x)).join(', ');
-  function userCard(u) {
-    const admin = isRole('admin') && S.me.roles.includes('admin');
-    return `<div class="card" data-user="${esc(u.line_user_id)}"><div class="row"><b>${esc(u.nickname)}</b><span class="small muted">LINE: ${esc(u.display_name)}</span>
-      <span class="tag ${u.status === 'active' ? 'ok' : u.status === 'disabled' ? 'bad' : 'pending'}">${esc(t(u.status === 'active' ? 'staffActive' : u.status === 'disabled' ? 'staffDisabled' : 'staffReq'))}</span></div>
-      <div class="small muted">${esc(t('roles'))}: ${esc(roleText(u.roles))} · ${esc(t('lastSeen'))}: ${esc(fmtTime(u.last_seen_at))}</div>
-
-      ${admin ? `<div class="row small" data-roles style="margin-top:6px">${['venue_approver', 'user_approver', 'admin'].map(r => `<label><input type="checkbox" data-role="${r}" ${String(u.roles).includes(r) ? 'checked' : ''}> ${esc(t('role_' + r))}</label>`).join('')}<div class="small muted" style="width:100%">${esc(t('roleHint'))}</div><input type="checkbox" data-role="staff" checked class="hide"></div>` : ''}
-      <div class="revbtns">${u.status === 'active' ? `<button class="btn" data-uact="update">${esc(t('save'))}</button><button class="btn danger" data-uact="disable">${esc(t('disable'))}</button>`
-        : u.status === 'disabled' ? `<button class="btn" data-uact="reactivate">${esc(t('reactivate'))}</button>`
-        : `<button class="btn primary" data-uact="approve">✓ ${esc(t('activate'))}</button><button class="btn danger" data-uact="disable">✕ ${esc(t('disable'))}</button>`}</div><div data-extra></div></div>`;
+  // ---------------- staff list: compact rows, edit many, save once ----------------
+  const ROLE_KEYS = ['venue_approver', 'user_approver', 'admin'];
+  const rolesOf = u => String(u.roles || '').split(',').map(x => x.trim()).filter(x => ROLE_KEYS.includes(x));
+  function uDraft(u) { return (S.udraft || {})[u.line_user_id]; }
+  function uRoles(u) { const d = uDraft(u); return d && d.roles ? d.roles : rolesOf(u); }
+  function uChanged(u) { const d = uDraft(u); return !!d && (!!d.action || (d.roles && d.roles.slice().sort().join() !== rolesOf(u).sort().join())); }
+  function staffSection(users) {
+    S.udraft = S.udraft || {};
+    const amAdmin = S.me.roles.includes('admin');
+    const n = st => users.filter(u => u.status === st).length;
+    if (!S.ufilter) S.ufilter = n('requested') ? 'requested' : 'active';
+    const q = (S.uq || '').trim().toLowerCase();
+    const list = users.filter(u => (S.ufilter === 'all' || u.status === S.ufilter) && (!q || (u.nickname + ' ' + u.display_name).toLowerCase().includes(q)));
+    const chip = (k, label) => `<button type="button" class="pill ${S.ufilter === k ? 'on' : ''}" data-uf="${k}">${esc(label)}</button>`;
+    const changed = users.filter(uChanged).length;
+    return `<h3 class="sec">${esc(t('staffTitle'))}</h3><div class="card ulist">
+      <div class="row" style="gap:6px;flex-wrap:wrap">${chip('requested', t('uPending') + ' (' + n('requested') + ')')}${chip('active', t('uActive') + ' (' + n('active') + ')')}${chip('disabled', t('uDisabled') + ' (' + n('disabled') + ')')}${chip('all', t('uAll'))}</div>
+      ${users.length > 6 ? `<input class="in" id="uSearch" placeholder="${esc(t('uSearch'))}" value="${esc(S.uq || '')}" style="margin-top:8px">` : ''}
+      ${S.ufilter === 'requested' && n('requested') > 1 ? `<button type="button" class="btn" id="uApproveAll" style="margin-top:8px;width:100%">✓ ${esc(t('approveAll', n('requested')))}</button>` : ''}
+      <div class="small muted" style="margin:8px 0 2px">${esc(amAdmin ? t('uHintAdmin') : t('uHint'))}</div>
+      ${list.length ? list.map(u => urow(u, amAdmin)).join('') : `<div class="center muted pad">${esc(t('revEmpty'))}</div>`}
+    </div>
+    <div class="savebar ${changed ? '' : 'hide'}" id="uSaveBar"><button type="button" class="btn" id="uDiscard">${esc(t('discard'))}</button><button type="button" class="btn primary" id="uSave">${esc(t('saveN', changed))}</button></div>`;
+  }
+  function urow(u, amAdmin) {
+    const d = uDraft(u) || {}, me = u.line_user_id === (S.me && S.me.line_user_id), roles = uRoles(u);
+    const st = u.status === 'active' ? ['ok', t('staffActive')] : u.status === 'disabled' ? ['bad', t('staffDisabled')] : ['pend', t('staffReq')];
+    const rchip = r => `<button type="button" class="uchip role ${roles.includes(r) ? 'on' : ''}" data-r="${r}" ${!amAdmin || (me && r === 'admin') ? 'disabled' : ''}>${roles.includes(r) ? '✓ ' : ''}${esc(t('role_' + r))}</button>`;
+    const achip = (a, label, cls) => `<button type="button" class="uchip act ${cls || ''} ${d.action === a ? 'on' : ''}" data-a="${a}">${esc(label)}</button>`;
+    const acts = u.status === 'requested' ? achip('approve', '✓ ' + t('actApprove'), 'go') + achip('disable', '✕ ' + t('actReject'), 'stop')
+      : u.status === 'active' ? (me ? '' : achip('disable', t('actDisable'), 'stop')) : achip('reactivate', t('actReactivate'), 'go');
+    return `<div class="urow ${uChanged(u) ? 'changed' : ''}" data-u="${esc(u.line_user_id)}">
+      <div class="uhead"><b>${esc(u.nickname)}</b>${me ? ` <span class="small muted">(${esc(t('you'))})</span>` : ''} <span class="small muted">LINE: ${esc(u.display_name)}</span><span class="stchip ${st[0]}">${esc(st[1])}</span></div>
+      <div class="uchips">${amAdmin ? ROLE_KEYS.map(rchip).join('') : `<span class="small muted">${esc(roleText(u.roles))}</span>`}<span class="usep"></span>${acts}</div></div>`;
+  }
+  function redrawStaff() { const y = window.scrollY; drawReview(); window.scrollTo(0, y); }
+  function bindStaff() {
+    document.querySelectorAll('[data-uf]').forEach(b => b.onclick = () => { S.ufilter = b.dataset.uf; redrawStaff(); });
+    if ($('uSearch')) $('uSearch').oninput = e => { S.uq = e.target.value; const pos = e.target.selectionStart; redrawStaff(); const i = $('uSearch'); i.focus(); i.setSelectionRange(pos, pos); };
+    if ($('uApproveAll')) $('uApproveAll').onclick = () => { S.users.filter(u => u.status === 'requested').forEach(u => { S.udraft[u.line_user_id] = Object.assign({}, S.udraft[u.line_user_id], { action: 'approve' }); }); redrawStaff(); };
+    document.querySelectorAll('.urow').forEach(row => {
+      const u = S.users.find(x => x.line_user_id === row.dataset.u); if (!u) return;
+      row.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+        const d = S.udraft[u.line_user_id] = Object.assign({}, S.udraft[u.line_user_id]);
+        const cur = uRoles(u).slice(), r = b.dataset.r;
+        d.roles = cur.includes(r) ? cur.filter(x => x !== r) : cur.concat(r);
+        if (u.status === 'requested' && !d.action) d.action = 'approve';   // giving roles to someone waiting = approve them
+        redrawStaff();
+      });
+      row.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+        const d = S.udraft[u.line_user_id] = Object.assign({}, S.udraft[u.line_user_id]);
+        d.action = d.action === b.dataset.a ? '' : b.dataset.a;
+        if (!uChanged(u)) delete S.udraft[u.line_user_id];
+        redrawStaff();
+      });
+    });
+    if ($('uDiscard')) $('uDiscard').onclick = () => { S.udraft = {}; redrawStaff(); };
+    if ($('uSave')) $('uSave').onclick = saveStaff;
+  }
+  async function saveStaff() {
+    const amAdmin = S.me.roles.includes('admin');
+    const items = S.users.filter(uChanged).map(u => { const d = uDraft(u); return { lineUserId: u.line_user_id, userAction: d.action || 'update', roles: amAdmin ? uRoles(u) : undefined }; });
+    if (!items.length) return;
+    const newAdmins = S.users.filter(u => uChanged(u) && uRoles(u).includes('admin') && !rolesOf(u).includes('admin')).map(u => u.nickname);
+    if (newAdmins.length && !confirm(t('adminConfirm', newAdmins.join(', ')))) return;
+    const btn = $('uSave'); btn.disabled = true; btn.textContent = t('saving');
+    let results;
+    if (feat('bulk_users')) { const r = await api('decideUsers', { submissionId: uuid(), items }); results = r.ok ? r.results : items.map(it => ({ ok: false, lineUserId: it.lineUserId, message: errText(r) })); }
+    else { results = []; for (const it of items) { const r = await api('decideUser', Object.assign({ submissionId: uuid() }, it)); results.push(Object.assign({ lineUserId: it.lineUserId }, r)); } }
+    const bad = [];
+    results.forEach(r => {
+      const u = S.users.find(x => x.line_user_id === r.lineUserId);
+      if (r.ok && u) { Object.assign(u, r.user); delete S.udraft[u.line_user_id]; } else bad.push((u ? u.nickname : r.lineUserId) + ': ' + (r.message || errText(r)));
+    });
+    const ok = results.filter(r => r.ok).length;
+    drawReview(t('savedN', ok) + (bad.length ? ' · ' + t('failedN', bad.length) + ' — ' + bad.join(' · ') : ''));
+    countReview();
   }
 
   boot();

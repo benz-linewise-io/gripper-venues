@@ -183,3 +183,21 @@ img.vphoto { display: block; width: 100%; max-width: 420px; border-radius: 10px;
 .mcard.info { border: 2px solid #f2a33a; }
 .mrow { padding: 8px 0; border-top: 1px solid var(--bd); }
 .acts .btn { text-decoration: none; }
+
+/* staff list */
+.ulist { padding: 12px; }
+.urow { border-top: 1px solid var(--bd); padding: 10px 4px; }
+.urow.changed { background: #fff8e8; border-radius: 10px; }
+.uhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.uhead .stchip { margin-left: auto; }
+.uchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.uchip { border: 1.5px solid var(--bd); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--tx); cursor: pointer; }
+.uchip.role.on { background: var(--g-bg); border-color: var(--g); color: var(--g-dk); }
+.uchip:disabled { opacity: .45; cursor: not-allowed; }
+.uchip.act.go.on { background: var(--g); border-color: var(--g); color: #fff; }
+.uchip.act.stop { color: #b42318; } .uchip.act.stop.on { background: #d92d20; border-color: #d92d20; color: #fff; }
+.usep { flex: 1 0 8px; }
+.savebar { position: sticky; bottom: calc(var(--navh, 64px) + 6px); z-index: 50; display: flex; gap: 8px; padding: 10px; margin: 8px; background: #fff; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+.savebar .btn { flex: 1; } .savebar .btn.primary { flex: 2; }
+
+.rtabs { margin: 8px; display: flex; } .rtabs button { flex: 1; padding: 10px; font-size: 15px; font-weight: 700; } .rtabs .dot { position: static; display: inline-block; margin-left: 4px; }

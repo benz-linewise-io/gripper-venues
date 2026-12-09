@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 (frontend) + 0.2.3 (backend) — 2026-12-09
+- Review tab split into 📍 สถานที่ / 👥 พนักงาน (badges show what's waiting), so neither list gets long.
+- Staff list redesigned for many people: one compact row each, filters (รออนุมัติ / ใช้งานอยู่ / ระงับ / ทั้งหมด), name search when there are more than 6, "อนุมัติทุกคนที่รอ".
+- Tap roles and actions for as many people as you like, then one "บันทึก N รายการ" button saves them all (new backend action decideUsers, one lock). Changed rows are highlighted; Cancel discards.
+- Safety: nobody can remove their own admin role or disable themselves; the last active admin can't be removed or disabled.
+
 ## 0.2.3 (frontend + backend 0.2.2) — 2026-12-09
 - 🔄 รีเฟรช button on the map: asks the server to re-read the Leads master now (new rows, new Google Maps links) instead of waiting for the 15-minute sync, then reloads. Any active user; throttled to once a minute for non-admins.
 
