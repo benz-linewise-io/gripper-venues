@@ -1,6 +1,7 @@
 // UI text. Thai is the default. The LINE message itself is in English (team format).
 window.GV_I18N = {
   th: {
+    revSearch: 'ค้นหาชื่อร้าน รหัส หรือชื่อผู้ส่ง', revNoMatch: 'ไม่มีรายการที่ตรงกับตัวกรอง', revOpen: 'ดูรายละเอียดและอนุมัติ', revClose: 'ย่อ', changedFields: 'แก้ไข', allProjects: 'ทุกโปรเจกต์', openMap: 'เปิดลิงก์แผนที่',
     obSavedTitle: 'บันทึกไว้ในเครื่องแล้ว (สัญญาณไม่ดี)', obSavedBody: 'ระบบจะส่งให้อัตโนมัติเมื่อสัญญาณกลับมา ไม่ต้องกรอกใหม่ จะเปิดแอปค้างไว้หรือเปิดใหม่ภายหลังก็ได้', obPending: n => `📦 รอส่ง ${n} รายการ · จะส่งอัตโนมัติเมื่อมีสัญญาณ (แตะเพื่อลองส่งเลย)`, obSentTitle: '✅ ส่งรายการที่ค้างไว้แล้ว', obPost: 'ส่งข้อความเข้ากลุ่ม LINE', obAttention: n => `⚠ "${n}" ส่งไม่ได้ แตะเพื่อเปิดและตรวจสอบ (ข้อมูลยังอยู่ครบ)`, obDraftBusy: n => `มีแบบฟอร์มที่ยังไม่ได้ส่งค้างอยู่ ส่งหรือลบอันนั้นก่อน แล้วแตะอีกครั้งเพื่อเปิด "${n}"`,
     quickTasks: 'แตะเพื่อเพิ่มงานที่ทีมเคยใช้:',
     secHours: 'วันและเวลาทำการ', hoursLbl: 'เวลาทำการ', hDaily: 'ทุกวัน', hMonFri: 'จ–ศ', hMonSat: 'จ–ส', h24: '24 ชม.', hOpen: 'เปิด', hClose: 'ปิด', hDaysReq: 'เลือกวันที่เปิด', hOld: 'ข้อมูลเดิม', hDays: ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'],
@@ -45,9 +46,10 @@ window.GV_I18N = {
     staffReq: 'รออนุมัติสิทธิ์', staffActive: 'ใช้งานอยู่', staffDisabled: 'ระงับการใช้งาน', activate: 'อนุมัติสิทธิ์', disable: 'ระงับสิทธิ์', reactivate: 'คืนสิทธิ์การใช้งาน', confirmDisable: n => `ยืนยันการระงับสิทธิ์ของ ${n}?`,
     pickProject: 'กรุณาเลือกอย่างน้อย 1 โปรเจกต์', lastSeen: 'ใช้งานล่าสุด', roles: 'สิทธิ์การใช้งาน',
     f_name_th: 'ชื่อสถานที่ (ภาษาไทย)', f_name_en: 'ชื่อสถานที่ (ภาษาอังกฤษ)', f_region: 'จังหวัด', f_projects: 'โปรเจกต์', f_industry: 'ประเภทธุรกิจ', f_environment_type: 'ประเภทสถานที่',
-    f_op_status: 'สถานะ', f_contact: 'ผู้ติดต่อ', f_address: 'ที่อยู่', f_hours: 'เวลาทำการ', f_maps_url: 'ลิงก์ Google Maps', f_notes_add: 'หมายเหตุเพิ่มเติม', f_task_types_add: 'ประเภทงานที่เพิ่ม', f_example_tasks_add: 'งานที่เพิ่ม'
+    f_op_status: 'สถานะ', f_contact: 'ผู้ติดต่อ', f_address: 'ที่อยู่', f_notes: 'หมายเหตุ', f_hours: 'เวลาทำการ', f_maps_url: 'ลิงก์ Google Maps', f_notes_add: 'หมายเหตุเพิ่มเติม', f_task_types_add: 'ประเภทงานที่เพิ่ม', f_example_tasks_add: 'งานที่เพิ่ม'
   },
   en: {
+    revSearch: 'Search venue, ID or who sent it', revNoMatch: 'Nothing matches these filters', revOpen: 'Details and approve', revClose: 'Collapse', changedFields: 'Changed', allProjects: 'All projects', openMap: 'Open map link',
     obSavedTitle: 'Saved on this phone (weak signal)', obSavedBody: 'It will be sent automatically when the signal is back. No need to type it again. Keep the app open or open it again later.', obPending: n => `📦 ${n} waiting to send · sent automatically when online (tap to try now)`, obSentTitle: '✅ Waiting entries sent', obPost: 'Post to the LINE group', obAttention: n => `⚠ "${n}" could not be sent. Tap to open and check (nothing is lost).`, obDraftBusy: n => `Another unsent form is open. Send or discard it first, then tap again to open "${n}".`,
     quickTasks: 'Tap to add a task the team has used before:',
     secHours: 'Opening days & hours', hoursLbl: 'Opening hours', hDaily: 'Every day', hMonFri: 'Mon–Fri', hMonSat: 'Mon–Sat', h24: '24 hrs', hOpen: 'Opens', hClose: 'Closes', hDaysReq: 'Pick the open days', hOld: 'Saved before', hDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -92,6 +94,6 @@ window.GV_I18N = {
     staffReq: 'Requested', staffActive: 'Active', staffDisabled: 'Disabled', activate: 'Approve', disable: 'Disable', reactivate: 'Reactivate', confirmDisable: n => `Disable ${n}?`,
     pickProject: 'Pick at least one project', lastSeen: 'Last seen', roles: 'Roles',
     f_name_th: 'Name (Thai)', f_name_en: 'Name (English)', f_region: 'Province', f_projects: 'Projects', f_industry: 'Industry', f_environment_type: 'Environment type',
-    f_op_status: 'Status', f_contact: 'Contact', f_address: 'Address', f_hours: 'Opening hours', f_maps_url: 'Google Maps', f_notes_add: 'Note to add', f_task_types_add: 'Task types to add', f_example_tasks_add: 'Tasks to add'
+    f_op_status: 'Status', f_contact: 'Contact', f_address: 'Address', f_notes: 'Notes', f_hours: 'Opening hours', f_maps_url: 'Google Maps', f_notes_add: 'Note to add', f_task_types_add: 'Task types to add', f_example_tasks_add: 'Tasks to add'
   }
 };
