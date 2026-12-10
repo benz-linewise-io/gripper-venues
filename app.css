@@ -220,3 +220,13 @@ img.vphoto { display: block; width: 100%; max-width: 420px; border-radius: 10px;
 .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .qchip { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 100%; border: 1.5px solid var(--g); background: var(--g-bg); color: var(--g-dk); border-radius: 12px; padding: 6px 10px; font: inherit; cursor: pointer; }
 .qchip b { font-size: 13px; } .qchip span { font-size: 11px; color: var(--mut); }
+
+/* 0.3.1 review: filters, collapsible cards, no overflowing cells */
+.revfilter { margin: 0 8px 8px; } .revfilter .row { gap: 6px; margin-bottom: 6px; } .rsep { width: 1px; align-self: stretch; background: var(--bd); margin: 0 2px; }
+.revcard .revhead { cursor: pointer; } .revcard .revbody { display: none; } .revcard.open .revbody { display: block; }
+.revmore { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--blue); } .revmore .opened, .revcard.open .revmore .closed { display: none; } .revcard.open .revmore .opened { display: inline; }
+.revsum { overflow-wrap: anywhere; }
+table.diff { table-layout: fixed; } table.diff td, table.diff th { overflow-wrap: anywhere; word-break: break-word; }
+table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.three tr > :first-child { width: 26%; }
+@media (min-width: 700px) { table.diff.two tr > :first-child { width: 170px; } table.diff.three tr > :first-child { width: 170px; } }
+.revwrap .card, .revwrap pre.msg { overflow-wrap: anywhere; }

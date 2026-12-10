@@ -1216,14 +1216,33 @@
     if (canV && canU) html += `<div class="seg rtabs"><button type="button" class="${S.rtab === 'v' ? 'on' : ''}" data-rt="v">📍 ${esc(t('rtVenues'))}${vOpen ? ` <span class="dot">${vOpen}</span>` : ''}</button><button type="button" class="${S.rtab === 'u' ? 'on' : ''}" data-rt="u">👥 ${esc(t('staffTitle'))}${uReq ? ` <span class="dot">${uReq}</span>` : ''}</button></div>`;
     if (canV && S.rtab === 'v') {
       const open = items.filter(i => i.status !== 'needs_info'), waiting = items.filter(i => i.status === 'needs_info');
-      html += `<h3 class="sec">${esc(t('revVenues'))} (${open.length})</h3>`;
+      const F = S.rf = S.rf || { kind: '', proj: '', q: '' };
+      const projs = [...new Set(open.flatMap(i => ((i.proposed || {}).projects || (i.venue || {}).projects || [])))].filter(p => S.me.projects.includes(p));
+      const q = F.q.trim().toLowerCase();
+      const shown = open.filter(i => (!F.kind || i.kind === F.kind) && (!F.proj || ((i.proposed || {}).projects || (i.venue || {}).projects || []).includes(F.proj))
+        && (!q || [vName(i.venue || {}), (i.venue || {}).master_id, (i.contributors || []).join(' '), i.by].some(x => String(x || '').toLowerCase().includes(q))));
+      const cnt = k => open.filter(i => i.kind === k).length;
+      html += `<h3 class="sec">${esc(t('revVenues'))} (${shown.length}${shown.length !== open.length ? ' / ' + open.length : ''})</h3>`;
+      if (open.length > 1) html += `<div class="revfilter"><div class="row">${[['', t('all') + ' ' + open.length], ['new', '🆕 ' + t('kindNew') + ' ' + cnt('new')], ['update', '✏️ ' + t('kindUpdate') + ' ' + cnt('update')]].map(([k, l]) => `<button type="button" class="chip ${F.kind === k ? 'on' : ''}" data-rk="${k}">${esc(l)}</button>`).join('')}
+          ${projs.length > 1 ? `<span class="rsep"></span>${['', ...projs].map(p => `<button type="button" class="chip ${F.proj === p ? 'on' : ''}" data-rp="${p}">${esc(p ? projLabel(p) : t('allProjects'))}</button>`).join('')}` : ''}</div>
+        <input class="in" id="rq" placeholder="${esc(t('revSearch'))}" value="${esc(F.q)}" autocomplete="off"></div>`;
       if (S.review && S.review.masterError) html += `<div class="card badbox">${esc(t('masterErr'))} ${esc(S.review.masterError)}</div>`;
-      html += open.length ? open.map(revCard).join('') : `<div class="card center muted">${esc(t('revEmpty'))}</div>`;
+      html += shown.length ? shown.map(revCard).join('') : `<div class="card center muted">${esc(open.length ? t('revNoMatch') : t('revEmpty'))}</div>`;
       if (waiting.length) html += `<details class="card"><summary>📝 ${esc(t('revWaiting'))} (${waiting.length})</summary>${waiting.map(it => `<div class="mrow"><b>${esc(vName(it.venue || {}))}</b> <span class="small muted">${esc((it.contributors || []).join(', '))} · ${esc(fmtTime(it.infoAt))}</span><div class="small">${esc(t('infoAskedShort'))}: ${esc(it.infoNote)}</div>${contactBtns((it.proposed || {}).contact || (it.venue || {}).contact)}</div>`).join('')}</details>`;
     }
     if (canU && S.rtab === 'u') html += staffSection(users);
     m.innerHTML = html + '</div>';
     document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { S.rtab = b.dataset.rt; drawReview(); window.scrollTo(0, 0); });
+    document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { S.rf.kind = b.dataset.rk; drawReview(); });
+    document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { S.rf.proj = b.dataset.rp; drawReview(); });
+    if ($('rq')) $('rq').oninput = e => { S.rf.q = e.target.value; clearTimeout(S.rqT); S.rqT = setTimeout(() => { drawReview(); const el = $('rq'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 300); };
+    document.querySelectorAll('[data-tog]').forEach(h => h.onclick = e => {
+      if (e.target.closest('a,button:not([data-tog])')) return;
+      const card = h.closest('[data-card]'), id = card.dataset.card, on = !card.classList.contains('open');
+      document.querySelectorAll('[data-card].open').forEach(c => { if (c !== card) c.classList.remove('open'); });
+      card.classList.toggle('open', on); S.revOpen = on ? id : '';
+      if (on) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
     bindReview();
     if (flash) window.scrollTo(0, y);
   }
@@ -1233,26 +1252,33 @@
     const keys = Object.keys(p).filter(k => !k.startsWith('_') && (it.kind === 'update' || (p[k] !== '' && p[k] != null && !(Array.isArray(p[k]) && !p[k].length))));
     const rows = keys.map(k => {
       const nv = fieldVal(k, p[k]), ov = it.kind === 'new' ? '' : fieldVal(k, cur[k.replace(/_add$/, '')] != null ? cur[k.replace(/_add$/, '')] : '');
-      return `<tr><th>${esc(t('f_' + k))}</th>${it.kind === 'new' ? '' : `<td>${esc(ov || '—')}</td>`}<td class="${it.kind === 'update' ? 'chg' : ''}">${k.endsWith('_add') && it.kind === 'update' ? '+ ' : ''}${esc(nv)}</td></tr>`;
+      const cell = x => k === 'maps_url' && /^https:\/\//.test(x) ? `<a href="${esc(x)}" target="_blank" rel="noopener">🗺️ ${esc(t('openMap'))}</a>` : esc(x);
+      return `<tr><th>${esc(t('f_' + k))}</th>${it.kind === 'new' ? '' : `<td>${ov ? cell(ov) : '—'}</td>`}<td class="${it.kind === 'update' ? 'chg' : ''}">${k.endsWith('_add') && it.kind === 'update' ? '+ ' : ''}${cell(nv)}</td></tr>`;
     }).join('');
     const statuses = (S.review.statuses || S.config.statuses || []);
     const defStatus = p.op_status || v.op_status || S.config.defaultStatus;
-    return `<div class="card" data-card="${esc(it.changeId)}">
+    const ntask = (it.tasks || []).length, warn = (it.conflicts && it.conflicts.length) || (it.duplicates && it.duplicates.length) || it.status === 'failed';
+    const changedList = it.kind === 'update' ? keys.map(k => t('f_' + k)).join(', ') : '';
+    return `<div class="card revcard ${S.revOpen === it.changeId ? 'open' : ''}" data-card="${esc(it.changeId)}">
+      <div class="revhead" data-tog role="button" tabindex="0" aria-expanded="${S.revOpen === it.changeId}">
       <div class="row"><span class="tag ${it.kind === 'new' ? 'pending' : ''}">${esc(it.kind === 'new' ? t('kindNew') : t('kindUpdate'))}</span>${projTags(v)}<span class="small muted">${esc(t('by'))} ${esc((it.contributors || []).join(', ') || it.by)} · ${esc(fmtTime(it.createdAt))}</span></div>
-      <h3 style="margin:6px 0">${esc(v.master_id ? v.master_id + ' ' : '')}${esc(vName(v))}</h3>
+      <h3 style="margin:6px 0">${esc(v.master_id ? v.master_id + ' ' : '')}${esc(vName(Object.assign({}, v, p.name_th ? { name_th: p.name_th } : {})))}</h3>
+      <div class="small muted revsum">${warn ? '⚠ ' : ''}${esc(it.kind === 'update' ? t('changedFields') + ': ' + changedList : [p.region || v.region, ntask ? ntask + ' ' + t('tasks') : '', (p.hours ? '🕘 ' + hoursText(p.hours) : '')].filter(Boolean).join(' · '))}</div>
+      <div class="revmore"><span class="closed">${esc(t('revOpen'))} ▾</span><span class="opened">${esc(t('revClose'))} ▴</span></div></div>
+      <div class="revbody">
       ${it.infoNote && it.status !== 'needs_info' ? `<div class="infobox">📝 ${esc(t('infoWasAsked'))}: ${esc(it.infoNote)} → <b>${esc(t('infoResent'))}</b></div>` : ''}
       ${contactBtns(p.contact || v.contact)}
       ${v.has_photo && feat('photo') ? `<div><button type="button" class="linkbtn" data-photo>📷 ${esc(t('viewPhoto'))}</button><div data-photobox></div></div>` : ''}
       ${it.status === 'failed' || it.status === 'approving' ? `<div class="badbox">${esc(t('failedNote'))} ${esc(it.error || it.status)}</div>` : ''}
       ${it.conflicts && it.conflicts.length ? `<div class="warnbox"><b>${esc(t('conflictMaster'))}</b><br>${it.conflicts.map(c => `${esc(t('f_' + c.field))}: “${esc(fieldVal(c.field, c.base))}” → “${esc(fieldVal(c.field, c.current))}”`).join('<br>')}</div>` : ''}
       ${it.duplicates && it.duplicates.length ? `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><br>${it.duplicates.map(d => `${esc(d.master_id)} ${esc(d.name)} (${esc(d.why.map(whyText).join(', '))})`).join('<br>')}</div>` : ''}
-      <table class="diff"><tr><th>${esc(t('field'))}</th>${it.kind === 'new' ? '' : `<th>${esc(t('current'))}</th>`}<th>${esc(t('proposed'))}</th></tr>${rows}</table>
+      <table class="diff ${it.kind === 'new' ? 'two' : 'three'}"><tr><th>${esc(t('field'))}</th>${it.kind === 'new' ? '' : `<th>${esc(t('current'))}</th>`}<th>${esc(t('proposed'))}</th></tr>${rows}</table>
       ${it.tasks && it.tasks.length ? `<div class="small"><b>${esc(t('tasks'))}</b><ul class="tasklist">${it.tasks.map(tk => `<li><span class="tag ${tk.project}">${esc(projLabel(tk.project))}</span> ${esc(tk.task_type)}: ${esc(tk.name)} (${esc(t(tk.posture))}, ${esc(t(tk.movement))})</li>`).join('')}</ul></div>` : ''}
       ${v.lat != null ? `<div class="small"><a href="https://maps.google.com/?q=${esc(v.lat)},${esc(v.lng)}" target="_blank" rel="noopener">🗺️ GPS ${esc(v.gps_verified ? t('verified') : t('unverified'))}</a></div>` : ''}
       <label class="f small">${esc(t('statusLbl'))}</label><select class="in" data-status>${statuses.map(s => `<option ${s === defStatus ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       ${feat('follow_up') ? `<label class="f small">📅 ${esc(t('followOnApprove'))}</label><input class="in" type="date" data-fu min="${todayIso()}" value="${esc(v.follow_up_at || '')}">` : ''}
       <div class="revbtns"><button class="btn primary" data-act="approve">✓ ${esc(it.status === 'failed' ? t('retryApprove') : t('approve'))}</button>${feat('needs_info') ? `<button class="btn" data-act="info">📝 ${esc(t('askInfo'))}</button>` : ''}<button class="btn danger" data-act="reject">✕ ${esc(t('reject'))}</button></div>
-      <div data-extra></div></div>`;
+      <div data-extra></div></div></div>`;
   }
   const decideIds = {};
   function bindReview() {
