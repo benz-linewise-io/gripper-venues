@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.2.3';
+var APP_VERSION = '0.3.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -101,7 +101,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 

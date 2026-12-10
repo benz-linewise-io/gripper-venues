@@ -4,11 +4,12 @@
  * Field ownership (see README "Source of truth"):
  *   Master-owned  -> proposed as a Change, written to the Leads master only on approval:
  *                    name_th, name_en, region, projects, industry, environment_type, op_status, contact,
- *                    address, maps_url, notes(append), task_types(append), example_tasks(append)
+ *                    address, maps_url, hours ("Opening hours" column; into Notes if the tab has none),
+ *                    notes(append), task_types(append), example_tasks(append)
  *   App-owned     -> applied immediately: GPS fields, venue tasks (posture/movement/spot), task catalog
  */
 
-var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url'];
+var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url', 'hours'];
 
 /** Public shape sent to the browser. */
 function venueOut_(v) {
@@ -16,7 +17,7 @@ function venueOut_(v) {
     uuid: v.uuid, master_id: v.master_id, name_th: v.name_th, name_en: v.name_en, region: v.region,
     projects: String(v.projects || '').split(',').filter(Boolean), industry: v.industry, environment_type: v.environment_type,
     task_types: v.task_types, op_status: v.op_status, approval_status: v.approval_status, pending: !!v.pending_change,
-    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours || '',
     lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
     gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
     in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at,
@@ -134,7 +135,7 @@ function submitVenue_(b) {
         uuid: CORE.uuid(), master_id: '', master_tab: '', approval_status: 'pending_new', pending_change: '',
         name_th: v.name_th, name_en: v.name_en, region: v.region, projects: v.projects.join(','), industry: v.industry,
         environment_type: v.environment_type, task_types: '', example_tasks: '', op_status: v.op_status || c.defaultStatus,
-        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours,
         lat: '', lng: '', gps_source: '', gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false,
         link_state: '', link_attempts: 0, link_checked_url: '', in_master: false, master_synced_at: '',
         created_by: me.sub, created_at: now, updated_by: me.sub, updated_at: now, version: 1

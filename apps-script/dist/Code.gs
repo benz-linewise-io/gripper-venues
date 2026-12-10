@@ -214,6 +214,7 @@ var CORE = (function () {
     if (v.environment_type && cfg.environmentTypes.indexOf(v.environment_type) < 0) e.push({ field: 'environment_type', code: 'invalid' });
     v.contact = clean(input.contact, 160);
     v.address = clean(input.address, 300);
+    v.hours = clean(input.hours, 120);
     v.notes = cleanText(input.notes, 1000);
     v.maps_url = clean(input.maps_url, 2000);
     if (v.maps_url && !isSafeUrl(v.maps_url)) e.push({ field: 'maps_url', code: 'invalid' });
@@ -282,7 +283,8 @@ var SCHEMA = {
       'lat', 'lng', 'gps_source', 'gps_accuracy_m', 'gps_at', 'gps_by', 'gps_verified',
       'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
       'created_by', 'created_at', 'updated_by', 'updated_at', 'version',
-      'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by'],   // added in 0.2 (auto-migrated)
+      'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by',   // added in 0.2 (auto-migrated)
+      'hours'],   // added in 0.3: opening days + hours
     VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
       'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
     TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
@@ -544,7 +546,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.2.3';
+var APP_VERSION = '0.3.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -631,7 +633,7 @@ function bootstrap_(b) {
   }
   var h = healthAll_();
   return {
-    me: { status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
+    me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
     config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },
     sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '', staleAfterMin: c.staleAfterMin || 45 }
   };
@@ -641,7 +643,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 
@@ -684,11 +686,12 @@ function appLink_(view) {
  * Field ownership (see README "Source of truth"):
  *   Master-owned  -> proposed as a Change, written to the Leads master only on approval:
  *                    name_th, name_en, region, projects, industry, environment_type, op_status, contact,
- *                    address, maps_url, notes(append), task_types(append), example_tasks(append)
+ *                    address, maps_url, hours ("Opening hours" column; into Notes if the tab has none),
+ *                    notes(append), task_types(append), example_tasks(append)
  *   App-owned     -> applied immediately: GPS fields, venue tasks (posture/movement/spot), task catalog
  */
 
-var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url'];
+var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url', 'hours'];
 
 /** Public shape sent to the browser. */
 function venueOut_(v) {
@@ -696,7 +699,7 @@ function venueOut_(v) {
     uuid: v.uuid, master_id: v.master_id, name_th: v.name_th, name_en: v.name_en, region: v.region,
     projects: String(v.projects || '').split(',').filter(Boolean), industry: v.industry, environment_type: v.environment_type,
     task_types: v.task_types, op_status: v.op_status, approval_status: v.approval_status, pending: !!v.pending_change,
-    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours || '',
     lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
     gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
     in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at,
@@ -814,7 +817,7 @@ function submitVenue_(b) {
         uuid: CORE.uuid(), master_id: '', master_tab: '', approval_status: 'pending_new', pending_change: '',
         name_th: v.name_th, name_en: v.name_en, region: v.region, projects: v.projects.join(','), industry: v.industry,
         environment_type: v.environment_type, task_types: '', example_tasks: '', op_status: v.op_status || c.defaultStatus,
-        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours,
         lat: '', lng: '', gps_source: '', gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false,
         link_state: '', link_attempts: 0, link_checked_url: '', in_master: false, master_synced_at: '',
         created_by: me.sub, created_at: now, updated_by: me.sub, updated_at: now, version: 1
@@ -1050,6 +1053,8 @@ var FIELD_HEADER = {
   lead: 'Lead (our side)', contact: 'Venue contact', address: 'Address', maps_url: 'Google Maps',
   example_tasks: 'Example tasks', notes: 'Notes'
 };
+/** Columns the app uses when a tab has them (no error when missing). */
+var OPTIONAL_HEADER = { hours: 'Opening hours' };
 
 function masterCfg_() {
   var c = cfg_().master || {};
@@ -1057,8 +1062,9 @@ function masterCfg_() {
     headerRow: c.headerRow || 4,
     tabs: c.tabs || ['Bangkok', 'UBON', 'SNO'],
     optionalTabs: c.optionalTabs || [],
-    writable: c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
-      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes']
+    writable: (c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
+      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes'])
+      .concat(Object.keys(OPTIONAL_HEADER).map(function (k) { return OPTIONAL_HEADER[k]; }))
   };
 }
 
@@ -1100,6 +1106,7 @@ function readMasterAll_() {
 function masterToFields_(cells) {
   var c = cfg_(), out = {};
   Object.keys(FIELD_HEADER).forEach(function (f) { out[f] = CORE.clean(cells[FIELD_HEADER[f]]); });
+  Object.keys(OPTIONAL_HEADER).forEach(function (f) { if (cells[OPTIONAL_HEADER[f]] !== undefined) out[f] = CORE.clean(cells[OPTIONAL_HEADER[f]]); });   // left undefined when the tab has no such column
   out.projects = projectsFromCell_(out.projects, c);
   if (/^map \(search\)$/i.test(out.maps_url) || !CORE.isSafeUrl(out.maps_url)) out.maps_url = '';
   return out;
@@ -1329,6 +1336,10 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
     vals['Google Maps'] = v.maps_url || (v.lat !== '' ? 'https://maps.google.com/?q=' + v.lat + ',' + v.lng : '');
     vals['Example tasks'] = CORE.appendTasks('', tasks.map(function (t) { return t.task_name; }));
     vals['Notes'] = p.notes_add ? noteLine(p.notes_add) : '';
+    if (v.hours) {
+      if (mt.idx['Opening hours'] !== undefined) vals['Opening hours'] = v.hours;
+      else vals['Notes'] = (vals['Notes'] ? vals['Notes'] + '\n' : '') + noteLine('Opening hours: ' + v.hours);
+    }
     Object.keys(vals).forEach(function (k) { if (vals[k] === '') delete vals[k]; });
     appendMasterRow_(mt, vals);
     audit_(me.sub, 'master.append', 'master_row', newId, null, vals, 'ok');
@@ -1345,16 +1356,18 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
   var confl = changeConflicts_(p, base, cur);
   if (confl.length && !b.overwrite) throw new AppError('conflict', 'The Leads master was edited after this was proposed', { conflicts: confl });
 
-  var cells = hit.rec.cells, w = {};
+  var cells = hit.rec.cells, w = {}, hoursNote = '';
   MASTER_FIELDS.forEach(function (f) {
     if (p[f] === undefined || f === 'op_status') return;
     if (f === 'projects') w['Projects'] = CORE.mergeProjects(cells['Projects'], projectTokens_(p.projects, c), managedTokens);
+    else if (f === 'hours') { if (hit.mt.idx['Opening hours'] !== undefined) w['Opening hours'] = p.hours; else hoursNote = p.hours ? 'Opening hours: ' + p.hours : ''; }
     else w[FIELD_HEADER[f]] = p[f];
   });
   if (status) w['Status'] = status;
   if (p.task_types_add) w['Task types'] = CORE.unionList(cells['Task types'], p.task_types_add);
   if (p.example_tasks_add) w['Example tasks'] = CORE.appendTasks(cells['Example tasks'], p.example_tasks_add);
-  if (p.notes_add) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + noteLine(p.notes_add);
+  var addNotes = [p.notes_add, hoursNote].filter(Boolean).map(noteLine).join('\n');
+  if (addNotes) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + addNotes;
   Object.keys(w).forEach(function (h) { if (CORE.sameVal(w[h], cells[h])) delete w[h]; });
 
   Ch.update(ch, { status: 'approving', target_master_id: v.master_id, target_tab: hit.mt.tab, attempts: (Number(ch.attempts) || 0) + 1, error: '' });
@@ -1365,7 +1378,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
 
   var after = masterToFields_(findMasterRow_(v.master_id, [readMasterTab_(hit.mt.tab)]).rec.cells);
   var patch = { pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1, master_synced_at: now };
-  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f]; });
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f] !== undefined ? after[f] : (p[f] !== undefined ? p[f] : v[f]); });
   V.update(v, patch);
   Ch.update(ch, { status: 'approved', decided_by: me.sub, decided_at: now, error: '' });
   audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: v.master_id }, 'ok');
@@ -1375,7 +1388,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
 function finalizeNew_(ch, v, newId, tab, fields, me, now, Ch, V) {
   var patch = { master_id: newId, master_tab: tab, approval_status: 'approved', pending_change: '', in_master: true,
     master_synced_at: now, updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 };
-  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f]; });
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f] !== undefined ? fields[f] : v[f]; });   // hours stays from the app when the tab has no column
   V.update(v, patch);
   Ch.update(ch, { status: 'approved', target_master_id: newId, target_tab: tab, decided_by: me.sub, decided_at: now, error: '' });
   audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: newId, tab: tab }, 'ok');
@@ -1436,7 +1449,7 @@ function syncMaster_() {
           uuid: CORE.uuid(), master_id: r.id, master_tab: mt.tab, name_th: f.name_th, name_en: f.name_en, region: f.region,
           projects: f.projects, industry: f.industry, environment_type: f.environment_type, task_types: f.task_types,
           example_tasks: f.example_tasks, op_status: f.op_status, approval_status: 'approved', pending_change: '', lead: f.lead,
-          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, lat: '', lng: '', gps_source: '',
+          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, hours: f.hours || '', lat: '', lng: '', gps_source: '',
           gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false, link_state: '', link_attempts: 0, link_checked_url: '',
           in_master: true, master_synced_at: now, created_by: 'sync', created_at: now, updated_by: 'sync', updated_at: now, version: 1
         });
@@ -1446,6 +1459,7 @@ function syncMaster_() {
       var patch = {}, changed = false;
       ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'task_types', 'example_tasks', 'op_status', 'lead', 'contact', 'address', 'maps_url', 'notes']
         .forEach(function (k) { if (String(v[k]) !== String(f[k])) { patch[k] = f[k]; changed = true; } });
+      if (f.hours !== undefined && String(v.hours || '') !== f.hours) { patch.hours = f.hours; changed = true; }
       if (v.master_tab !== mt.tab) { patch.master_tab = mt.tab; changed = true; }
       if (String(v.in_master) === 'FALSE' || v.in_master === false) { patch.in_master = true; changed = true; }
       if (changed) {

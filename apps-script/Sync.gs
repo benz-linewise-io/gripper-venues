@@ -53,7 +53,7 @@ function syncMaster_() {
           uuid: CORE.uuid(), master_id: r.id, master_tab: mt.tab, name_th: f.name_th, name_en: f.name_en, region: f.region,
           projects: f.projects, industry: f.industry, environment_type: f.environment_type, task_types: f.task_types,
           example_tasks: f.example_tasks, op_status: f.op_status, approval_status: 'approved', pending_change: '', lead: f.lead,
-          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, lat: '', lng: '', gps_source: '',
+          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, hours: f.hours || '', lat: '', lng: '', gps_source: '',
           gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false, link_state: '', link_attempts: 0, link_checked_url: '',
           in_master: true, master_synced_at: now, created_by: 'sync', created_at: now, updated_by: 'sync', updated_at: now, version: 1
         });
@@ -63,6 +63,7 @@ function syncMaster_() {
       var patch = {}, changed = false;
       ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'task_types', 'example_tasks', 'op_status', 'lead', 'contact', 'address', 'maps_url', 'notes']
         .forEach(function (k) { if (String(v[k]) !== String(f[k])) { patch[k] = f[k]; changed = true; } });
+      if (f.hours !== undefined && String(v.hours || '') !== f.hours) { patch.hours = f.hours; changed = true; }
       if (v.master_tab !== mt.tab) { patch.master_tab = mt.tab; changed = true; }
       if (String(v.in_master) === 'FALSE' || v.in_master === false) { patch.in_master = true; changed = true; }
       if (changed) {

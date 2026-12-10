@@ -230,19 +230,24 @@
     }
     const tk = LF().getIDToken(); S.sub = tk ? tokenSub(tk) : '';
     const cacheKey = 'gv_data_v1:' + S.sub, cached = ls.get(cacheKey, null);
-    const b = await api('bootstrap');
+    const warm = !!(cached && cached.me && cached.me.status === 'active' && cached.venues && !qs.get('view') && !sessionStorage.getItem('gv_resume'));
+    // Ask for sign-in check and venues at the same time; show the last map at once while they load.
+    const bootP = api('bootstrap'), listP = warm ? api('listVenues') : null;
+    if (warm) { Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} }); S.view = 'map'; renderShell(); render(); }
+    const b = await bootP;
     if (!b.ok) {
       if (b.code === 'reauth') return;
       if (cached && cached.me && cached.me.status === 'active') {   // offline: show last good data
         Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync, offline: true });
-        renderShell(); render(); banner(errText(b)); return;
+        if (!warm) { renderShell(); render(); } banner(errText(b)); return;
       }
       $('main').innerHTML = `<div class="card">${esc(errText(b))}<div class="actions"><button class="btn" onclick="location.reload()">${esc(t('retry'))}</button></div></div>`;
       return;
     }
+    const sameAsCache = warm && JSON.stringify(b.me) === JSON.stringify(cached.me) && JSON.stringify(b.config) === JSON.stringify(cached.config);
     S.me = b.me; S.config = b.config; S.sync = b.sync || {};
     if (S.me.status === 'active' && S.project !== 'all' && !S.me.projects.includes(S.project)) S.project = 'all';
-    renderShell();
+    if (!sameAsCache) renderShell();
     if (S.me.status !== 'active') { bootScreens(); return; }
     if (cached && cached.venues) Object.assign(S, { venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog });
     S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : qs.get('view') === 'mine' ? 'mine' : 'map';
@@ -253,9 +258,9 @@
       else if (resume.view === 'mine') S.view = 'mine';
       else S.selected = resume.selected || null;
     }
-    renderShell(); render();
+    if (!sameAsCache || S.view !== 'map') { renderShell(); render(); }   // the cached screen is already right: no redraw
     if (!ls.get('gv_tour_v1:' + S.sub, 0) && qs.get('tour') !== '0') openTour(0);
-    await refreshData();
+    await refreshData(listP);
     if (isRole('venue_approver') || isRole('user_approver')) countReview();
     countMine();
     window.addEventListener('online', () => { if (S.offline) refreshData(); });
@@ -288,9 +293,8 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
     window.addEventListener('pageshow', e => { if (e.persisted) tick(); });
   }
-  async function refreshData() {
-    const had = S.venues.length > 0;
-    const r = await api('listVenues');
+  async function refreshData(pending) {
+    const r = await (pending || api('listVenues'));
     if (!r.ok) { if (r.code === 'network') { S.offline = true; renderSync(); } return false; }
     S.offline = false; S.lastRefresh = Date.now(); S.venues = r.venues; S.tasks = r.tasks; S.catalog = r.catalog; S.sync = r.sync || S.sync;
     ls.set('gv_data_v1:' + S.sub, { me: S.me, config: S.config, venues: S.venues, tasks: S.tasks, catalog: S.catalog, sync: S.sync, at: Date.now() });
@@ -481,7 +485,7 @@
     const row = (k, val) => val ? `<div><span class="k">${esc(k)}:</span> ${esc(val)}</div>` : '';
     return `<div class="vbody">
       <div>${projTags(v)} ${statusTags(v)}</div>
-      ${row(t('region'), v.region)}${row(t('industry'), v.industry)}${contactRow(v.contact)}${row(t('address'), v.address)}
+      ${row(t('region'), v.region)}${row(t('industry'), v.industry)}${contactRow(v.contact)}${row('🕘 ' + t('hoursLbl'), hoursText(v.hours))}${row(t('address'), v.address)}
       <div><span class="k">GPS:</span> ${esc(gpsTxt)}</div>
       ${v.has_photo && feat('photo') ? `<div><button type="button" class="linkbtn" id="photoBtn">📷 ${esc(t('viewPhoto'))}</button><div id="photoBox"></div></div>` : ''}
       ${feat('follow_up') ? `<div id="fuBox"><span class="k">📅 ${esc(t('followUp'))}:</span> ${v.follow_up_at ? `<b class="${v.follow_up_at < todayIso() ? 'late' : ''}">${esc(fmtDate(v.follow_up_at))}</b>${v.follow_up_note ? ' · ' + esc(v.follow_up_note) : ''}` : `<span class="muted">${esc(t('followNone'))}</span>`} <button type="button" class="linkbtn" id="fuEdit">${esc(v.follow_up_at ? t('change') : t('followSet'))}</button></div>` : ''}
@@ -536,7 +540,7 @@
   }
   function venuePayload(v) {
     return { name_th: v.name_th, name_en: v.name_en, region: v.region, projects: (v.projects || []).filter(p => S.me.projects.includes(p)).length ? (v.projects || []).filter(p => S.me.projects.includes(p)) : [S.me.projects[0]],
-      industry: v.industry, environment_type: v.environment_type, op_status: v.op_status, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes };
+      industry: v.industry, environment_type: v.environment_type, op_status: v.op_status, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours || '' };
   }
 
   // ---------------- submit with backend confirmation ----------------
@@ -560,7 +564,7 @@
   const draftKey = u => 'gv_draft_v1:' + S.sub + ':' + (u || 'new');
   function saveDraftNow() {
     if (!S.edit) return;
-    const d = Object.assign({}, S.edit, { phase: undefined, result: undefined }), k = draftKey(S.edit.venueUuid);
+    const d = Object.assign({}, S.edit, { phase: undefined, result: undefined, photoUp: undefined, autoGps: undefined }), k = draftKey(S.edit.venueUuid);
     try { localStorage.setItem(k, JSON.stringify(d)); }
     catch (e) { ls.set(k, Object.assign(d, { photo: '' })); }   // storage full: keep the typed data, drop the photo
   }
@@ -571,7 +575,7 @@
     const defP = S.project !== 'all' && myP.includes(S.project) ? [S.project] : (myP.length === 1 ? myP.slice() : []);
     const lastRegion = ls.get('gv_region', '');
     const projDefRegion = ((S.config.projects.find(p => p.key === defP[0]) || {}).regions || [])[0] || 'Bangkok';
-    if (!v) return { venueUuid: '', baseVersion: 0, f: { name_th: '', name_en: '', region: lastRegion || projDefRegion, projects: defP, industry: '', environment_type: '', op_status: S.config.defaultStatus || 'TBC', contact: '', address: '', maps_url: '', notes: '' }, tasks: [], gps: null, submissionId: '', errors: {} };
+    if (!v) return { venueUuid: '', baseVersion: 0, f: { name_th: '', name_en: '', region: lastRegion || projDefRegion, projects: defP, industry: '', environment_type: '', op_status: S.config.defaultStatus || 'TBC', contact: '', address: '', maps_url: '', notes: '', hours: '' }, tasks: [], gps: null, submissionId: '', errors: {}, locMode: ls.get('gv_locmode', 'here') };
     return { venueUuid: v.uuid, baseVersion: v.version, base: venuePayload(v), f: Object.assign(venuePayload(v), { notes: '' }), origNotes: v.notes, tasks: venueTasks(v).map(tk => Object.assign({}, tk)), gps: null, submissionId: '', errors: {}, masterId: v.master_id, pendingNew: v.approval_status === 'pending_new' };
   }
   function renderForm() {
@@ -596,7 +600,7 @@
       ${target && infoFor(target.uuid) ? `<div class="card warnbox" style="margin:8px"><b>📝 ${esc(t('infoAsked'))}</b><br>${esc(infoFor(target.uuid))}</div>` : ''}
       ${S.draftNote ? `<div class="card warnbox" style="margin:8px">${esc(t('draftRestored'))} <button class="chip" id="discard">${esc(t('discardDraft'))}</button></div>` : ''}
       <div class="card">${sec(1, t('secVenue'))}
-      <label class="f" for="name_th">${esc(t('nameTh'))} *</label><input class="in${err('name_th')}" id="name_th" maxlength="120" value="${esc(f.name_th)}">
+      <label class="f" for="name_th">${esc(t('nameTh'))} *</label><input class="in${err('name_th')}" id="name_th" maxlength="120" value="${esc(f.name_th)}"><div id="dupLive"></div>
       <label class="f">${esc(t('project'))} *</label><div class="row${err('projects')}" id="pChips">
         ${myP.map(p => `<button type="button" class="chip ${f.projects.includes(p) && !allOn ? 'on' : ''}" data-p="${p}">${esc(projLabel(p))}</button>`).join('')}
         ${myP.length > 1 ? `<button type="button" class="chip ${allOn ? 'on' : ''}" data-p="__all">${esc(t('all'))}</button>` : ''}</div>
@@ -604,15 +608,17 @@
       <label class="f" for="region">${esc(t('region'))} *</label><select class="in${err('region')}" id="region">${regs.slice(0, 4).map(regOpt).join('')}<option disabled>──────</option>${regs.slice(4).sort((a, b) => a.en.localeCompare(b.en)).map(regOpt).join('')}</select>
       </div>
       <div class="card">${sec(2, t('location'))}
-      <button type="button" class="btn green big" id="gpsBtn">${esc(t('gpsBtn'))}</button>
-      <div class="gpsnote" id="gpsNote">${esc(gpsNoteText())}</div>
+      <div class="seg locseg" role="group" aria-label="${esc(t('locPick'))}"><button type="button" id="locHere" class="${E.locMode === 'here' ? 'on' : ''}">${esc(t('locHere'))}</button><button type="button" id="locRemote" class="${E.locMode === 'remote' ? 'on' : ''}">${esc(t('locRemote'))}</button></div>
+      ${E.locMode === 'here' ? `<div class="locrow"><div class="gpsnote" id="gpsNote">${esc(gpsNoteText())}</div><button type="button" class="linkbtn" id="gpsBtn">${esc(t('locAgain'))}</button></div>`
+        : E.locMode === 'remote' ? `<div class="small muted" style="margin-top:8px">${esc(t('locRemoteHint'))}</div><div class="gpsnote" id="gpsNote">${esc(gpsNoteText())}</div>`
+        : `<div class="gpsnote" id="gpsNote">${esc(gpsNoteText())}</div>`}
       ${feat('photo') ? `<div class="photorow"><label class="btn" for="photoIn">📷 ${esc(E.photo || (target && target.has_photo) ? t('photoChange') : t('photoAdd'))}</label><input type="file" id="photoIn" accept="image/*" capture="environment" class="hide">
         ${E.photo ? `<img class="thumb" alt="" src="${E.photo}"><button type="button" class="linkbtn" id="photoDel">${esc(t('remove'))}</button>` : `<span class="small muted">${esc(target && target.has_photo ? t('photoHave') : t('photoHint'))}</span>`}</div>` : ''}
-      <details id="locMore" ${E.showLoc ? 'open' : ''} style="margin-top:8px"><summary class="small" style="font-weight:700;cursor:pointer">${esc(t('otherLoc'))}</summary>
+      <div id="locMore" class="${E.locMode === 'remote' || E.errors.maps_url ? '' : 'hide'}" style="margin-top:8px">
         <label class="f small" for="maps_url">${esc(t('orPaste'))}</label><input class="in${err('maps_url')}" id="maps_url" inputmode="url" placeholder="${esc(t('pasteHint'))}" value="${esc(f.maps_url)}">
-        <div class="small muted" style="margin-top:8px">${esc(t('orPick'))}</div><div id="mini" class="mini"></div></details>
+        <div class="small muted" style="margin-top:8px">${esc(t('orPick'))}</div><div id="mini" class="mini"></div></div>
       </div>
-      <div class="card" style="padding-bottom:4px">${sec(3, t('tasks'))}<div id="taskSecs"></div></div>
+      <div class="card" style="padding-bottom:4px">${sec(3, t('tasks'))}${!E.venueUuid ? `<button type="button" class="linkbtn" id="copyFrom" style="margin:0 0 8px">${esc(t('copyFrom'))}</button><div id="copyNote"></div>` : ''}<div id="taskSecs"></div></div>
       <div class="card">${sec(4, t('secContact'))}
       <label class="f" for="c_name">${esc(t('cName'))} *</label><input class="in${err('c_name')}" id="c_name" maxlength="60" autocomplete="off" placeholder="${esc(t('cNamePh'))}" value="${esc(ct.name)}">
       ${E.errors.c_name ? `<div class="errtxt">${esc(t('req'))}</div>` : ''}
@@ -620,7 +626,8 @@
       ${E.errors.c_phone ? `<div class="errtxt">${esc(E.errors.c_phoneBad ? t('cPhoneBad') : t('req'))}</div>` : ''}
       <label class="f" for="c_line">${esc(t('cLine'))}</label><input class="in" id="c_line" maxlength="40" autocapitalize="off" autocomplete="off" placeholder="${esc(t('cLinePh'))}" value="${esc(ct.line)}">
       </div>
-      <div class="card">${sec(5, t('secMore'))}
+      ${feat('hours') ? `<div class="card">${sec(5, t('secHours'))}<div id="hoursBox"></div></div>` : ''}
+      <div class="card">${sec(feat('hours') ? 6 : 5, t('secMore'))}
       <details id="detMore" ${E.showMore || target ? 'open' : ''}><summary class="small" style="font-weight:700;cursor:pointer">${esc(t('showMore'))}</summary>
       <label class="f" for="name_en">${esc(t('nameEn'))}</label><input class="in" id="name_en" maxlength="120" value="${esc(f.name_en)}">
       <label class="f" for="op_status">${esc(t('statusLbl'))}</label><select class="in" id="op_status">${(S.config.statuses || []).map(x => `<option ${f.op_status === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -629,10 +636,17 @@
       <label class="f" for="address">${esc(t('address'))}</label><input class="in" id="address" maxlength="300" placeholder="${esc(t('addressPh'))}" value="${esc(f.address)}">
       <label class="f" for="notes">${esc(t('notes'))}</label>${E.origNotes ? `<div class="small muted" style="white-space:pre-wrap">${esc(E.origNotes)}</div>` : ''}<textarea class="in" id="notes" maxlength="1000" placeholder="${esc(t('notesPh'))}">${esc(f.notes)}</textarea>
       </details></div>
-    <div class="sticky"><div id="formMsg"></div><button class="btn primary big" id="saveBtn">${esc(t('save'))}</button></div></div>`;
-    if ($('photoIn')) $('photoIn').onchange = async e => { const fl = e.target.files && e.target.files[0]; if (!fl) return; try { E.photo = await shrinkPhoto(fl); E.photoId = ''; saveDraftSoon(); renderForm(); } catch (x) { formState('', `<div class="badbox">${esc(t('photoBad'))}</div>`); } };
-    if ($('photoDel')) $('photoDel').onclick = () => { E.photo = ''; E.photoId = ''; saveDraftSoon(); renderForm(); };
-    $('locMore').ontoggle = () => { E.showLoc = $('locMore').open; if (E.showLoc) drawMini(); };
+    <div class="sticky"><div id="formMsg"></div><div id="progress" class="progress small"></div><button class="btn primary big" id="saveBtn">${esc(t('save'))}</button></div></div>`;
+    if ($('photoIn')) $('photoIn').onchange = async e => { const fl = e.target.files && e.target.files[0]; if (!fl) return; try { E.photo = await shrinkPhoto(fl); E.photoId = ''; startPhotoUpload(E); saveDraftSoon(); renderForm(); } catch (x) { formState('', `<div class="badbox">${esc(t('photoBad'))}</div>`); } };
+    if ($('photoDel')) $('photoDel').onclick = () => { E.photo = ''; E.photoId = ''; E.photoUp = null; saveDraftSoon(); renderForm(); };
+    const setMode = md => { if (E.locMode === md) return; E.locMode = md; if (!E.venueUuid) ls.set('gv_locmode', md);
+      if (md === 'remote' && E.gps && E.gps.source === 'gps') E.gps = null;   // a fix taken away from the venue (e.g. at the office) is not the venue
+      saveDraftSoon(); renderForm(); if (md === 'here') captureGps(); };
+    $('locHere').onclick = () => setMode('here'); $('locRemote').onclick = () => setMode('remote');
+    if ($('copyFrom')) $('copyFrom').onclick = openCopyFrom;
+    $('main').oninput = $('main').onclick = () => setTimeout(updateProgress, 0);
+    $('name_th').addEventListener('input', () => { clearTimeout(S.dupT); S.dupT = setTimeout(liveDup, 350); });
+    $('c_phone').addEventListener('blur', () => { const x = fmtPhone($('c_phone').value); if (x !== $('c_phone').value) { $('c_phone').value = x; $('c_phone').dispatchEvent(new Event('input')); } liveDup(); });
     $('detMore').ontoggle = () => { E.showMore = $('detMore').open; };
     if ($('discard')) $('discard').onclick = () => { ls.del(draftKey(E.venueUuid)); S.draftNote = false; S.edit = null; renderForm(); };
     ['c_name', 'c_phone', 'c_line'].forEach(id => $(id).oninput = $(id).onchange = () => { f.contact = joinContact({ name: $('c_name').value, phone: $('c_phone').value, line: $('c_line').value }); saveDraftSoon(); });
@@ -643,9 +657,11 @@
       else { f.projects = f.projects.includes(c.dataset.p) ? f.projects.filter(x => x !== c.dataset.p) : f.projects.concat(c.dataset.p); }
       saveDraftSoon(); renderForm();
     });
-    $('gpsBtn').onclick = captureGps;
+    if ($('gpsBtn')) $('gpsBtn').onclick = captureGps;
     $('saveBtn').onclick = () => confirmSubmit();
-    drawTasks(); if (E.showLoc) drawMini();
+    drawTasks(); drawHours(); if (E.locMode === 'remote' || E.errors.maps_url) drawMini();
+    liveDup(); updateProgress();
+    if (E.locMode === 'here' && !E.gps && !E.autoGps && !E.venueUuid) { E.autoGps = true; captureGps(); }   // new venue: locate right away
     if (!E.f.projects.length) $('taskSecs').innerHTML = `<div class="small muted" style="padding-bottom:8px">${esc(t('pickProjectFirst'))}</div>`;
   }
   function gpsNoteText() {
@@ -655,12 +671,14 @@
     if (g.source === 'link') return t('gpsFromLink');
     return t('gpsPicked');
   }
-  function setGps(g) { S.edit.gps = g; $('gpsNote').textContent = gpsNoteText(); drawMini(); saveDraftSoon(); }
+  function setGps(g) { S.edit.gps = g; if ($('gpsNote')) $('gpsNote').textContent = gpsNoteText(); drawMini(); saveDraftSoon(); liveDup(); updateProgress(); }
   function captureGps() {
-    if (!navigator.geolocation) { $('gpsNote').textContent = t('gpsDenied'); return; }
-    $('gpsNote').textContent = t('locating');
-    navigator.geolocation.getCurrentPosition(p => setGps({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), source: 'gps', accuracy: Math.round(p.coords.accuracy || 0) }),
-      () => { $('gpsNote').textContent = t('gpsDenied'); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    const note = x => { if ($('gpsNote')) $('gpsNote').textContent = x; };
+    if (!navigator.geolocation) { note(t('gpsDenied')); return; }
+    note(t('locating'));
+    const E0 = S.edit;
+    navigator.geolocation.getCurrentPosition(p => { if (S.edit === E0 && E0.locMode !== 'remote') setGps({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), source: 'gps', accuracy: Math.round(p.coords.accuracy || 0) }); },
+      () => note(t('gpsDenied')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   }
   function coordsFromText(u) {
     try { u = decodeURIComponent(u); } catch (e) { }
@@ -721,6 +739,125 @@
       <div class="grid2"><div><label class="f small">${esc(t('posture'))} *</label>${seg('posture', ['standing', 'sitting'])}</div><div><label class="f small">${esc(t('movement'))} *</label>${seg('movement', ['stationary', 'ambulatory'])}</div></div>
       <label class="f small">${esc(t('spot'))}</label><input class="in" list="dlSpot${i}" maxlength="80" placeholder="${esc(t('spotPh'))}" data-i="${i}" data-k="spot" value="${esc(tk.spot)}"><datalist id="dlSpot${i}">${spots.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`;
   }
+  // ---------------- opening days + hours ----------------
+  // Stored in the master's "Opening hours" column in one plain format: "Mon–Fri 08:00–17:00", "Daily 24 hrs", "Mon, Wed, Sat 09:00–18:00".
+  const DAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const TIMES = Array.from({ length: 49 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'));
+  function parseHours(str) {
+    const m = String(str || '').trim().match(/^(.+?)\s+(24 hrs|(\d{2}:\d{2})–(\d{2}:\d{2}))$/);
+    if (!m) return null;
+    const days = Array(7).fill(false);
+    if (m[1] === 'Daily') days.fill(true);
+    else for (const part of m[1].split(/,\s*/)) {
+      const r = part.split('–'), a = DAY_EN.indexOf(r[0]), b = DAY_EN.indexOf(r[1] || r[0]);
+      if (a < 0 || b < 0 || b < a) return null;
+      for (let i = a; i <= b; i++) days[i] = true;
+    }
+    return { days, allDay: m[2] === '24 hrs', open: m[3] || '08:00', close: m[4] || '17:00' };
+  }
+  function fmtHours(h, names) {
+    names = names || DAY_EN;
+    if (!h || !h.days.some(Boolean)) return '';
+    let d;
+    if (h.days.every(Boolean)) d = names === DAY_EN ? 'Daily' : t('hDaily');
+    else {
+      const runs = []; let i = 0;
+      while (i < 7) { if (!h.days[i]) { i++; continue; } let j = i; while (j + 1 < 7 && h.days[j + 1]) j++; runs.push(j - i >= 2 ? names[i] + '–' + names[j] : j > i ? names[i] + ', ' + names[j] : names[i]); i = j + 1; }
+      d = runs.join(', ');
+    }
+    return d + ' ' + (h.allDay ? (names === DAY_EN ? '24 hrs' : t('h24')) : h.open + '–' + h.close);
+  }
+  const hoursValid = str => { const h = parseHours(str); return !!h && h.days.some(Boolean) && (h.allDay || h.open !== h.close); };
+  /** In the app's language; text typed straight into the sheet is shown as it is. */
+  const hoursText = str => { const h = parseHours(str); return h ? fmtHours(h, t('hDays')) : String(str || ''); };
+  function drawHours() {
+    const box = $('hoursBox'); if (!box) return;
+    const E = S.edit, f = E.f;
+    if (!E.hrs) E.hrs = parseHours(f.hours) || { days: Array(7).fill(false), allDay: false, open: '08:00', close: '17:00' };
+    const h = E.hrs, names = t('hDays');
+    const same = arr => h.days.every((x, i) => x === arr[i]);
+    const P = { daily: [1, 1, 1, 1, 1, 1, 1], monfri: [1, 1, 1, 1, 1, 0, 0], monsat: [1, 1, 1, 1, 1, 1, 0] };
+    const opt = (sel, list) => list.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
+    const old = f.hours && !parseHours(f.hours) ? f.hours : '';
+    box.innerHTML = `${old ? `<div class="small muted" style="margin-bottom:6px">${esc(t('hOld'))}: ${esc(old)}</div>` : ''}
+      <div class="row">${Object.keys(P).map(k => `<button type="button" class="chip ${same(P[k].map(Boolean)) ? 'on' : ''}" data-hp="${k}">${esc(t(k === 'daily' ? 'hDaily' : k === 'monfri' ? 'hMonFri' : 'hMonSat'))}</button>`).join('')}
+        <button type="button" class="chip ${h.allDay ? 'on' : ''}" data-h24="1">${esc(t('h24'))}</button></div>
+      <div class="days${E.errors.hours && !h.days.some(Boolean) ? ' err' : ''}">${names.map((n, i) => `<button type="button" class="${h.days[i] ? 'on' : ''}" data-hd="${i}" aria-pressed="${h.days[i]}">${esc(n)}</button>`).join('')}</div>
+      ${h.allDay ? '' : `<div class="hrow"><div><label class="f small" for="hOpen">${esc(t('hOpen'))}</label><select class="in" id="hOpen">${opt(h.open, TIMES.slice(0, 48))}</select></div>
+        <div><label class="f small" for="hClose">${esc(t('hClose'))}</label><select class="in${E.errors.hours && h.open === h.close ? ' err' : ''}" id="hClose">${opt(h.close, TIMES.slice(1))}</select></div></div>`}
+      <div class="small" style="margin-top:6px;font-weight:700">${h.days.some(Boolean) ? '🕘 ' + esc(fmtHours(h, names)) : `<span class="${E.errors.hours ? 'errtxt' : 'muted'}">${esc(t('hDaysReq'))}</span>`}</div>`;
+    const commit = () => { f.hours = fmtHours(h); if (E.errors.hours && hoursValid(f.hours)) delete E.errors.hours; saveDraftSoon(); drawHours(); updateProgress(); };
+    box.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { h.days = P[b.dataset.hp].map(Boolean); commit(); });
+    box.querySelectorAll('[data-hd]').forEach(b => b.onclick = () => { h.days[+b.dataset.hd] = !h.days[+b.dataset.hd]; commit(); });
+    box.querySelector('[data-h24]').onclick = () => { h.allDay = !h.allDay; commit(); };
+    if ($('hOpen')) $('hOpen').onchange = e => { h.open = e.target.value; commit(); };
+    if ($('hClose')) $('hClose').onchange = e => { h.close = e.target.value; commit(); };
+  }
+
+  // ---------------- form helpers: progress, phone format, live duplicates, copy from a venue ----------------
+  function fmtPhone(p) {
+    const d = String(p || '').replace(/[\s-]/g, '');
+    if (/^0[689]\d{8}$/.test(d)) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+    if (/^02\d{7}$/.test(d)) return '02-' + d.slice(2, 5) + '-' + d.slice(5);
+    if (/^0\d{8}$/.test(d)) return d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5);
+    return String(p || '').trim();
+  }
+  function updateProgress() {
+    const el = $('progress'), E = S.edit; if (!el || !E || E.phase === 'done') return;
+    const keep = E.errors; validateForm(); const er = E.errors; E.errors = keep;
+    const miss = [];
+    if (er.name_th) miss.push(t('f_name_th')); if (er.projects) miss.push(t('f_projects')); if (er.region) miss.push(t('f_region'));
+    if (Object.keys(er).some(k => /^t\d/.test(k))) miss.push(t('tasks'));
+    if (er.c_name) miss.push(t('cName')); if (er.c_phone) miss.push(t('cPhone')); if (er.hours) miss.push(t('f_hours'));
+    el.innerHTML = miss.length ? `<span class="muted">${esc(t('missing'))}:</span> ${miss.map(esc).join(' · ')}` : `<span class="ok">${esc(t('ready'))}</span>`;
+  }
+  const normName = v => String(v || '').toLowerCase().replace(/^(ร้าน|บริษัท|บจก\.?|หจก\.?)\s*/, '').replace(/(จำกัด|co\.?,?\s*ltd\.?|company limited)$/i, '').replace(/[^a-z0-9฀-๿]/g, '');
+  const phoneKeys = s => (String(s || '').match(/\+?\d[\d\s-]{7,}\d/g) || []).map(x => { let d = x.replace(/\D/g, ''); if (d.startsWith('66') && d.length >= 11) d = '0' + d.slice(2); return d.slice(-9); }).filter(d => d.length === 9);
+  /** Same checks the server runs on save, shown while typing (new venues only). */
+  function liveDup() {
+    const box = $('dupLive'), E = S.edit; if (!box || !E || E.venueUuid) return;
+    const n = normName(E.f.name_th) || normName(E.f.name_en), pk = phoneKeys(E.f.contact), g = E.gps, R = S.config.duplicateRadiusM || 150;
+    const hits = [];
+    for (const v of S.venues) {
+      const why = [], a = normName(v.name_th), b = normName(v.name_en);
+      if (n.length >= 3 && [a, b].some(x => x && (x === n || (n.length >= 4 && x.length >= 4 && (x.includes(n) || n.includes(x)))))) why.push('name');
+      if (pk.length && phoneKeys(v.contact).some(k => pk.includes(k))) why.push('phone');
+      const dm = g && hasGps(v) ? distM(g, v) : Infinity; if (dm <= R) why.push('near ' + Math.round(dm));
+      if (why.length) hits.push({ v, why });
+      if (hits.length >= 3) break;
+    }
+    box.innerHTML = hits.length ? `<div class="warnbox small" style="margin-top:6px"><b>⚠ ${esc(t('dupLive'))}</b>${hits.map(h => `<div style="margin-top:4px">${esc(h.v.master_id || t('pending'))} · ${esc(vName(h.v))} <span class="muted">(${esc(h.why.map(whyText).join(', '))})</span> <button type="button" class="chip" data-dv="${esc(h.v.uuid)}">${esc(t('dupView'))}</button></div>`).join('')}</div>` : '';
+    box.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { saveDraftNow(); S.selected = b.dataset.dv; go('map'); });   // draft kept: back to "Add" restores it
+  }
+  function openCopyFrom() {
+    const E = S.edit, d = document.createElement('div'); d.className = 'sheetbg'; d.id = 'copySheet';
+    d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(t('copyTitle'))}</h3><input class="in" id="cpQ" placeholder="${esc(t('copySearch'))}" autocomplete="off"><div id="cpList" class="cplist"></div><div class="actions"><button class="btn" id="cpClose">${esc(t('close'))}</button></div></div>`;
+    document.body.appendChild(d);
+    const draw = () => {
+      const q = $('cpQ').value.trim().toLowerCase();
+      const list = S.venues.filter(v => venueTasks(v).length && (!q || [v.name_th, v.name_en, v.master_id].some(x => String(x || '').toLowerCase().includes(q)))).slice(0, 30);
+      $('cpList').innerHTML = list.map(v => `<button type="button" class="cprow" data-cp="${esc(v.uuid)}"><b>${esc(vName(v))}</b> <span class="muted small">${esc(v.master_id || t('pending'))} · ${venueTasks(v).length} ${esc(t('tasks'))}${v.hours ? ' · 🕘' : ''}</span></button>`).join('') || `<div class="small muted">—</div>`;
+      $('cpList').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => {
+        const v = S.venues.find(x => x.uuid === b.dataset.cp); d.remove();
+        const ps = E.f.projects.length ? E.f.projects : (v.projects || []).filter(p => S.me.projects.includes(p));
+        if (!E.f.projects.length) E.f.projects = ps.slice();
+        const add = venueTasks(v).filter(tk => ps.includes(tk.project)).map(tk => ({ project: tk.project, task_type: tk.task_type, name: tk.name, posture: tk.posture, movement: tk.movement, spot: tk.spot || '' }));
+        E.tasks = E.tasks.filter(tk => tk.uuid || tk.name.trim() || tk.task_type).concat(add);
+        ['industry', 'environment_type'].forEach(k => { if (!E.f[k] && v[k]) E.f[k] = v[k]; });
+        if (!E.f.hours && v.hours) { E.f.hours = v.hours; E.hrs = null; }
+        saveDraftSoon(); renderForm();
+        if ($('copyNote')) $('copyNote').innerHTML = `<div class="okbox small" style="margin-bottom:8px">✅ ${esc(t('copyDone', add.length, vName(v)))}</div>`;
+      });
+    };
+    $('cpQ').oninput = draw; draw(); $('cpQ').focus();
+    $('cpClose').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+  }
+  function startPhotoUpload(E) {
+    const data = E.photo, key = uuid();
+    E.photoUp = api('uploadPhoto', { submissionId: key, data }).then(r => { if (r.ok && E.photo === data) { E.photoId = r.photoId; saveDraftSoon(); } return r; });
+    return E.photoUp;
+  }
+
   // Venue contact person: stored in the master's single "Venue contact" column as "Name · Tel 08x · LINE id"
   const PHONE_RE = /(\+?\d[\d\s-]{7,}\d)/;
   function splitContact(c) {
@@ -751,6 +888,7 @@
       if (!ct.phone) er.c_phone = 1;
     }
     if (touched && ct.phone && !phoneOk(ct.phone)) { er.c_phone = 1; er.c_phoneBad = 1; }
+    if (feat('hours') && (!E.venueUuid || f.hours !== ((E.base || {}).hours || '')) && !hoursValid(f.hours)) er.hours = 1;
     const seen = {};
     E.tasks.forEach((tk, i) => {
       if (tk.remove || !f.projects.includes(tk.project)) return;
@@ -816,14 +954,15 @@
   }
   async function submitForm(confirmDup) {
     const E = S.edit;
-    if (!validateForm()) { if (E.errors.maps_url) E.showLoc = true; renderForm(); formState('', `<div class="badbox">${esc(t('errFix'))}</div>`); const first = document.querySelector('.err'); first && first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (!validateForm()) { if (E.errors.maps_url) E.locMode = 'remote'; renderForm(); formState('', `<div class="badbox">${esc(t('errFix'))}</div>`); const first = document.querySelector('.err'); first && first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     E.submissionId = E.submissionId || uuid();   // same id on every retry of this entry -> no duplicates
     saveDraftNow();
     const tasks = E.tasks.filter(tk => E.f.projects.includes(tk.project) || tk.remove).map(tk => ({ uuid: tk.uuid || '', project: tk.project, task_type: tk.task_type, name: tk.name, posture: tk.posture, movement: tk.movement, spot: tk.spot || '', remove: !!tk.remove }));
     const body = { submissionId: E.submissionId, venueUuid: E.venueUuid || undefined, baseVersion: E.baseVersion || undefined, venue: E.f, tasks, gps: E.gps || undefined, confirmNotDuplicate: !!confirmDup };
     if (E.photo && !E.photoId && feat('photo')) {
       busy(true, t('busyPhoto'));
-      const up = await api('uploadPhoto', { submissionId: E.submissionId, data: E.photo });
+      const up = await (E.photoUp || startPhotoUpload(E));   // usually already finished while the form was being filled in
+      if (!up.ok) E.photoUp = null;
       if (!up.ok) { busy(false); formState('failed', `<div class="badbox">${esc(t('photoFail'))} ${esc(errText(up))}</div>`); return; }
       E.photoId = up.photoId; saveDraftNow();
     }
@@ -884,7 +1023,7 @@
     const mapLine = g ? `🗺️ https://maps.google.com/?q=${g.lat},${g.lng}` : (v.maps_url ? '🗺️ ' + v.maps_url : '');
     const review = r.changeId ? ` · waiting for review ${S.config.reviewerMention || ''}`.trimEnd() : '';
     const photoLine = E.photo || E.photoId ? '📷 Storefront photo: in the app' : '';
-    if (r.isNew) return [`📍 NEW VENUE · ${head}`, name, [v.region, v.industry].filter(Boolean).join(' · '), `Projects: ${(v.projects || []).map(projLabel).join(', ')}`, taskLines, v.contact ? `Contact: ${v.contact}` : '', gpsLine, mapLine, photoLine, `By ${nick}${review}`].filter(Boolean).join('\n');
+    if (r.isNew) return [`📍 NEW VENUE · ${head}`, name, [v.region, v.industry].filter(Boolean).join(' · '), `Projects: ${(v.projects || []).map(projLabel).join(', ')}`, taskLines, v.contact ? `Contact: ${v.contact}` : '', v.hours ? `Hours: ${v.hours}` : '', gpsLine, mapLine, photoLine, `By ${nick}${review}`].filter(Boolean).join('\n');
     const changed = (r.changed || []).map(k => k === 'gps' ? 'GPS' : k === 'tasks' ? 'tasks' : k === 'photo' ? 'photo' : k.replace(/_add$/, '').replace(/_/g, ' ')).join(', ');
     return [`✏️ VENUE UPDATED · ${head}`, `${v.master_id || 'Pending'} ${name}`, `Changed: ${changed || '—'}`, taskLines, (r.changed || []).includes('gps') ? gpsLine : '', (r.changed || []).includes('gps') ? mapLine : '', `By ${nick}${review}`].filter(Boolean).join('\n');
   }

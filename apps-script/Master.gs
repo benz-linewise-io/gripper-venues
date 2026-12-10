@@ -10,6 +10,8 @@ var FIELD_HEADER = {
   lead: 'Lead (our side)', contact: 'Venue contact', address: 'Address', maps_url: 'Google Maps',
   example_tasks: 'Example tasks', notes: 'Notes'
 };
+/** Columns the app uses when a tab has them (no error when missing). */
+var OPTIONAL_HEADER = { hours: 'Opening hours' };
 
 function masterCfg_() {
   var c = cfg_().master || {};
@@ -17,8 +19,9 @@ function masterCfg_() {
     headerRow: c.headerRow || 4,
     tabs: c.tabs || ['Bangkok', 'UBON', 'SNO'],
     optionalTabs: c.optionalTabs || [],
-    writable: c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
-      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes']
+    writable: (c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
+      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes'])
+      .concat(Object.keys(OPTIONAL_HEADER).map(function (k) { return OPTIONAL_HEADER[k]; }))
   };
 }
 
@@ -60,6 +63,7 @@ function readMasterAll_() {
 function masterToFields_(cells) {
   var c = cfg_(), out = {};
   Object.keys(FIELD_HEADER).forEach(function (f) { out[f] = CORE.clean(cells[FIELD_HEADER[f]]); });
+  Object.keys(OPTIONAL_HEADER).forEach(function (f) { if (cells[OPTIONAL_HEADER[f]] !== undefined) out[f] = CORE.clean(cells[OPTIONAL_HEADER[f]]); });   // left undefined when the tab has no such column
   out.projects = projectsFromCell_(out.projects, c);
   if (/^map \(search\)$/i.test(out.maps_url) || !CORE.isSafeUrl(out.maps_url)) out.maps_url = '';
   return out;
