@@ -422,6 +422,29 @@ t('0.3: opening hours written to and read from the "Opening hours" column', () =
   assert.strictEqual(master.shB._get(findRow('BKK-03'), hc).v, 'Mon–Fri 10:00–16:00');
 });
 
+t('0.3: venue list comes from the quick cache; a save shows up at once', () => {
+  call({ action: 'listVenues', idToken: APPROVER1 });
+  const before = OPS.by.getValues || 0;
+  const a = call({ action: 'listVenues', idToken: APPROVER1 });
+  assert.ok(a.ok);
+  assert.strictEqual((OPS.by.getValues || 0) - before, 0, 'second read hits no venue sheets');
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,
+    venue: { name_th: 'ร้านแคชใหม่', region: 'Bangkok', projects: ['grape'], contact: 'คุณแคช · Tel 0817778888', hours: 'Daily 24 hrs' }, tasks: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.ok(call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(v => v.name_th === 'ร้านแคชใหม่'), 'new venue visible right after save');
+});
+t('0.3: speed log: server + phone timings flushed to ADMIN Timings with a summary', () => {
+  call({ action: 'timing', idToken: APPROVER1, _t: [{ a: 'boot_map', ms: 2100, ok: true, v: '0.3.0' }, { a: 'x', ms: -5, ok: true }] });
+  ctx.syncJob();
+  const admin = env.books[env.props.ADMIN_ID], sh = admin.getSheetByName('Timings');
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
+  assert.ok(rows.find(r => r[1] === 'phone' && r[2] === 'boot_map' && r[3] === 2100), 'phone timing logged');
+  assert.ok(rows.find(r => r[1] === 'server' && r[2] === 'listVenues'), 'server timing logged');
+  assert.ok(!rows.find(r => r[3] < 0), 'bad values dropped');
+  assert.ok(!JSON.stringify(rows).includes('Uapprover1') && !JSON.stringify(rows).includes('tk-'), 'no user ids or tokens');
+  assert.ok(/phone boot_map/.test(call({ action: 'bootstrap', idToken: ADMIN1 }).ok ? JSON.stringify(ctx.healthAll_().timing_summary) : ''), 'summary written');
+});
+
 t('save is lean on sheet calls', () => {
   const before = OPS.n, by0 = Object.assign({}, OPS.by);
   const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,

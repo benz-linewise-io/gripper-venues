@@ -22,6 +22,15 @@ function syncJob() {
     health_('pending_changes', { pending: pend.filter(function (x) { return x.status === 'pending'; }).length, failed: pend.filter(function (x) { return x.status !== 'pending'; }).length });
     health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
   } catch (e2) { }
+  listEnd_();
+  try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
+}
+
+/** 0.3: every 5 min in working hours, load the script and its caches so the first person to open the app doesn't wait for a cold start. */
+function keepWarm() {
+  var h = Number(Utilities.formatDate(new Date(), 'Asia/Bangkok', 'H'));
+  if (h < 7 || h >= 21) return;
+  cfg_(); listCached_();
 }
 
 /** Refresh button: anyone active can pull the latest from the Leads master. At most once a minute for non-admins. */

@@ -19,7 +19,8 @@ var ACTIONS = {
   listUsers: function (b) { return listUsers_(b); },
   decideUser: function (b) { return decideUser_(b); },
   syncNow: function (b) { return syncNowApi_(b); },
-  ping: function (b) { caller_(b.idToken); return {}; },   // warms the server + token cache before a save
+  ping: function (b) { caller_(b.idToken); return {}; },
+  timing: function (b) { caller_(b.idToken); return {}; },   // carries the phone's timings (body._t) when nothing else is being sent   // warms the server + token cache before a save
   uploadPhoto: function (b) { return uploadPhoto_(b); },
   getPhoto: function (b) { return getPhoto_(b); },
   setFollowUp: function (b) { return setFollowUp_(b); },
@@ -29,20 +30,23 @@ var ACTIONS = {
 var MAX_BODY = { uploadPhoto: 1500000 };
 
 function doPost(e) {
-  var body = {}, action = '';
-  tblReset_(true); _auditBuf = []; _inRequest = true;
+  var body = {}, action = '', t0 = Date.now(), okFlag = 'fail';
+  tblReset_(true); _auditBuf = []; _inRequest = true; _tmBuf = []; _listDirty = false;
   try {
     if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
     if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');
+    if (Array.isArray(body._t)) body._t.slice(0, 30).forEach(function (x) { if (x && typeof x === 'object') tmAdd_('phone', x.a, x.ms, x.ok === true || x.ok === 'ok' ? true : x.ok, x.v); });
     var out = ACTIONS[action](body);
     out.ok = out.ok !== false;
+    okFlag = out.ok ? true : (out.code || 'fail');
     out.serverVersion = APP_VERSION;
     return json_(out);
   } catch (err) {
     var code = err instanceof AppError ? err.code : 'server';
+    okFlag = code;
     if (code === 'server' || code === 'setup' || code === 'schema') {
       console.error(action + ' failed: ' + (err && err.stack || err));
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
@@ -50,6 +54,8 @@ function doPost(e) {
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
   } finally {
     _inRequest = false;
+    listEnd_();
+    if (action && action !== 'ping') { tmAdd_('server', action, Date.now() - t0, okFlag, APP_VERSION); tmSave_(); }
     if (_auditBuf.length) { try { withLock_(function () { }, 5000); } catch (x) { console.error('audit not written: ' + x.message); } }
   }
 }

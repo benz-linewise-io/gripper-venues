@@ -299,7 +299,8 @@ var SCHEMA = {
     RegionMap: ['province_th', 'province_en', 'master_tab', 'id_prefix', 'sort'],
     Audit: ['ts', 'actor', 'action', 'entity', 'entity_id', 'before_json', 'after_json', 'outcome'],
     Submissions: ['submission_id', 'actor', 'action', 'result_json', 'created_at'],
-    Health: ['key', 'value', 'updated_at']
+    Health: ['key', 'value', 'updated_at'],
+    Timings: ['ts', 'side', 'action', 'ms', 'ok', 'version']   // 0.3: speed log (no user data)
   }
 };
 
@@ -367,7 +368,7 @@ Tbl.prototype._check = function (head) {
   }
   this._checked = true;
 };
-var SCHEMA_AUTOCREATE = [];
+var SCHEMA_AUTOCREATE = ['Timings'];
 /** Find one row by exact cell value without reading the whole tab (TextFinder). */
 Tbl.prototype.findFast = function (col, val) {
   if (this._rows) return this.find(col, val);
@@ -406,7 +407,7 @@ Tbl.prototype._toRow = function (o) {
   return this.cols.map(function (c) { var v = o[c]; return v == null ? '' : CORE.sheetSafe(typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v); });
 };
 Tbl.prototype.insert = function (o) {
-  this._check();
+  this._check(); this._dirty();
   var row = this._toRow(o);
   this.sh.appendRow(row);
   o._row = this.sh.getLastRow();
@@ -414,7 +415,7 @@ Tbl.prototype.insert = function (o) {
   return o;
 };
 Tbl.prototype.update = function (rowObj, patch) {
-  this._check();
+  this._check(); this._dirty();
   var merged = {};
   for (var k in rowObj) merged[k] = rowObj[k];
   for (var p in patch) merged[p] = patch[p];
@@ -438,9 +439,17 @@ function cfg_() {
 function cfgFlush_() { CacheService.getScriptCache().remove('cfg_v1'); }
 
 function health_(key, value) {
+  try { CacheService.getScriptCache().remove('health_v1'); } catch (e) { }
   var t = new Tbl('ADMIN', 'Health'), r = t.find('key', key), v = typeof value === 'string' ? value : JSON.stringify(value);
   if (r) t.update(r, { value: v, updated_at: CORE.nowIso() });
   else t.insert({ key: key, value: v, updated_at: CORE.nowIso() });
+}
+/** Health rows, cached 5 min (cleared on every health_ write). */
+function healthCached_() {
+  var c = CacheService.getScriptCache(), hit = c.get('health_v1');
+  if (hit) return JSON.parse(hit);
+  var h = healthAll_(); try { c.put('health_v1', JSON.stringify(h), 300); } catch (e) { }
+  return h;
 }
 function healthAll_() {
   var out = {};
@@ -469,6 +478,74 @@ function auditFlush_() {
     t.sh.getRange(t.sh.getLastRow() + 1, 1, data.length, t.cols.length).setValues(data);
     t._rows = null;
   } catch (e) { console.error('audit failed: ' + e.message); }
+}
+
+
+// ---------------- 0.3: quick cache of the venue list ----------------
+// The map's data (Venues, VenueTasks, TaskCatalog) is kept in CacheService under a version number.
+// Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
+// Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
+var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
+Tbl.prototype._dirty = function () {
+  if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;
+  if (!_listDirty) listBump_();   // bump at the first write and again when the request ends
+  _listDirty = true;
+};
+function listBump_() { try { CacheService.getScriptCache().put('lv_ver', String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+function listEnd_() { if (_listDirty) listBump_(); _listDirty = false; }
+function listCached_() {
+  var c = CacheService.getScriptCache(), ver = c.get('lv_ver');
+  if (!ver) { listBump_(); ver = c.get('lv_ver') || 'x'; }
+  var head = c.get('lv:' + ver + ':n');
+  if (head) {
+    var keys = []; for (var i = 0; i < Number(head); i++) keys.push('lv:' + ver + ':' + i);
+    var got = c.getAll(keys), txt = '';
+    for (var k = 0; k < keys.length && got[keys[k]] != null; k++) txt += got[keys[k]];
+    if (k === keys.length) { try { return JSON.parse(txt); } catch (e) { } }
+  }
+  var strip = function (rows) { return rows.map(function (r) { var o = {}; for (var x in r) if (x !== '_row') o[x] = r[x]; return o; }); };
+  var data = { venues: strip(new Tbl('DB', 'Venues').all()), tasks: strip(new Tbl('DB', 'VenueTasks').all()), catalog: strip(new Tbl('DB', 'TaskCatalog').all()) };
+  try {
+    var s = JSON.stringify(data), parts = {}, n = 0, CH = 25000;   // < 100 KB per value even for Thai text
+    for (var p = 0; p < s.length; p += CH) parts['lv:' + ver + ':' + (n++)] = s.slice(p, p + CH);
+    if (n <= 200) { c.putAll(parts, 600); c.put('lv:' + ver + ':n', String(n), 600); }
+  } catch (e) { console.warn('list cache not stored: ' + e.message); }
+  return data;
+}
+
+// ---------------- 0.3: speed log ----------------
+// Each request adds its server time (and the phone's own timings, sent along with it) to a short list in the cache.
+// syncJob moves the list into ADMIN > Timings every 15 min and writes a p50/p90 summary to ADMIN > Health > timing_summary.
+var _tmBuf = [];
+function tmAdd_(side, action, ms, ok, ver) {
+  ms = Math.round(Number(ms));
+  if (!(ms >= 0 && ms < 600000)) return;
+  _tmBuf.push([CORE.nowIso(), side, String(action).slice(0, 30), ms, ok ? 'ok' : String(ok || 'fail').slice(0, 20), String(ver || '').slice(0, 12)]);
+}
+function tmSave_() {
+  if (!_tmBuf.length) return;
+  try {
+    var c = CacheService.getScriptCache(), cur = JSON.parse(c.get('tm_buf') || '[]');
+    cur = cur.concat(_tmBuf).slice(-600); _tmBuf = [];
+    c.put('tm_buf', JSON.stringify(cur), 21600);
+  } catch (e) { _tmBuf = []; }
+}
+function tmFlush_() {
+  var c = CacheService.getScriptCache(), cur = JSON.parse(c.get('tm_buf') || '[]');
+  if (!cur.length) return 0;
+  c.remove('tm_buf');
+  var T = new Tbl('ADMIN', 'Timings'); T._check();
+  T.sh.getRange(T.sh.getLastRow() + 1, 1, cur.length, cur[0].length).setValues(cur);
+  var last = T.sh.getLastRow(), n = Math.min(3000, last - 1);
+  var rows = n > 0 ? T.sh.getRange(last - n + 1, 1, n, 6).getValues() : [], by = {};
+  rows.forEach(function (r) { if (r[4] !== 'ok') return; var k = r[1] + ' ' + r[2]; (by[k] = by[k] || []).push(Number(r[3])); });
+  var sum = {};
+  Object.keys(by).sort().forEach(function (k) {
+    var a = by[k].sort(function (x, y) { return x - y; }), q = function (p) { return a[Math.min(a.length - 1, Math.floor(p * a.length))]; };
+    sum[k] = 'n=' + a.length + ' p50=' + (q(0.5) / 1000).toFixed(1) + 's p90=' + (q(0.9) / 1000).toFixed(1) + 's';
+  });
+  health_('timing_summary', sum);
+  return cur.length;
 }
 /**
  * Auth.gs — LINE ID-token verification + staff registry (ADMIN/Users).
@@ -561,7 +638,8 @@ var ACTIONS = {
   listUsers: function (b) { return listUsers_(b); },
   decideUser: function (b) { return decideUser_(b); },
   syncNow: function (b) { return syncNowApi_(b); },
-  ping: function (b) { caller_(b.idToken); return {}; },   // warms the server + token cache before a save
+  ping: function (b) { caller_(b.idToken); return {}; },
+  timing: function (b) { caller_(b.idToken); return {}; },   // carries the phone's timings (body._t) when nothing else is being sent   // warms the server + token cache before a save
   uploadPhoto: function (b) { return uploadPhoto_(b); },
   getPhoto: function (b) { return getPhoto_(b); },
   setFollowUp: function (b) { return setFollowUp_(b); },
@@ -571,20 +649,23 @@ var ACTIONS = {
 var MAX_BODY = { uploadPhoto: 1500000 };
 
 function doPost(e) {
-  var body = {}, action = '';
-  tblReset_(true); _auditBuf = []; _inRequest = true;
+  var body = {}, action = '', t0 = Date.now(), okFlag = 'fail';
+  tblReset_(true); _auditBuf = []; _inRequest = true; _tmBuf = []; _listDirty = false;
   try {
     if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
     if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');
+    if (Array.isArray(body._t)) body._t.slice(0, 30).forEach(function (x) { if (x && typeof x === 'object') tmAdd_('phone', x.a, x.ms, x.ok === true || x.ok === 'ok' ? true : x.ok, x.v); });
     var out = ACTIONS[action](body);
     out.ok = out.ok !== false;
+    okFlag = out.ok ? true : (out.code || 'fail');
     out.serverVersion = APP_VERSION;
     return json_(out);
   } catch (err) {
     var code = err instanceof AppError ? err.code : 'server';
+    okFlag = code;
     if (code === 'server' || code === 'setup' || code === 'schema') {
       console.error(action + ' failed: ' + (err && err.stack || err));
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
@@ -592,6 +673,8 @@ function doPost(e) {
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
   } finally {
     _inRequest = false;
+    listEnd_();
+    if (action && action !== 'ping') { tmAdd_('server', action, Date.now() - t0, okFlag, APP_VERSION); tmSave_(); }
     if (_auditBuf.length) { try { withLock_(function () { }, 5000); } catch (x) { console.error('audit not written: ' + x.message); } }
   }
 }
@@ -726,19 +809,20 @@ function listVenues_(b) {
   var me = caller_(b.idToken, { needActive: true });
   var c = cfg_(), see = visibleTo_(me, c), ups = userProjects_(me);
   var approver = hasRole_(me, ROLES.VENUE_APPROVER);
-  var venues = new Tbl('DB', 'Venues').filter(function (v) {
+  var L = listCached_();   // 0.3: from the quick cache when nothing changed since the last read
+  var venues = L.venues.filter(function (v) {
     if (v.approval_status === 'rejected' && !(approver && b.includeRejected)) return false;
     return see(v);
   });
   var ids = {}; venues.forEach(function (v) { ids[v.uuid] = 1; });
-  var tasks = new Tbl('DB', 'VenueTasks').filter(function (t) {
+  var tasks = L.tasks.filter(function (t) {
     return ids[t.venue_uuid] && String(t.active) !== 'FALSE' && ups.indexOf(t.project) >= 0;
   }).map(function (t) {
     return { uuid: t.uuid, venue_uuid: t.venue_uuid, project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot, version: Number(t.version) || 1 };
   });
-  var catalog = new Tbl('DB', 'TaskCatalog').filter(function (t) { return String(t.active) !== 'FALSE'; })
+  var catalog = L.catalog.filter(function (t) { return String(t.active) !== 'FALSE'; })
     .map(function (t) { return { uuid: t.uuid, task_type: t.task_type, name: t.name, projects: String(t.projects || '').split(',').filter(Boolean) }; });
-  var h = healthAll_();
+  var h = healthCached_();
   return { venues: venues.map(venueOut_), tasks: tasks, catalog: catalog, sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '' } };
 }
 
@@ -1418,6 +1502,15 @@ function syncJob() {
     health_('pending_changes', { pending: pend.filter(function (x) { return x.status === 'pending'; }).length, failed: pend.filter(function (x) { return x.status !== 'pending'; }).length });
     health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
   } catch (e2) { }
+  listEnd_();
+  try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
+}
+
+/** 0.3: every 5 min in working hours, load the script and its caches so the first person to open the app doesn't wait for a cold start. */
+function keepWarm() {
+  var h = Number(Utilities.formatDate(new Date(), 'Asia/Bangkok', 'H'));
+  if (h < 7 || h >= 21) return;
+  cfg_(); listCached_();
 }
 
 /** Refresh button: anyone active can pull the latest from the Leads master. At most once a minute for non-admins. */
@@ -1848,4 +1941,11 @@ function testNotify() {
   var n = notifyApprovers_('✅ ทดสอบการแจ้งเตือน Gripper Venues — ถ้าเห็นข้อความนี้ แปลว่าตั้งค่าเรียบร้อยแล้ว');
   Logger.log('sent to ' + n + ' approver(s); check ADMIN > Health > last_notify_error if 0');
   return n;
+}
+
+/** 0.3: run once after deploying 0.3 — adds the keep-warm trigger (every 5 min, 07:00–21:00 Bangkok). */
+function installSpeedTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
+  Logger.log('keepWarm trigger installed');
 }

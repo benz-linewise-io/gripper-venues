@@ -44,19 +44,20 @@ function listVenues_(b) {
   var me = caller_(b.idToken, { needActive: true });
   var c = cfg_(), see = visibleTo_(me, c), ups = userProjects_(me);
   var approver = hasRole_(me, ROLES.VENUE_APPROVER);
-  var venues = new Tbl('DB', 'Venues').filter(function (v) {
+  var L = listCached_();   // 0.3: from the quick cache when nothing changed since the last read
+  var venues = L.venues.filter(function (v) {
     if (v.approval_status === 'rejected' && !(approver && b.includeRejected)) return false;
     return see(v);
   });
   var ids = {}; venues.forEach(function (v) { ids[v.uuid] = 1; });
-  var tasks = new Tbl('DB', 'VenueTasks').filter(function (t) {
+  var tasks = L.tasks.filter(function (t) {
     return ids[t.venue_uuid] && String(t.active) !== 'FALSE' && ups.indexOf(t.project) >= 0;
   }).map(function (t) {
     return { uuid: t.uuid, venue_uuid: t.venue_uuid, project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot, version: Number(t.version) || 1 };
   });
-  var catalog = new Tbl('DB', 'TaskCatalog').filter(function (t) { return String(t.active) !== 'FALSE'; })
+  var catalog = L.catalog.filter(function (t) { return String(t.active) !== 'FALSE'; })
     .map(function (t) { return { uuid: t.uuid, task_type: t.task_type, name: t.name, projects: String(t.projects || '').split(',').filter(Boolean) }; });
-  var h = healthAll_();
+  var h = healthCached_();
   return { venues: venues.map(venueOut_), tasks: tasks, catalog: catalog, sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '' } };
 }
 

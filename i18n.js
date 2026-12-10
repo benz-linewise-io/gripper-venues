@@ -1,6 +1,8 @@
 // UI text. Thai is the default. The LINE message itself is in English (team format).
 window.GV_I18N = {
   th: {
+    obSavedTitle: 'บันทึกไว้ในเครื่องแล้ว (สัญญาณไม่ดี)', obSavedBody: 'ระบบจะส่งให้อัตโนมัติเมื่อสัญญาณกลับมา ไม่ต้องกรอกใหม่ จะเปิดแอปค้างไว้หรือเปิดใหม่ภายหลังก็ได้', obPending: n => `📦 รอส่ง ${n} รายการ · จะส่งอัตโนมัติเมื่อมีสัญญาณ (แตะเพื่อลองส่งเลย)`, obSentTitle: '✅ ส่งรายการที่ค้างไว้แล้ว', obPost: 'ส่งข้อความเข้ากลุ่ม LINE', obAttention: n => `⚠ "${n}" ส่งไม่ได้ แตะเพื่อเปิดและตรวจสอบ (ข้อมูลยังอยู่ครบ)`, obDraftBusy: n => `มีแบบฟอร์มที่ยังไม่ได้ส่งค้างอยู่ ส่งหรือลบอันนั้นก่อน แล้วแตะอีกครั้งเพื่อเปิด "${n}"`,
+    quickTasks: 'แตะเพื่อเพิ่มงานที่ทีมเคยใช้:',
     secHours: 'วันและเวลาทำการ', hoursLbl: 'เวลาทำการ', hDaily: 'ทุกวัน', hMonFri: 'จ–ศ', hMonSat: 'จ–ส', h24: '24 ชม.', hOpen: 'เปิด', hClose: 'ปิด', hDaysReq: 'เลือกวันที่เปิด', hOld: 'ข้อมูลเดิม', hDays: ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'],
     locHere: '📍 อยู่ที่ร้านตอนนี้', locRemote: '📞 ไม่ได้อยู่ที่ร้าน', locRemoteHint: 'วางลิงก์ Google Maps ที่ร้านส่งมา หรือแตะบนแผนที่เพื่อปักหมุด', locAgain: '🔄 หาตำแหน่งใหม่', locPick: 'เลือกว่าคุณอยู่ที่ร้านหรือไม่',
     dupLive: 'มีสถานที่คล้ายกันอยู่แล้ว ตรวจสอบก่อนเพิ่มใหม่:', dupView: 'ดู',
@@ -46,6 +48,8 @@ window.GV_I18N = {
     f_op_status: 'สถานะ', f_contact: 'ผู้ติดต่อ', f_address: 'ที่อยู่', f_hours: 'เวลาทำการ', f_maps_url: 'ลิงก์ Google Maps', f_notes_add: 'หมายเหตุเพิ่มเติม', f_task_types_add: 'ประเภทงานที่เพิ่ม', f_example_tasks_add: 'งานที่เพิ่ม'
   },
   en: {
+    obSavedTitle: 'Saved on this phone (weak signal)', obSavedBody: 'It will be sent automatically when the signal is back. No need to type it again. Keep the app open or open it again later.', obPending: n => `📦 ${n} waiting to send · sent automatically when online (tap to try now)`, obSentTitle: '✅ Waiting entries sent', obPost: 'Post to the LINE group', obAttention: n => `⚠ "${n}" could not be sent. Tap to open and check (nothing is lost).`, obDraftBusy: n => `Another unsent form is open. Send or discard it first, then tap again to open "${n}".`,
+    quickTasks: 'Tap to add a task the team has used before:',
     secHours: 'Opening days & hours', hoursLbl: 'Opening hours', hDaily: 'Every day', hMonFri: 'Mon–Fri', hMonSat: 'Mon–Sat', h24: '24 hrs', hOpen: 'Opens', hClose: 'Closes', hDaysReq: 'Pick the open days', hOld: 'Saved before', hDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     locHere: '📍 I\'m at the venue', locRemote: '📞 Not at the venue', locRemoteHint: 'Paste the Google Maps link the venue sent, or tap the map to drop a pin', locAgain: '🔄 Locate again', locPick: 'Are you at the venue now?',
     dupLive: 'A similar venue already exists. Check before adding a new one:', dupView: 'View',

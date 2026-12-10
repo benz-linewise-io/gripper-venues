@@ -64,15 +64,26 @@
     let tk;
     try { tk = idToken(); } catch (e) { return { ok: false, code: 'reauth' }; }
     const payload = Object.assign({}, body || {}, { action, idToken: tk });
-    if (MOCK) return window.GV_MOCK.api(payload);
+    if (TM.length && action !== 'uploadPhoto') payload._t = TM.splice(0);   // speed log rides along with the next call
+    const t0 = performance.now();
+    if (MOCK) { const j = await window.GV_MOCK.api(payload); tm(action, performance.now() - t0, j.ok !== false || j.code); return j; }
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), CFG.REQUEST_TIMEOUT_MS || 30000);
     try {
       const r = await fetch(CFG.API_URL, { method: 'POST', body: JSON.stringify(payload), signal: ctrl.signal, redirect: 'follow', credentials: 'omit' });
       const j = await r.json();
+      tm(action, performance.now() - t0, j.ok !== false || j.code);
       if (j.code === 'auth') { reauth(); return { ok: false, code: 'reauth' }; }
       return j;
-    } catch (e) { return { ok: false, code: 'network' }; } finally { clearTimeout(to); }
+    } catch (e) { tm(action, performance.now() - t0, 'network'); if (payload._t) TM.unshift(...payload._t); return { ok: false, code: 'network' }; } finally { clearTimeout(to); }
   }
+  // ---------------- speed log (0.3): how long each step takes on real phones; no personal data ----------------
+  const TM = [];
+  function tm(a, ms, ok) { if (a === 'timing') return; TM.push({ a, ms: Math.round(ms), ok: ok === true ? true : String(ok || 'fail'), v: CFG.CLIENT_VERSION || '' }); if (TM.length > 30) TM.shift(); }
+  const mark = (a, since) => tm(a, performance.now() - (since || 0), true);
+  document.addEventListener('visibilitychange', () => {   // leaving the app: send what is left
+    if (!document.hidden || !TM.length || MOCK || !S.me) return;
+    try { const tk = LF().getIDToken(); if (tk && tokenExpMs(tk) > Date.now()) navigator.sendBeacon(CFG.API_URL, JSON.stringify({ action: 'timing', idToken: tk, _t: TM.splice(0) })); } catch (e) { }
+  });
   function errText(r) {
     return ({ network: t('errNet'), busy: t('errBusy'), forbidden: t('errForbidden'), reauth: t('loading') })[r.code] || (r.message && r.code !== 'server' ? r.message : t('errServer'));
   }
@@ -233,7 +244,7 @@
     const warm = !!(cached && cached.me && cached.me.status === 'active' && cached.venues && !qs.get('view') && !sessionStorage.getItem('gv_resume'));
     // Ask for sign-in check and venues at the same time; show the last map at once while they load.
     const bootP = api('bootstrap'), listP = warm ? api('listVenues') : null;
-    if (warm) { Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} }); S.view = 'map'; renderShell(); render(); }
+    if (warm) { Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} }); S.view = 'map'; renderShell(); render(); mark('open_map_cached'); }
     const b = await bootP;
     if (!b.ok) {
       if (b.code === 'reauth') return;
@@ -261,9 +272,11 @@
     if (!sameAsCache || S.view !== 'map') { renderShell(); render(); }   // the cached screen is already right: no redraw
     if (!ls.get('gv_tour_v1:' + S.sub, 0) && qs.get('tour') !== '0') openTour(0);
     await refreshData(listP);
+    mark(warm ? 'open_fresh_warm' : 'open_fresh_cold');
+    flushOutbox();
     if (isRole('venue_approver') || isRole('user_approver')) countReview();
     countMine();
-    window.addEventListener('online', () => { if (S.offline) refreshData(); });
+    window.addEventListener('online', () => { if (S.offline) refreshData(); flushOutbox(); });
     startKeepFresh();
   }
   // ---------------- long-open app: keep sign-in and data fresh ----------------
@@ -282,6 +295,7 @@
     const REFRESH_MS = (CFG.REFRESH_MIN || 5) * 60000;
     const tick = () => {
       if (document.hidden || busyNow()) return;
+      if (outbox().length) flushOutbox();
       let tk = ''; try { tk = LF().getIDToken(); } catch (e) { }
       const exp = tk ? tokenExpMs(tk) : 0;
       const typing = S.view === 'add' && Date.now() - (S.lastInput || 0) < 60000;
@@ -300,6 +314,7 @@
     ls.set('gv_data_v1:' + S.sub, { me: S.me, config: S.config, venues: S.venues, tasks: S.tasks, catalog: S.catalog, sync: S.sync, at: Date.now() });
     renderSync();
     if (S.view === 'map') { if (S.map && $('map')) drawList(!S.userMoved && !S.selected); else renderMap(); }
+    showOutboxBanner();
     return true;
   }
   async function countReview() {
@@ -555,6 +570,7 @@
         const s = await api('submissionStatus', { submissionId: body.submissionId });
         if (s.ok && s.found) { r = s.result; break; }
         if (s.ok && !s.found) { r = { ok: false, code: 'network' }; break; }
+        if (s.code === 'network' && (i >= 1 || !navigator.onLine)) break;   // still no signal: keep it on the phone (same id, so a later resend can't duplicate)
       }
     }
     return r;
@@ -579,6 +595,7 @@
     return { venueUuid: v.uuid, baseVersion: v.version, base: venuePayload(v), f: Object.assign(venuePayload(v), { notes: '' }), origNotes: v.notes, tasks: venueTasks(v).map(tk => Object.assign({}, tk)), gps: null, submissionId: '', errors: {}, masterId: v.master_id, pendingNew: v.approval_status === 'pending_new' };
   }
   function renderForm() {
+    if (S.edit && S.edit.phase === 'queued') S.edit = null;   // that one is waiting in the outbox; start fresh
     const target = S.editTarget ? S.venues.find(v => v.uuid === S.editTarget) : null;
     if (!S.edit || (S.edit.venueUuid || '') !== (target ? target.uuid : '')) {
       const d = ls.get(draftKey(target && target.uuid), null);
@@ -713,10 +730,13 @@
     const spots = [...new Set(E.tasks.map(x => x.spot).filter(Boolean))];
     box.innerHTML = E.f.projects.map(p => {
       const rows = E.tasks.map((tk, i) => [tk, i]).filter(([tk]) => tk.project === p && !tk.remove);
+      const qk = quickTasks(p);
       return `<div style="margin-bottom:8px"><b class="small"><span class="tag ${p}">${esc(projLabel(p))}</span> ${esc(t('tasksFor', projLabel(p)))}</b>
+        ${qk.length ? `<div class="small muted" style="margin:6px 0 4px">${esc(t('quickTasks'))}</div><div class="quick">${qk.map((q, k) => `<button type="button" class="qchip" data-qp="${p}" data-qk="${k}"><b>+ ${esc(q.name)}</b><span>${esc(q.task_type)}${q.posture ? ' · ' + esc(t(q.posture)) + ' · ' + esc(t(q.movement)) : ''}</span></button>`).join('')}</div>` : ''}
         ${rows.map(([tk, i]) => taskCard(tk, i, spots)).join('')}
         <button type="button" class="btn" data-add="${p}">${esc(t('addTask'))}</button></div>`;
     }).join('');
+    box.querySelectorAll('[data-qk]').forEach(b => b.onclick = () => { const q = quickTasks(b.dataset.qp)[+b.dataset.qk]; E.tasks.push({ project: b.dataset.qp, task_type: q.task_type, name: q.name, posture: q.posture, movement: q.movement, spot: '' }); saveDraftSoon(); drawTasks(); updateProgress(); });
     box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { E.tasks.push({ project: b.dataset.add, task_type: '', name: '', posture: '', movement: '', spot: '' }); saveDraftSoon(); drawTasks(); });
     box.querySelectorAll('[data-i]').forEach(el => {
       const i = +el.dataset.i, k = el.dataset.k, tk = E.tasks[i];
@@ -727,6 +747,20 @@
       };
       else el.oninput = el.onchange = () => { tk[k] = el.value; if (k === 'task_type') { tk.name = tk.name || ''; drawTasks(); } saveDraftSoon(); };
     });
+  }
+  /** One-tap tasks: what the team already filmed for this project, most used first, with its usual posture/movement. */
+  function quickTasks(p) {
+    const have = new Set(S.edit.tasks.filter(tk => tk.project === p && !tk.remove).map(tk => tk.name.trim().toLowerCase()));
+    const by = {};
+    S.tasks.filter(tk => tk.project === p && tk.name).forEach(tk => {
+      const k = tk.name.trim().toLowerCase(); if (have.has(k)) return;
+      const o = by[k] = by[k] || { name: tk.name.trim(), task_type: tk.task_type, n: 0, pm: {} };
+      o.n++; const pm = (tk.posture || '') + '|' + (tk.movement || ''); o.pm[pm] = (o.pm[pm] || 0) + 1;
+    });
+    S.catalog.filter(c => (!c.projects || !c.projects.length || c.projects.includes(p)) && !have.has(c.name.trim().toLowerCase()) && !by[c.name.trim().toLowerCase()])
+      .forEach(c => { by[c.name.trim().toLowerCase()] = { name: c.name.trim(), task_type: c.task_type, n: 0, pm: {} }; });
+    return Object.values(by).filter(o => (S.config.taskTypes || []).includes(o.task_type)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 8)
+      .map(o => { const top = Object.keys(o.pm).sort((a, b) => o.pm[b] - o.pm[a])[0] || '|'; const [posture, movement] = top.split('|'); return { name: o.name, task_type: o.task_type, posture, movement }; });
   }
   function taskCard(tk, i, spots) {
     const E = S.edit, e = k => E.errors['t' + i + k] ? ' err' : '';
@@ -937,7 +971,7 @@
     document.body.appendChild(d);
     $('cBack').onclick = () => d.remove();
     d.onclick = e => { if (e.target === d) d.remove(); };
-    $('cGo').onclick = () => { d.remove(); submitForm(false); };
+    $('cGo').onclick = () => { d.remove(); S.saveT0 = performance.now(); submitForm(false); };
   }
   let busyTimer = null;
   function busy(on, step) {
@@ -963,6 +997,7 @@
       busy(true, t('busyPhoto'));
       const up = await (E.photoUp || startPhotoUpload(E));   // usually already finished while the form was being filled in
       if (!up.ok) E.photoUp = null;
+      if (!up.ok && up.code === 'network') { busy(false); return queueOffline(E, body); }   // no signal: keep it on the phone, send later
       if (!up.ok) { busy(false); formState('failed', `<div class="badbox">${esc(t('photoFail'))} ${esc(errText(up))}</div>`); return; }
       E.photoId = up.photoId; saveDraftNow();
     }
@@ -970,6 +1005,7 @@
     busy(true, t('busySaving'));
     const r = await submitWithConfirm(body, st => { formState(st); if (st === 'checking') busy(true, t('checking')); });
     if (!(r.ok !== false && r.ok) ) busy(false);
+    if (r.ok === false && r.code === 'network') return queueOffline(E, body);
     if (r.ok === false && r.code === 'duplicate') {
       E.submissionId = '';   // nothing was saved; a confirmed resend is a new submission
       formState('', `<div class="warnbox"><b>${esc(t('dupTitle'))}</b><ul>${r.candidates.map(c => `<li>${esc(c.master_id)} ${esc(c.name)} <span class="muted">(${esc(c.why.map(whyText).join(', '))})</span> <button class="chip" data-open="${esc(c.uuid)}">${esc(t('dupOpen'))}</button></li>`).join('')}</ul><button class="btn" id="dupNew">${esc(t('dupNew'))}</button></div>`);
@@ -997,11 +1033,74 @@
     }
     ls.del(draftKey(E.venueUuid)); S.draftNote = false;
     E.phase = 'done'; E.result = r;
+    if (S.saveT0) { mark(E.venueUuid ? 'save_update' : 'save_new', S.saveT0); S.saveT0 = 0; }
     if (canPost()) busy(true, t('busyPosting'));
     renderDone();
     await postToLine();   // post right away; refresh the map afterwards in the background
     busy(false);
     refreshData(); countMine();
+  }
+  // ---------------- 0.3: weak signal — keep the entry on the phone and send it when the signal is back ----------------
+  const obKey = () => 'gv_outbox_v1:' + S.sub;
+  const outbox = () => ls.get(obKey(), []) || [];
+  function outboxSet(list) { try { localStorage.setItem(obKey(), JSON.stringify(list)); } catch (e) { ls.set(obKey(), list.map(x => Object.assign({}, x, { photo: '' }))); } }
+  function queueOffline(E, body) {
+    const item = { id: body.submissionId, body: JSON.parse(JSON.stringify(body)), photo: E.photo && !E.photoId ? E.photo : '', photoKey: uuid(),
+      msg: buildMessage(previewResult()), name: E.f.name_th || E.f.name_en, venueUuid: E.venueUuid || '', at: Date.now() };
+    outboxSet(outbox().filter(x => x.id !== item.id).concat(item));
+    ls.del(draftKey(E.venueUuid)); S.draftNote = false; S.saveT0 = 0;
+    E.phase = 'queued';
+    $('main').innerHTML = `<div class="formwrap"><div class="card"><h2 style="margin-top:0">📦 ${esc(t('obSavedTitle'))}</h2><p class="small">${esc(t('obSavedBody'))}</p><pre class="msg">${esc(item.msg)}</pre>
+      <div class="actions"><button class="btn primary" id="another">${esc(t('addAnother'))}</button><button class="btn" id="toMap">${esc(t('backToMap'))}</button></div></div></div>`;
+    $('another').onclick = () => { S.edit = null; S.editTarget = null; renderForm(); };
+    $('toMap').onclick = () => { S.edit = null; S.editTarget = null; go('map'); };
+    showOutboxBanner();
+  }
+  function showOutboxBanner() {
+    const list = outbox(), wait = list.filter(x => !x.err).length, bad = list.filter(x => x.err);
+    const b = $('banner'); if (!b) return;
+    if (wait) { banner(t('obPending', wait), 'warn'); b.onclick = () => flushOutbox(); S.obBanner = true; }
+    else if (bad.length) { banner(t('obAttention', bad[0].name), 'warn'); b.onclick = () => openFailed(bad[0]); S.obBanner = true; }
+    else if (S.obBanner) { banner(''); b.onclick = null; S.obBanner = false; }
+  }
+  function openFailed(it) {   // put it back in the form so nothing typed is lost
+    const k = draftKey(it.venueUuid);
+    if (!ls.get(k, null)) ls.set(k, { venueUuid: it.venueUuid, f: it.body.venue, gps: it.body.gps || null, photo: it.photo || '', photoId: it.body.photoId || '', submissionId: '',
+      tasks: (it.body.tasks || []).filter(x => !x.remove).map(x => ({ uuid: x.uuid || '', project: x.project, task_type: x.task_type, name: x.name, posture: x.posture, movement: x.movement, spot: x.spot || '' })),
+      locMode: it.body.gps && it.body.gps.source === 'gps' ? 'here' : 'remote' });
+    else return banner(t('obDraftBusy', it.name), 'warn');
+    outboxSet(outbox().filter(x => x.id !== it.id));
+    S.edit = null; S.editTarget = it.venueUuid || null; go('add'); showOutboxBanner();
+  }
+  let flushing = false;
+  async function flushOutbox() {
+    if (flushing || !S.me || S.me.status !== 'active') return;
+    const list = outbox().filter(x => !x.err); if (!list.length) return showOutboxBanner();
+    flushing = true; const sent = [];
+    try {
+      for (const it of list) {
+        if (it.photo && !it.body.photoId) {
+          const up = await api('uploadPhoto', { submissionId: it.photoKey, data: it.photo });
+          if (!up.ok && (up.code === 'network' || up.code === 'reauth')) break;
+          if (up.ok) it.body.photoId = up.photoId; it.photo = up.ok ? '' : it.photo;
+          outboxSet(outbox().map(x => x.id === it.id ? it : x));
+        }
+        const r = await submitWithConfirm(it.body);
+        if (r.code === 'network' || r.code === 'reauth') break;
+        if (r.ok) { outboxSet(outbox().filter(x => x.id !== it.id)); sent.push(it); }
+        else outboxSet(outbox().map(x => x.id === it.id ? Object.assign(it, { err: r.code === 'duplicate' ? t('whyName') : errText(r) }) : x));
+      }
+    } finally { flushing = false; }
+    showOutboxBanner();
+    if (sent.length) {
+      refreshData(); countMine();
+      const d = document.createElement('div'); d.className = 'sheetbg'; d.id = 'sentSheet';
+      d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(t('obSentTitle'))}</h3>${sent.map((it, i) => `<div class="card" style="margin:8px 0"><b>${esc(it.name)}</b><div id="sb${i}"><button type="button" class="btn green" data-sb="${i}">${esc(canPost() ? t('obPost') : t('copy'))}</button></div></div>`).join('')}
+        <div class="actions"><button class="btn" id="sbClose">${esc(t('close'))}</button></div></div>`;
+      document.body.appendChild(d);
+      d.querySelectorAll('[data-sb]').forEach(b => b.onclick = () => sendToChat(sent[+b.dataset.sb].msg, $('sb' + b.dataset.sb)));
+      $('sbClose').onclick = () => d.remove();
+    }
   }
   function previewResult() {
     const E = S.edit, base = E.base || {};
@@ -1128,7 +1227,7 @@
     bindReview();
     if (flash) window.scrollTo(0, y);
   }
-  function fieldVal(k, v) { if (Array.isArray(v)) return v.map(x => k === 'projects' ? projLabel(x) : x).join(', '); if (k === 'projects') return String(v || '').split(',').filter(Boolean).map(projLabel).join(', '); return v == null ? '' : String(v); }
+  function fieldVal(k, v) { if (k === 'hours') return hoursText(v); if (Array.isArray(v)) return v.map(x => k === 'projects' ? projLabel(x) : x).join(', '); if (k === 'projects') return String(v || '').split(',').filter(Boolean).map(projLabel).join(', '); return v == null ? '' : String(v); }
   function revCard(it) {
     const v = it.venue || {}, p = it.proposed || {}, cur = it.current || {};
     const keys = Object.keys(p).filter(k => !k.startsWith('_') && (it.kind === 'update' || (p[k] !== '' && p[k] != null && !(Array.isArray(p[k]) && !p[k].length))));

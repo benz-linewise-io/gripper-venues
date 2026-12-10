@@ -73,7 +73,7 @@ function makeEnv(opts) {
       ProtectionType: { SHEET: 'SHEET' }
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
-    CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
+    CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), getAll: ks => { const o = {}; ks.forEach(k => { if (cache.has(k)) o[k] = cache.get(k); }); return o; }, putAll: o => Object.keys(o).forEach(k => cache.set(k, o[k])) }) },
     LockService: { getScriptLock: () => ({ tryLock() { env.locked = (env.locked || 0) + 1; return true; }, releaseLock() { env.locked--; }, hasLock: () => (env.locked || 0) > 0 }) },
     Utilities: {
       base64Decode: s => Array.from(Buffer.from(s, 'base64')).map(b => b > 127 ? b - 256 : b),

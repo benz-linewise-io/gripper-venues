@@ -66,7 +66,10 @@
     },
     async api(b) {
       await delay(b.action === 'submitVenue' ? 900 : 250);   // saving is the slow call in real life
+      if (window.__offline) return { ok: false, code: 'network' };   // test hook: no signal
+      if (b._t) (window.__timings = window.__timings || []).push(...b._t);
       switch (b.action) {
+        case 'timing': return { ok: true };
         case 'bootstrap': return { ok: true, me: me(), config: status === 'active' ? cfg : { projects: cfg.projects }, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
         case 'requestAccess': status = 'requested'; return { ok: true, status };
         case 'listVenues': return { ok: true, venues: venues.filter(v => v.approval_status !== 'rejected').map(out), tasks: tasks.slice(), catalog, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
