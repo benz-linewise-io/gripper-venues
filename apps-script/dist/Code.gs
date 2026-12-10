@@ -214,6 +214,7 @@ var CORE = (function () {
     if (v.environment_type && cfg.environmentTypes.indexOf(v.environment_type) < 0) e.push({ field: 'environment_type', code: 'invalid' });
     v.contact = clean(input.contact, 160);
     v.address = clean(input.address, 300);
+    v.hours = clean(input.hours, 120);
     v.notes = cleanText(input.notes, 1000);
     v.maps_url = clean(input.maps_url, 2000);
     if (v.maps_url && !isSafeUrl(v.maps_url)) e.push({ field: 'maps_url', code: 'invalid' });
@@ -282,7 +283,8 @@ var SCHEMA = {
       'lat', 'lng', 'gps_source', 'gps_accuracy_m', 'gps_at', 'gps_by', 'gps_verified',
       'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
       'created_by', 'created_at', 'updated_by', 'updated_at', 'version',
-      'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by'],   // added in 0.2 (auto-migrated)
+      'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by',   // added in 0.2 (auto-migrated)
+      'hours'],   // added in 0.3: opening days + hours
     VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
       'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
     TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
@@ -297,7 +299,8 @@ var SCHEMA = {
     RegionMap: ['province_th', 'province_en', 'master_tab', 'id_prefix', 'sort'],
     Audit: ['ts', 'actor', 'action', 'entity', 'entity_id', 'before_json', 'after_json', 'outcome'],
     Submissions: ['submission_id', 'actor', 'action', 'result_json', 'created_at'],
-    Health: ['key', 'value', 'updated_at']
+    Health: ['key', 'value', 'updated_at'],
+    Timings: ['ts', 'side', 'action', 'ms', 'ok', 'version']   // 0.3: speed log (no user data)
   }
 };
 
@@ -365,7 +368,7 @@ Tbl.prototype._check = function (head) {
   }
   this._checked = true;
 };
-var SCHEMA_AUTOCREATE = [];
+var SCHEMA_AUTOCREATE = ['Timings'];
 /** Find one row by exact cell value without reading the whole tab (TextFinder). */
 Tbl.prototype.findFast = function (col, val) {
   if (this._rows) return this.find(col, val);
@@ -404,7 +407,7 @@ Tbl.prototype._toRow = function (o) {
   return this.cols.map(function (c) { var v = o[c]; return v == null ? '' : CORE.sheetSafe(typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : v); });
 };
 Tbl.prototype.insert = function (o) {
-  this._check();
+  this._check(); this._dirty();
   var row = this._toRow(o);
   this.sh.appendRow(row);
   o._row = this.sh.getLastRow();
@@ -412,7 +415,7 @@ Tbl.prototype.insert = function (o) {
   return o;
 };
 Tbl.prototype.update = function (rowObj, patch) {
-  this._check();
+  this._check(); this._dirty();
   var merged = {};
   for (var k in rowObj) merged[k] = rowObj[k];
   for (var p in patch) merged[p] = patch[p];
@@ -436,9 +439,17 @@ function cfg_() {
 function cfgFlush_() { CacheService.getScriptCache().remove('cfg_v1'); }
 
 function health_(key, value) {
+  try { CacheService.getScriptCache().remove('health_v1'); } catch (e) { }
   var t = new Tbl('ADMIN', 'Health'), r = t.find('key', key), v = typeof value === 'string' ? value : JSON.stringify(value);
   if (r) t.update(r, { value: v, updated_at: CORE.nowIso() });
   else t.insert({ key: key, value: v, updated_at: CORE.nowIso() });
+}
+/** Health rows, cached 5 min (cleared on every health_ write). */
+function healthCached_() {
+  var c = CacheService.getScriptCache(), hit = c.get('health_v1');
+  if (hit) return JSON.parse(hit);
+  var h = healthAll_(); try { c.put('health_v1', JSON.stringify(h), 300); } catch (e) { }
+  return h;
 }
 function healthAll_() {
   var out = {};
@@ -467,6 +478,74 @@ function auditFlush_() {
     t.sh.getRange(t.sh.getLastRow() + 1, 1, data.length, t.cols.length).setValues(data);
     t._rows = null;
   } catch (e) { console.error('audit failed: ' + e.message); }
+}
+
+
+// ---------------- 0.3: quick cache of the venue list ----------------
+// The map's data (Venues, VenueTasks, TaskCatalog) is kept in CacheService under a version number.
+// Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
+// Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
+var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
+Tbl.prototype._dirty = function () {
+  if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;
+  if (!_listDirty) listBump_();   // bump at the first write and again when the request ends
+  _listDirty = true;
+};
+function listBump_() { try { CacheService.getScriptCache().put('lv_ver', String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+function listEnd_() { if (_listDirty) listBump_(); _listDirty = false; }
+function listCached_() {
+  var c = CacheService.getScriptCache(), ver = c.get('lv_ver');
+  if (!ver) { listBump_(); ver = c.get('lv_ver') || 'x'; }
+  var head = c.get('lv:' + ver + ':n');
+  if (head) {
+    var keys = []; for (var i = 0; i < Number(head); i++) keys.push('lv:' + ver + ':' + i);
+    var got = c.getAll(keys), txt = '';
+    for (var k = 0; k < keys.length && got[keys[k]] != null; k++) txt += got[keys[k]];
+    if (k === keys.length) { try { return JSON.parse(txt); } catch (e) { } }
+  }
+  var strip = function (rows) { return rows.map(function (r) { var o = {}; for (var x in r) if (x !== '_row') o[x] = r[x]; return o; }); };
+  var data = { venues: strip(new Tbl('DB', 'Venues').all()), tasks: strip(new Tbl('DB', 'VenueTasks').all()), catalog: strip(new Tbl('DB', 'TaskCatalog').all()) };
+  try {
+    var s = JSON.stringify(data), parts = {}, n = 0, CH = 25000;   // < 100 KB per value even for Thai text
+    for (var p = 0; p < s.length; p += CH) parts['lv:' + ver + ':' + (n++)] = s.slice(p, p + CH);
+    if (n <= 200) { c.putAll(parts, 600); c.put('lv:' + ver + ':n', String(n), 600); }
+  } catch (e) { console.warn('list cache not stored: ' + e.message); }
+  return data;
+}
+
+// ---------------- 0.3: speed log ----------------
+// Each request adds its server time (and the phone's own timings, sent along with it) to a short list in the cache.
+// syncJob moves the list into ADMIN > Timings every 15 min and writes a p50/p90 summary to ADMIN > Health > timing_summary.
+var _tmBuf = [];
+function tmAdd_(side, action, ms, ok, ver) {
+  ms = Math.round(Number(ms));
+  if (!(ms >= 0 && ms < 600000)) return;
+  _tmBuf.push([CORE.nowIso(), side, String(action).slice(0, 30), ms, ok ? 'ok' : String(ok || 'fail').slice(0, 20), String(ver || '').slice(0, 12)]);
+}
+function tmSave_() {
+  if (!_tmBuf.length) return;
+  try {
+    var c = CacheService.getScriptCache(), cur = JSON.parse(c.get('tm_buf') || '[]');
+    cur = cur.concat(_tmBuf).slice(-600); _tmBuf = [];
+    c.put('tm_buf', JSON.stringify(cur), 21600);
+  } catch (e) { _tmBuf = []; }
+}
+function tmFlush_() {
+  var c = CacheService.getScriptCache(), cur = JSON.parse(c.get('tm_buf') || '[]');
+  if (!cur.length) return 0;
+  c.remove('tm_buf');
+  var T = new Tbl('ADMIN', 'Timings'); T._check();
+  T.sh.getRange(T.sh.getLastRow() + 1, 1, cur.length, cur[0].length).setValues(cur);
+  var last = T.sh.getLastRow(), n = Math.min(3000, last - 1);
+  var rows = n > 0 ? T.sh.getRange(last - n + 1, 1, n, 6).getValues() : [], by = {};
+  rows.forEach(function (r) { if (r[4] !== 'ok') return; var k = r[1] + ' ' + r[2]; (by[k] = by[k] || []).push(Number(r[3])); });
+  var sum = {};
+  Object.keys(by).sort().forEach(function (k) {
+    var a = by[k].sort(function (x, y) { return x - y; }), q = function (p) { return a[Math.min(a.length - 1, Math.floor(p * a.length))]; };
+    sum[k] = 'n=' + a.length + ' p50=' + (q(0.5) / 1000).toFixed(1) + 's p90=' + (q(0.9) / 1000).toFixed(1) + 's';
+  });
+  health_('timing_summary', sum);
+  return cur.length;
 }
 /**
  * Auth.gs — LINE ID-token verification + staff registry (ADMIN/Users).
@@ -544,7 +623,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.2.3';
+var APP_VERSION = '0.3.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -559,7 +638,8 @@ var ACTIONS = {
   listUsers: function (b) { return listUsers_(b); },
   decideUser: function (b) { return decideUser_(b); },
   syncNow: function (b) { return syncNowApi_(b); },
-  ping: function (b) { caller_(b.idToken); return {}; },   // warms the server + token cache before a save
+  ping: function (b) { caller_(b.idToken); return {}; },
+  timing: function (b) { caller_(b.idToken); return {}; },   // carries the phone's timings (body._t) when nothing else is being sent   // warms the server + token cache before a save
   uploadPhoto: function (b) { return uploadPhoto_(b); },
   getPhoto: function (b) { return getPhoto_(b); },
   setFollowUp: function (b) { return setFollowUp_(b); },
@@ -569,20 +649,23 @@ var ACTIONS = {
 var MAX_BODY = { uploadPhoto: 1500000 };
 
 function doPost(e) {
-  var body = {}, action = '';
-  tblReset_(true); _auditBuf = []; _inRequest = true;
+  var body = {}, action = '', t0 = Date.now(), okFlag = 'fail';
+  tblReset_(true); _auditBuf = []; _inRequest = true; _tmBuf = []; _listDirty = false;
   try {
     if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
     if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');
+    if (Array.isArray(body._t)) body._t.slice(0, 30).forEach(function (x) { if (x && typeof x === 'object') tmAdd_('phone', x.a, x.ms, x.ok === true || x.ok === 'ok' ? true : x.ok, x.v); });
     var out = ACTIONS[action](body);
     out.ok = out.ok !== false;
+    okFlag = out.ok ? true : (out.code || 'fail');
     out.serverVersion = APP_VERSION;
     return json_(out);
   } catch (err) {
     var code = err instanceof AppError ? err.code : 'server';
+    okFlag = code;
     if (code === 'server' || code === 'setup' || code === 'schema') {
       console.error(action + ' failed: ' + (err && err.stack || err));
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
@@ -590,6 +673,8 @@ function doPost(e) {
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
   } finally {
     _inRequest = false;
+    listEnd_();
+    if (action && action !== 'ping') { tmAdd_('server', action, Date.now() - t0, okFlag, APP_VERSION); tmSave_(); }
     if (_auditBuf.length) { try { withLock_(function () { }, 5000); } catch (x) { console.error('audit not written: ' + x.message); } }
   }
 }
@@ -631,7 +716,7 @@ function bootstrap_(b) {
   }
   var h = healthAll_();
   return {
-    me: { status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
+    me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
     config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },
     sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '', staleAfterMin: c.staleAfterMin || 45 }
   };
@@ -641,7 +726,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 
@@ -684,11 +769,12 @@ function appLink_(view) {
  * Field ownership (see README "Source of truth"):
  *   Master-owned  -> proposed as a Change, written to the Leads master only on approval:
  *                    name_th, name_en, region, projects, industry, environment_type, op_status, contact,
- *                    address, maps_url, notes(append), task_types(append), example_tasks(append)
+ *                    address, maps_url, hours ("Opening hours" column; into Notes if the tab has none),
+ *                    notes(append), task_types(append), example_tasks(append)
  *   App-owned     -> applied immediately: GPS fields, venue tasks (posture/movement/spot), task catalog
  */
 
-var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url'];
+var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url', 'hours'];
 
 /** Public shape sent to the browser. */
 function venueOut_(v) {
@@ -696,7 +782,7 @@ function venueOut_(v) {
     uuid: v.uuid, master_id: v.master_id, name_th: v.name_th, name_en: v.name_en, region: v.region,
     projects: String(v.projects || '').split(',').filter(Boolean), industry: v.industry, environment_type: v.environment_type,
     task_types: v.task_types, op_status: v.op_status, approval_status: v.approval_status, pending: !!v.pending_change,
-    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours || '',
     lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
     gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
     in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at,
@@ -723,19 +809,20 @@ function listVenues_(b) {
   var me = caller_(b.idToken, { needActive: true });
   var c = cfg_(), see = visibleTo_(me, c), ups = userProjects_(me);
   var approver = hasRole_(me, ROLES.VENUE_APPROVER);
-  var venues = new Tbl('DB', 'Venues').filter(function (v) {
+  var L = listCached_();   // 0.3: from the quick cache when nothing changed since the last read
+  var venues = L.venues.filter(function (v) {
     if (v.approval_status === 'rejected' && !(approver && b.includeRejected)) return false;
     return see(v);
   });
   var ids = {}; venues.forEach(function (v) { ids[v.uuid] = 1; });
-  var tasks = new Tbl('DB', 'VenueTasks').filter(function (t) {
+  var tasks = L.tasks.filter(function (t) {
     return ids[t.venue_uuid] && String(t.active) !== 'FALSE' && ups.indexOf(t.project) >= 0;
   }).map(function (t) {
     return { uuid: t.uuid, venue_uuid: t.venue_uuid, project: t.project, task_type: t.task_type, name: t.task_name, posture: t.posture, movement: t.movement, spot: t.spot, version: Number(t.version) || 1 };
   });
-  var catalog = new Tbl('DB', 'TaskCatalog').filter(function (t) { return String(t.active) !== 'FALSE'; })
+  var catalog = L.catalog.filter(function (t) { return String(t.active) !== 'FALSE'; })
     .map(function (t) { return { uuid: t.uuid, task_type: t.task_type, name: t.name, projects: String(t.projects || '').split(',').filter(Boolean) }; });
-  var h = healthAll_();
+  var h = healthCached_();
   return { venues: venues.map(venueOut_), tasks: tasks, catalog: catalog, sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '' } };
 }
 
@@ -814,7 +901,7 @@ function submitVenue_(b) {
         uuid: CORE.uuid(), master_id: '', master_tab: '', approval_status: 'pending_new', pending_change: '',
         name_th: v.name_th, name_en: v.name_en, region: v.region, projects: v.projects.join(','), industry: v.industry,
         environment_type: v.environment_type, task_types: '', example_tasks: '', op_status: v.op_status || c.defaultStatus,
-        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes,
+        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours,
         lat: '', lng: '', gps_source: '', gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false,
         link_state: '', link_attempts: 0, link_checked_url: '', in_master: false, master_synced_at: '',
         created_by: me.sub, created_at: now, updated_by: me.sub, updated_at: now, version: 1
@@ -1050,6 +1137,8 @@ var FIELD_HEADER = {
   lead: 'Lead (our side)', contact: 'Venue contact', address: 'Address', maps_url: 'Google Maps',
   example_tasks: 'Example tasks', notes: 'Notes'
 };
+/** Columns the app uses when a tab has them (no error when missing). */
+var OPTIONAL_HEADER = { hours: 'Opening hours' };
 
 function masterCfg_() {
   var c = cfg_().master || {};
@@ -1057,8 +1146,9 @@ function masterCfg_() {
     headerRow: c.headerRow || 4,
     tabs: c.tabs || ['Bangkok', 'UBON', 'SNO'],
     optionalTabs: c.optionalTabs || [],
-    writable: c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
-      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes']
+    writable: (c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
+      'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes'])
+      .concat(Object.keys(OPTIONAL_HEADER).map(function (k) { return OPTIONAL_HEADER[k]; }))
   };
 }
 
@@ -1100,6 +1190,7 @@ function readMasterAll_() {
 function masterToFields_(cells) {
   var c = cfg_(), out = {};
   Object.keys(FIELD_HEADER).forEach(function (f) { out[f] = CORE.clean(cells[FIELD_HEADER[f]]); });
+  Object.keys(OPTIONAL_HEADER).forEach(function (f) { if (cells[OPTIONAL_HEADER[f]] !== undefined) out[f] = CORE.clean(cells[OPTIONAL_HEADER[f]]); });   // left undefined when the tab has no such column
   out.projects = projectsFromCell_(out.projects, c);
   if (/^map \(search\)$/i.test(out.maps_url) || !CORE.isSafeUrl(out.maps_url)) out.maps_url = '';
   return out;
@@ -1329,6 +1420,10 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
     vals['Google Maps'] = v.maps_url || (v.lat !== '' ? 'https://maps.google.com/?q=' + v.lat + ',' + v.lng : '');
     vals['Example tasks'] = CORE.appendTasks('', tasks.map(function (t) { return t.task_name; }));
     vals['Notes'] = p.notes_add ? noteLine(p.notes_add) : '';
+    if (v.hours) {
+      if (mt.idx['Opening hours'] !== undefined) vals['Opening hours'] = v.hours;
+      else vals['Notes'] = (vals['Notes'] ? vals['Notes'] + '\n' : '') + noteLine('Opening hours: ' + v.hours);
+    }
     Object.keys(vals).forEach(function (k) { if (vals[k] === '') delete vals[k]; });
     appendMasterRow_(mt, vals);
     audit_(me.sub, 'master.append', 'master_row', newId, null, vals, 'ok');
@@ -1345,16 +1440,18 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
   var confl = changeConflicts_(p, base, cur);
   if (confl.length && !b.overwrite) throw new AppError('conflict', 'The Leads master was edited after this was proposed', { conflicts: confl });
 
-  var cells = hit.rec.cells, w = {};
+  var cells = hit.rec.cells, w = {}, hoursNote = '';
   MASTER_FIELDS.forEach(function (f) {
     if (p[f] === undefined || f === 'op_status') return;
     if (f === 'projects') w['Projects'] = CORE.mergeProjects(cells['Projects'], projectTokens_(p.projects, c), managedTokens);
+    else if (f === 'hours') { if (hit.mt.idx['Opening hours'] !== undefined) w['Opening hours'] = p.hours; else hoursNote = p.hours ? 'Opening hours: ' + p.hours : ''; }
     else w[FIELD_HEADER[f]] = p[f];
   });
   if (status) w['Status'] = status;
   if (p.task_types_add) w['Task types'] = CORE.unionList(cells['Task types'], p.task_types_add);
   if (p.example_tasks_add) w['Example tasks'] = CORE.appendTasks(cells['Example tasks'], p.example_tasks_add);
-  if (p.notes_add) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + noteLine(p.notes_add);
+  var addNotes = [p.notes_add, hoursNote].filter(Boolean).map(noteLine).join('\n');
+  if (addNotes) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + addNotes;
   Object.keys(w).forEach(function (h) { if (CORE.sameVal(w[h], cells[h])) delete w[h]; });
 
   Ch.update(ch, { status: 'approving', target_master_id: v.master_id, target_tab: hit.mt.tab, attempts: (Number(ch.attempts) || 0) + 1, error: '' });
@@ -1365,7 +1462,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
 
   var after = masterToFields_(findMasterRow_(v.master_id, [readMasterTab_(hit.mt.tab)]).rec.cells);
   var patch = { pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1, master_synced_at: now };
-  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f]; });
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f] !== undefined ? after[f] : (p[f] !== undefined ? p[f] : v[f]); });
   V.update(v, patch);
   Ch.update(ch, { status: 'approved', decided_by: me.sub, decided_at: now, error: '' });
   audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: v.master_id }, 'ok');
@@ -1375,7 +1472,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
 function finalizeNew_(ch, v, newId, tab, fields, me, now, Ch, V) {
   var patch = { master_id: newId, master_tab: tab, approval_status: 'approved', pending_change: '', in_master: true,
     master_synced_at: now, updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 };
-  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f]; });
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f] !== undefined ? fields[f] : v[f]; });   // hours stays from the app when the tab has no column
   V.update(v, patch);
   Ch.update(ch, { status: 'approved', target_master_id: newId, target_tab: tab, decided_by: me.sub, decided_at: now, error: '' });
   audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: newId, tab: tab }, 'ok');
@@ -1405,6 +1502,15 @@ function syncJob() {
     health_('pending_changes', { pending: pend.filter(function (x) { return x.status === 'pending'; }).length, failed: pend.filter(function (x) { return x.status !== 'pending'; }).length });
     health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
   } catch (e2) { }
+  listEnd_();
+  try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
+}
+
+/** 0.3: every 5 min in working hours, load the script and its caches so the first person to open the app doesn't wait for a cold start. */
+function keepWarm() {
+  var h = Number(Utilities.formatDate(new Date(), 'Asia/Bangkok', 'H'));
+  if (h < 7 || h >= 21) return;
+  cfg_(); listCached_();
 }
 
 /** Refresh button: anyone active can pull the latest from the Leads master. At most once a minute for non-admins. */
@@ -1436,7 +1542,7 @@ function syncMaster_() {
           uuid: CORE.uuid(), master_id: r.id, master_tab: mt.tab, name_th: f.name_th, name_en: f.name_en, region: f.region,
           projects: f.projects, industry: f.industry, environment_type: f.environment_type, task_types: f.task_types,
           example_tasks: f.example_tasks, op_status: f.op_status, approval_status: 'approved', pending_change: '', lead: f.lead,
-          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, lat: '', lng: '', gps_source: '',
+          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, hours: f.hours || '', lat: '', lng: '', gps_source: '',
           gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false, link_state: '', link_attempts: 0, link_checked_url: '',
           in_master: true, master_synced_at: now, created_by: 'sync', created_at: now, updated_by: 'sync', updated_at: now, version: 1
         });
@@ -1446,6 +1552,7 @@ function syncMaster_() {
       var patch = {}, changed = false;
       ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'task_types', 'example_tasks', 'op_status', 'lead', 'contact', 'address', 'maps_url', 'notes']
         .forEach(function (k) { if (String(v[k]) !== String(f[k])) { patch[k] = f[k]; changed = true; } });
+      if (f.hours !== undefined && String(v.hours || '') !== f.hours) { patch.hours = f.hours; changed = true; }
       if (v.master_tab !== mt.tab) { patch.master_tab = mt.tab; changed = true; }
       if (String(v.in_master) === 'FALSE' || v.in_master === false) { patch.in_master = true; changed = true; }
       if (changed) {
@@ -1834,4 +1941,11 @@ function testNotify() {
   var n = notifyApprovers_('✅ ทดสอบการแจ้งเตือน Gripper Venues — ถ้าเห็นข้อความนี้ แปลว่าตั้งค่าเรียบร้อยแล้ว');
   Logger.log('sent to ' + n + ' approver(s); check ADMIN > Health > last_notify_error if 0');
   return n;
+}
+
+/** 0.3: run once after deploying 0.3 — adds the keep-warm trigger (every 5 min, 07:00–21:00 Bangkok). */
+function installSpeedTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
+  Logger.log('keepWarm trigger installed');
 }

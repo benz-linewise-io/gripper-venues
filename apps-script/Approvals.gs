@@ -161,6 +161,10 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
     vals['Google Maps'] = v.maps_url || (v.lat !== '' ? 'https://maps.google.com/?q=' + v.lat + ',' + v.lng : '');
     vals['Example tasks'] = CORE.appendTasks('', tasks.map(function (t) { return t.task_name; }));
     vals['Notes'] = p.notes_add ? noteLine(p.notes_add) : '';
+    if (v.hours) {
+      if (mt.idx['Opening hours'] !== undefined) vals['Opening hours'] = v.hours;
+      else vals['Notes'] = (vals['Notes'] ? vals['Notes'] + '\n' : '') + noteLine('Opening hours: ' + v.hours);
+    }
     Object.keys(vals).forEach(function (k) { if (vals[k] === '') delete vals[k]; });
     appendMasterRow_(mt, vals);
     audit_(me.sub, 'master.append', 'master_row', newId, null, vals, 'ok');
@@ -177,16 +181,18 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
   var confl = changeConflicts_(p, base, cur);
   if (confl.length && !b.overwrite) throw new AppError('conflict', 'The Leads master was edited after this was proposed', { conflicts: confl });
 
-  var cells = hit.rec.cells, w = {};
+  var cells = hit.rec.cells, w = {}, hoursNote = '';
   MASTER_FIELDS.forEach(function (f) {
     if (p[f] === undefined || f === 'op_status') return;
     if (f === 'projects') w['Projects'] = CORE.mergeProjects(cells['Projects'], projectTokens_(p.projects, c), managedTokens);
+    else if (f === 'hours') { if (hit.mt.idx['Opening hours'] !== undefined) w['Opening hours'] = p.hours; else hoursNote = p.hours ? 'Opening hours: ' + p.hours : ''; }
     else w[FIELD_HEADER[f]] = p[f];
   });
   if (status) w['Status'] = status;
   if (p.task_types_add) w['Task types'] = CORE.unionList(cells['Task types'], p.task_types_add);
   if (p.example_tasks_add) w['Example tasks'] = CORE.appendTasks(cells['Example tasks'], p.example_tasks_add);
-  if (p.notes_add) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + noteLine(p.notes_add);
+  var addNotes = [p.notes_add, hoursNote].filter(Boolean).map(noteLine).join('\n');
+  if (addNotes) w['Notes'] = (cells['Notes'] ? cells['Notes'] + '\n' : '') + addNotes;
   Object.keys(w).forEach(function (h) { if (CORE.sameVal(w[h], cells[h])) delete w[h]; });
 
   Ch.update(ch, { status: 'approving', target_master_id: v.master_id, target_tab: hit.mt.tab, attempts: (Number(ch.attempts) || 0) + 1, error: '' });
@@ -197,7 +203,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
 
   var after = masterToFields_(findMasterRow_(v.master_id, [readMasterTab_(hit.mt.tab)]).rec.cells);
   var patch = { pending_change: '', updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1, master_synced_at: now };
-  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f]; });
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = after[f] !== undefined ? after[f] : (p[f] !== undefined ? p[f] : v[f]); });
   V.update(v, patch);
   Ch.update(ch, { status: 'approved', decided_by: me.sub, decided_at: now, error: '' });
   audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: v.master_id }, 'ok');
@@ -207,7 +213,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
 function finalizeNew_(ch, v, newId, tab, fields, me, now, Ch, V) {
   var patch = { master_id: newId, master_tab: tab, approval_status: 'approved', pending_change: '', in_master: true,
     master_synced_at: now, updated_by: me.sub, updated_at: now, version: (Number(v.version) || 1) + 1 };
-  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f]; });
+  MASTER_FIELDS.concat(['task_types', 'example_tasks', 'notes', 'lead']).forEach(function (f) { patch[f] = fields[f] !== undefined ? fields[f] : v[f]; });   // hours stays from the app when the tab has no column
   V.update(v, patch);
   Ch.update(ch, { status: 'approved', target_master_id: newId, target_tab: tab, decided_by: me.sub, decided_at: now, error: '' });
   audit_(me.sub, 'change.approve', 'change', ch.uuid, null, { master_id: newId, tab: tab }, 'ok');

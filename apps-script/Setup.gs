@@ -121,3 +121,10 @@ function testNotify() {
   Logger.log('sent to ' + n + ' approver(s); check ADMIN > Health > last_notify_error if 0');
   return n;
 }
+
+/** 0.3: run once after deploying 0.3 — adds the keep-warm trigger (every 5 min, 07:00–21:00 Bangkok). */
+function installSpeedTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
+  Logger.log('keepWarm trigger installed');
+}

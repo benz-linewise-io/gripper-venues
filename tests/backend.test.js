@@ -389,6 +389,62 @@ t('0.2: new columns are added to an existing DB automatically', () => {
   assert.strictEqual(sh._get(1, at).v, 'photo_id');
 });
 
+const newWithHours = (name, hours) => {
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,
+    venue: { name_th: name, region: 'Bangkok', projects: ['grape'], contact: 'คุณชม · Tel 0815556666', hours },
+    tasks: [{ project: 'grape', task_type: 'Folding', name: 'Hours folding', posture: 'standing', movement: 'stationary', spot: '' }] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const it = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.name_th === name);
+  const d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: it.changeId, decision: 'approve' });
+  assert.ok(d.ok, JSON.stringify(d));
+  return d.masterId;
+};
+t('0.3: opening hours go to Notes when the tab has no "Opening hours" column', () => {
+  const id = newWithHours('ร้านเวลาเปิด 1', 'Mon–Fri 08:00–17:00');
+  assert.ok(/Opening hours: Mon–Fri 08:00–17:00/.test(bkkCell(findRow(id), 'Notes').v), bkkCell(findRow(id), 'Notes').v);
+  ctx.syncJob();
+  assert.strictEqual(call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(v => v.master_id === id).hours, 'Mon–Fri 08:00–17:00', 'kept after sync');
+});
+t('0.3: opening hours written to and read from the "Opening hours" column', () => {
+  const hc = HEAD.length + 1;
+  master.shB._set(4, hc, 'Opening hours');
+  const id = newWithHours('ร้านเวลาเปิด 2', 'Daily 24 hrs');
+  assert.strictEqual(master.shB._get(findRow(id), hc).v, 'Daily 24 hrs');
+  master.shB._set(findRow('BKK-03'), hc, 'Mon–Sat 09:00–18:00');
+  ctx.syncJob();
+  const v = call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(x => x.master_id === 'BKK-03');
+  assert.strictEqual(v.hours, 'Mon–Sat 09:00–18:00', 'sync reads the column');
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), venueUuid: v.uuid, baseVersion: v.version,
+    venue: Object.assign({}, v, { hours: 'Mon–Fri 10:00–16:00', projects: ['grape'] }), tasks: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const it = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.master_id === 'BKK-03');
+  assert.ok(call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: it.changeId, decision: 'approve' }).ok);
+  assert.strictEqual(master.shB._get(findRow('BKK-03'), hc).v, 'Mon–Fri 10:00–16:00');
+});
+
+t('0.3: venue list comes from the quick cache; a save shows up at once', () => {
+  call({ action: 'listVenues', idToken: APPROVER1 });
+  const before = OPS.by.getValues || 0;
+  const a = call({ action: 'listVenues', idToken: APPROVER1 });
+  assert.ok(a.ok);
+  assert.strictEqual((OPS.by.getValues || 0) - before, 0, 'second read hits no venue sheets');
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,
+    venue: { name_th: 'ร้านแคชใหม่', region: 'Bangkok', projects: ['grape'], contact: 'คุณแคช · Tel 0817778888', hours: 'Daily 24 hrs' }, tasks: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.ok(call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(v => v.name_th === 'ร้านแคชใหม่'), 'new venue visible right after save');
+});
+t('0.3: speed log: server + phone timings flushed to ADMIN Timings with a summary', () => {
+  call({ action: 'timing', idToken: APPROVER1, _t: [{ a: 'boot_map', ms: 2100, ok: true, v: '0.3.0' }, { a: 'x', ms: -5, ok: true }] });
+  ctx.syncJob();
+  const admin = env.books[env.props.ADMIN_ID], sh = admin.getSheetByName('Timings');
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
+  assert.ok(rows.find(r => r[1] === 'phone' && r[2] === 'boot_map' && r[3] === 2100), 'phone timing logged');
+  assert.ok(rows.find(r => r[1] === 'server' && r[2] === 'listVenues'), 'server timing logged');
+  assert.ok(!rows.find(r => r[3] < 0), 'bad values dropped');
+  assert.ok(!JSON.stringify(rows).includes('Uapprover1') && !JSON.stringify(rows).includes('tk-'), 'no user ids or tokens');
+  assert.ok(/phone boot_map/.test(call({ action: 'bootstrap', idToken: ADMIN1 }).ok ? JSON.stringify(ctx.healthAll_().timing_summary) : ''), 'summary written');
+});
+
 t('save is lean on sheet calls', () => {
   const before = OPS.n, by0 = Object.assign({}, OPS.by);
   const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,

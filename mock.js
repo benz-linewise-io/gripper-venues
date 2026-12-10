@@ -16,7 +16,7 @@
     environmentTypes: ['Real environment, real task', 'Real environment, staged task'], defaultStatus: 'TBC',
     regionMap: [['กรุงเทพมหานคร', 'Bangkok'], ['สมุทรสาคร', 'Samut Sakhon'], ['อุบลราชธานี', 'Ubon Ratchathani'], ['สกลนคร', 'Sakon Nakhon'], ['นนทบุรี', 'Nonthaburi'], ['เชียงใหม่', 'Chiang Mai'], ['ชลบุรี', 'Chonburi']].map(([th, en]) => ({ th, en })),
     hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45,
-    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users']
+    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours']
   };
   const photos = {};
   const V = (mid, th, en, region, projects, lat, lng, st, extra) => Object.assign({ uuid: id(), master_id: mid, name_th: th, name_en: en, region, projects, industry: 'Retail', environment_type: 'Real environment, real task', task_types: '', op_status: st, approval_status: mid ? 'approved' : 'pending_new', pending: !mid, lead: 'Demo', contact: 'คุณเอ 080-000-0000', address: '', maps_url: '', notes: '', lat, lng, gps_source: lat ? 'gps' : '', gps_accuracy_m: lat ? 9 : '', gps_verified: !!lat, in_master: true, version: 1 }, extra || {});
@@ -66,7 +66,10 @@
     },
     async api(b) {
       await delay(b.action === 'submitVenue' ? 900 : 250);   // saving is the slow call in real life
+      if (window.__offline) return { ok: false, code: 'network' };   // test hook: no signal
+      if (b._t) (window.__timings = window.__timings || []).push(...b._t);
       switch (b.action) {
+        case 'timing': return { ok: true };
         case 'bootstrap': return { ok: true, me: me(), config: status === 'active' ? cfg : { projects: cfg.projects }, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
         case 'requestAccess': status = 'requested'; return { ok: true, status };
         case 'listVenues': return { ok: true, venues: venues.filter(v => v.approval_status !== 'rejected').map(out), tasks: tasks.slice(), catalog, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };
@@ -88,7 +91,8 @@
             if (c.length) return { ok: false, code: 'duplicate', candidates: c.map(x => ({ uuid: x.uuid, master_id: x.master_id, name: x.name_th, why: ['name'] })) };
           }
           const isNew = !v;
-          if (isNew) { v = V('', f.name_th, f.name_en, f.region, f.projects, null, null, f.op_status || 'TBC', { contact: f.contact, address: f.address, industry: f.industry, maps_url: f.maps_url, lead: 'Demo' }); venues.push(v); }
+          if (isNew) { v = V('', f.name_th, f.name_en, f.region, f.projects, null, null, f.op_status || 'TBC', { contact: f.contact, address: f.address, industry: f.industry, maps_url: f.maps_url, hours: f.hours || '', lead: 'Demo' }); venues.push(v); }
+          else if (f.hours !== undefined) v.hours = f.hours;
           if (b.photoId) { v.photo_id = b.photoId; v.has_photo = true; }
           if (b.gps) Object.assign(v, { lat: b.gps.lat, lng: b.gps.lng, gps_source: b.gps.source, gps_accuracy_m: b.gps.accuracy, gps_verified: b.gps.source === 'gps' && b.gps.accuracy <= 100 });
           (b.tasks || []).forEach(t => {

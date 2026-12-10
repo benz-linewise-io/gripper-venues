@@ -201,3 +201,22 @@ img.vphoto { display: block; width: 100%; max-width: 420px; border-radius: 10px;
 .savebar .btn { flex: 1; } .savebar .btn.primary { flex: 2; }
 
 .rtabs { margin: 8px; display: flex; } .rtabs button { flex: 1; padding: 10px; font-size: 15px; font-weight: 700; } .rtabs .dot { position: static; display: inline-block; margin-left: 4px; }
+
+/* 0.3: location choice, opening hours, progress, copy-from */
+.okbox { background: var(--g-bg, #e8f8ee); color: var(--g-dk, #067a3a); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+.locseg { display: flex; width: 100%; }
+.locseg button { flex: 1; padding: 12px 6px; font-size: 14px; font-weight: 700; }
+.locrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.locrow .gpsnote { margin: 0; }
+.days { display: flex; gap: 6px; margin: 10px 0 4px; border-radius: 12px; }
+.days.err { outline: 2px solid var(--bad); outline-offset: 3px; }
+.days button { flex: 1; min-width: 0; height: 42px; border-radius: 21px; border: 1.5px solid #cfd8d3; background: #fff; font: inherit; font-weight: 700; font-size: 14px; color: #333; cursor: pointer; }
+.days button.on { background: var(--g, #06c755); border-color: var(--g, #06c755); color: #fff; }
+.progress { margin: 0 0 6px; text-align: center; line-height: 1.4; }
+.progress .ok { color: var(--g-dk, #067a3a); font-weight: 700; }
+.cplist { max-height: 50vh; overflow: auto; margin-top: 8px; }
+.cprow { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eee; padding: 10px 4px; font: inherit; cursor: pointer; }
+.hrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.qchip { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 100%; border: 1.5px solid var(--g); background: var(--g-bg); color: var(--g-dk); border-radius: 12px; padding: 6px 10px; font: inherit; cursor: pointer; }
+.qchip b { font-size: 13px; } .qchip span { font-size: 11px; color: var(--mut); }

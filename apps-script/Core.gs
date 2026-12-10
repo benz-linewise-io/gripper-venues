@@ -214,6 +214,7 @@ var CORE = (function () {
     if (v.environment_type && cfg.environmentTypes.indexOf(v.environment_type) < 0) e.push({ field: 'environment_type', code: 'invalid' });
     v.contact = clean(input.contact, 160);
     v.address = clean(input.address, 300);
+    v.hours = clean(input.hours, 120);
     v.notes = cleanText(input.notes, 1000);
     v.maps_url = clean(input.maps_url, 2000);
     if (v.maps_url && !isSafeUrl(v.maps_url)) e.push({ field: 'maps_url', code: 'invalid' });
