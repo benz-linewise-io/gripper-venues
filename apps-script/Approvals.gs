@@ -161,6 +161,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
     vals['Google Maps'] = v.maps_url || (v.lat !== '' ? 'https://maps.google.com/?q=' + v.lat + ',' + v.lng : '');
     vals['Example tasks'] = CORE.appendTasks('', tasks.map(function (t) { return t.task_name; }));
     vals['Notes'] = p.notes_add ? noteLine(p.notes_add) : '';
+    if (v.capacity) Object.assign(vals, capCells_(mt, v.capacity));
     if (v.hours) {
       if (mt.idx['Opening hours'] !== undefined) vals['Opening hours'] = v.hours;
       else vals['Notes'] = (vals['Notes'] ? vals['Notes'] + '\n' : '') + noteLine('Opening hours: ' + v.hours);
@@ -185,6 +186,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
   MASTER_FIELDS.forEach(function (f) {
     if (p[f] === undefined || f === 'op_status') return;
     if (f === 'projects') w['Projects'] = CORE.mergeProjects(cells['Projects'], projectTokens_(p.projects, c), managedTokens);
+    else if (f === 'capacity') Object.assign(w, capCells_(hit.mt, p.capacity));
     else if (f === 'hours') { if (hit.mt.idx['Opening hours'] !== undefined) w['Opening hours'] = p.hours; else hoursNote = p.hours ? 'Opening hours: ' + p.hours : ''; }
     else w[FIELD_HEADER[f]] = p[f];
   });

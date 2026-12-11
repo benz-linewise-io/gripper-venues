@@ -230,3 +230,10 @@ table.diff { table-layout: fixed; } table.diff td, table.diff th { overflow-wrap
 table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.three tr > :first-child { width: 26%; }
 @media (min-width: 700px) { table.diff.two tr > :first-child { width: 170px; } table.diff.three tr > :first-child { width: 170px; } }
 .revwrap .card, .revwrap pre.msg { overflow-wrap: anywhere; }
+
+/* 0.4 max people */
+.caprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--bd); }
+.caprow:first-child { border-top: 0; } .caprow.total .caplbl { font-weight: 700; } .caplbl { font-size: 14px; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.stepper button { width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #cfd8d3; background: #fff; font-size: 20px; font-weight: 700; color: #333; cursor: pointer; }
+.stepper input.in { width: 56px; text-align: center; padding: 8px 4px; margin: 0; font-weight: 700; }

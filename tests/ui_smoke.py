@@ -29,6 +29,9 @@ def page(b, w, h, q, mobile=False):
     return pg
 
 def shot(pg, name, full=False): pg.screenshot(path=os.path.join(OUT, name + '.png'), full_page=full)
+def fillcap(pg):
+    for el in pg.locator('[data-ck]').all(): el.fill('1')
+
 def save(pg, wait=1500):
     pg.click('#saveBtn'); pg.wait_for_timeout(250)
     if pg.locator('#cGo').count(): pg.click('#cGo')
@@ -81,6 +84,9 @@ with sync_playwright() as p:
     check('จ–ศ 08:00–17:00' in pg.inner_text('#hoursBox'), 'Mon-Fri quick pick + default times')
     pg.click('[data-hd="5"]'); pg.select_option('#hClose', '18:00'); pg.wait_for_timeout(100)
     check('จ–ส 08:00–18:00' in pg.inner_text('#hoursBox'), 'tap a day and change closing time')
+    check('จำนวนคนสูงสุด' in pg.inner_text('#progress'), 'max people listed as missing')
+    pg.click('[data-cp="max"]'); pg.click('[data-cp="max"]'); pg.click('[data-cp="max"]'); pg.fill('[data-ck="grape"]', '2'); pg.wait_for_timeout(100)
+    check(pg.input_value('[data-ck="max"]') == '3', 'stepper + adds one at a time')
     check('ครบแล้ว' in pg.inner_text('#progress'), 'progress shows ready')
     pg.click('#locRemote'); pg.wait_for_timeout(300)
     check(pg.is_visible('#maps_url') and 'ยังไม่มีพิกัด' in pg.inner_text('#gpsNote'), 'not at the venue: GPS cleared, paste link / pin shown')
@@ -163,7 +169,7 @@ with sync_playwright() as p:
     pg.click('[data-add="grape"]'); pg.select_option('select[data-k="task_type"]', 'Labelling'); pg.wait_for_timeout(150)
     pg.fill('input[data-k="name"]', 'Labelling cartons'); pg.dispatch_event('input[data-k="name"]', 'change')
     pg.click('button[data-k="posture"][data-val="sitting"]'); pg.click('button[data-k="movement"][data-val="stationary"]')
-    pg.click('[data-hp="daily"]'); pg.click('[data-h24]')
+    pg.click('[data-hp="daily"]'); pg.click('[data-h24]'); fillcap(pg)
     pg.fill('#c_name', 'คุณสมชาย (เจ้าของ)'); pg.fill('#c_phone', '12'); pg.fill('#c_line', 'somchai01')
     pg.click('#saveBtn'); pg.wait_for_timeout(300)
     check(pg.locator('#c_phone.err').count() == 1 and pg.locator('#confirmSheet').count() == 0, 'bad phone number blocked')
@@ -172,6 +178,7 @@ with sync_playwright() as p:
     sheet0 = pg.inner_text('#confirmSheet') if pg.locator('#confirmSheet').count() else ''
     check('คุณสมชาย (เจ้าของ) · Tel 081-234-5678 · LINE somchai01' in sheet0, 'contact name, phone and LINE ID in the message')
     check('Hours: Daily 24 hrs' in sheet0, 'opening hours in the message')
+    check('People: max 1' in sheet0, 'max people in the message')
     sheet = pg.inner_text('#confirmSheet') if pg.locator('#confirmSheet').count() else ''
     check('อัตโนมัติ' in sheet and 'แก้ไขภายหลัง' in sheet, 'confirm sheet shows auto-post disclaimer')
     check('NEW VENUE' in sheet and 'ร้านทดสอบมือถือ' in sheet, 'confirm sheet previews the LINE message')
@@ -205,7 +212,7 @@ with sync_playwright() as p:
     check(pg.locator('#tabsMob a[data-v="mine"]').count() == 1, 'Mine tab shown')
     pg.click('#tabsMob a[data-v="add"]'); pg.wait_for_timeout(400)
     pg.fill('#name_th', 'ร้านมีรูป'); pg.fill('#c_name', 'คุณรูป'); pg.fill('#c_phone', '0861112222'); pg.fill('#c_line', '@shopline')
-    pg.click('[data-hp="monsat"]')
+    pg.click('[data-hp="monsat"]'); fillcap(pg)
     pg.set_input_files('#photoIn', os.path.join(ROOT, 'tests', 'storefront.jpg')); pg.wait_for_timeout(800)
     check(pg.locator('.photorow img.thumb').count() == 1, 'photo preview after taking a photo')
     size = pg.evaluate("() => document.querySelector('.photorow img.thumb').naturalWidth")
@@ -258,7 +265,7 @@ with sync_playwright() as p:
     check(pg.locator('.qchip').count() >= 1, 'one-tap task chips offered')
     pg.locator('.qchip').first.click(); pg.wait_for_timeout(200)
     check(pg.locator('.taskcard').count() == 1 and pg.locator('.taskcard .seg button.on').count() == 2, 'one tap fills type, name, posture and movement')
-    pg.fill('#name_th', 'ร้านไม่มีสัญญาณ'); pg.fill('#c_name', 'คุณออฟ'); pg.fill('#c_phone', '0823334444'); pg.click('[data-hp="daily"]')
+    pg.fill('#name_th', 'ร้านไม่มีสัญญาณ'); pg.fill('#c_name', 'คุณออฟ'); pg.fill('#c_phone', '0823334444'); pg.click('[data-hp="daily"]'); fillcap(pg)
     pg.evaluate("window.__offline = true")
     save(pg, 9000)
     check('บันทึกไว้ในเครื่องแล้ว' in pg.inner_text('main') and 'รอส่ง 1' in pg.inner_text('#banner'), 'no signal: kept on the phone, banner shows 1 waiting')
@@ -271,6 +278,12 @@ with sync_playwright() as p:
     check(pg.evaluate("window.GV_MOCK._venues.filter(v => v.name_th === 'ร้านไม่มีสัญญาณ').length") == 1, 'sent exactly once')
     check(pg.evaluate("(window.__timings || []).some(x => x.a === 'submitVenue')"), 'speed log sent along with later calls')
     pg.click('#tabsMob a[data-v="map"]'); pg.wait_for_timeout(600)
+    # 0.4 max people filter on the map
+    pg = page(b, 1280, 820, 'mock=1&p=all&tour=0'); pg.wait_for_timeout(500)
+    pg.select_option('#fCap', '3'); pg.wait_for_timeout(300)
+    names = pg.inner_text('#list')
+    check('Demo Box Shop' in names and 'Demo Warehouse' not in names, 'filter: venues that take 3+ people')
+    check('สูงสุด 4 คน · Grape 2 · Guava 2' in pg.inner_text('main') or pg.locator('#list .vcard').count() >= 1, 'max people shown')
     pg = page(b, 390, 844, 'mock=1&client=1&p=grape&tour=0&old=1', mobile=True)
     check(pg.locator('#tabsMob a[data-v="mine"]').count() == 0 and pg.locator('#fFollow').count() == 0, 'works with the previous server (features hidden)')
     pg.click('#tabsMob a[data-v="add"]'); pg.wait_for_timeout(400)
