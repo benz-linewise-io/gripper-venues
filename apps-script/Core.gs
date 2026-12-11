@@ -215,6 +215,7 @@ var CORE = (function () {
     v.contact = clean(input.contact, 160);
     v.address = clean(input.address, 300);
     v.hours = clean(input.hours, 120);
+    v.capacity = capacity(input.capacity);
     v.notes = cleanText(input.notes, 1000);
     v.maps_url = clean(input.maps_url, 2000);
     if (v.maps_url && !isSafeUrl(v.maps_url)) e.push({ field: 'maps_url', code: 'invalid' });
@@ -259,8 +260,18 @@ var CORE = (function () {
     return { ok: !e.length, errors: e, value: v };
   }
 
+  /** Max people at the venue: {max: 3, guava: 1, grape: 2} -> '{"max":3,"grape":2,"guava":1}' (one stable text form, '' when empty). */
+  function capacity(x) {
+    if (typeof x === 'string') { if (!x.trim()) return ''; try { x = JSON.parse(x); } catch (e) { return ''; } }
+    if (!x || typeof x !== 'object') return '';
+    var out = {}, keys = Object.keys(x).filter(function (k) { return /^[a-z]{2,20}$/.test(k); }).slice(0, 12);
+    keys.sort(function (a, b) { return a === 'max' ? -1 : b === 'max' ? 1 : a < b ? -1 : a > b ? 1 : 0; });
+    keys.forEach(function (k) { var n = Number(x[k]); if (x[k] !== '' && x[k] != null && isFinite(n) && n >= 0 && n <= 999 && Math.floor(n) === n) out[k] = n; });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  }
+
   return {
-    str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
+    capacity: capacity, str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
     isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
     hostOf: hostOf, queryFromUrl: queryFromUrl, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
     unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,

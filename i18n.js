@@ -1,6 +1,7 @@
 // UI text. Thai is the default. The LINE message itself is in English (team format).
 window.GV_I18N = {
   th: {
+    secCap: 'จำนวนคนที่ร้านรับได้ (สูงสุด)', capHint: 'ใส่จำนวนคนสูงสุดที่เข้าถ่ายได้ ทั้งร้าน และแยกตามโปรเจกต์', capLbl: 'จำนวนคนสูงสุด', capVenue: 'ทั้งร้าน (พร้อมกัน)', capProj: 'สูงสุด', capMax: n => `สูงสุด ${n} คน`, capAny: 'ทุกจำนวนคน', capMin: n => `รับได้ ${n}+ คน`, capPickProj: 'เลือกโปรเจกต์ด้านบนเพื่อใส่จำนวนคนแยกโปรเจกต์', f_capacity: 'จำนวนคนสูงสุด',
     revSearch: 'ค้นหาชื่อร้าน รหัส หรือชื่อผู้ส่ง', revNoMatch: 'ไม่มีรายการที่ตรงกับตัวกรอง', revOpen: 'ดูรายละเอียดและอนุมัติ', revClose: 'ย่อ', changedFields: 'แก้ไข', allProjects: 'ทุกโปรเจกต์', openMap: 'เปิดลิงก์แผนที่',
     obSavedTitle: 'บันทึกไว้ในเครื่องแล้ว (สัญญาณไม่ดี)', obSavedBody: 'ระบบจะส่งให้อัตโนมัติเมื่อสัญญาณกลับมา ไม่ต้องกรอกใหม่ จะเปิดแอปค้างไว้หรือเปิดใหม่ภายหลังก็ได้', obPending: n => `📦 รอส่ง ${n} รายการ · จะส่งอัตโนมัติเมื่อมีสัญญาณ (แตะเพื่อลองส่งเลย)`, obSentTitle: '✅ ส่งรายการที่ค้างไว้แล้ว', obPost: 'ส่งข้อความเข้ากลุ่ม LINE', obAttention: n => `⚠ "${n}" ส่งไม่ได้ แตะเพื่อเปิดและตรวจสอบ (ข้อมูลยังอยู่ครบ)`, obDraftBusy: n => `มีแบบฟอร์มที่ยังไม่ได้ส่งค้างอยู่ ส่งหรือลบอันนั้นก่อน แล้วแตะอีกครั้งเพื่อเปิด "${n}"`,
     quickTasks: 'แตะเพื่อเพิ่มงานที่ทีมเคยใช้:',
@@ -49,6 +50,7 @@ window.GV_I18N = {
     f_op_status: 'สถานะ', f_contact: 'ผู้ติดต่อ', f_address: 'ที่อยู่', f_notes: 'หมายเหตุ', f_hours: 'เวลาทำการ', f_maps_url: 'ลิงก์ Google Maps', f_notes_add: 'หมายเหตุเพิ่มเติม', f_task_types_add: 'ประเภทงานที่เพิ่ม', f_example_tasks_add: 'งานที่เพิ่ม'
   },
   en: {
+    secCap: 'Max people at the venue', capHint: 'Most people who can film here at once: for the whole venue and per project', capLbl: 'Max people', capVenue: 'Whole venue (at once)', capProj: 'max', capMax: n => `max ${n}`, capAny: 'Any size', capMin: n => `${n}+ people`, capPickProj: 'Pick projects above to set a number per project', f_capacity: 'Max people',
     revSearch: 'Search venue, ID or who sent it', revNoMatch: 'Nothing matches these filters', revOpen: 'Details and approve', revClose: 'Collapse', changedFields: 'Changed', allProjects: 'All projects', openMap: 'Open map link',
     obSavedTitle: 'Saved on this phone (weak signal)', obSavedBody: 'It will be sent automatically when the signal is back. No need to type it again. Keep the app open or open it again later.', obPending: n => `📦 ${n} waiting to send · sent automatically when online (tap to try now)`, obSentTitle: '✅ Waiting entries sent', obPost: 'Post to the LINE group', obAttention: n => `⚠ "${n}" could not be sent. Tap to open and check (nothing is lost).`, obDraftBusy: n => `Another unsent form is open. Send or discard it first, then tap again to open "${n}".`,
     quickTasks: 'Tap to add a task the team has used before:',

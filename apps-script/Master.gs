@@ -22,6 +22,7 @@ function masterCfg_() {
     writable: (c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
       'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes'])
       .concat(Object.keys(OPTIONAL_HEADER).map(function (k) { return OPTIONAL_HEADER[k]; }))
+      .concat(capHeaders_(cfg_()).map(function (h) { return h.header; }))
   };
 }
 
@@ -64,6 +65,9 @@ function masterToFields_(cells) {
   var c = cfg_(), out = {};
   Object.keys(FIELD_HEADER).forEach(function (f) { out[f] = CORE.clean(cells[FIELD_HEADER[f]]); });
   Object.keys(OPTIONAL_HEADER).forEach(function (f) { if (cells[OPTIONAL_HEADER[f]] !== undefined) out[f] = CORE.clean(cells[OPTIONAL_HEADER[f]]); });   // left undefined when the tab has no such column
+  var cap = {}, anyCol = false;
+  capHeaders_(cfg_()).forEach(function (h) { if (cells[h.header] === undefined) return; anyCol = true; var x = String(cells[h.header]).trim(); if (/^\d{1,3}$/.test(x)) cap[h.key] = Number(x); });
+  if (anyCol) out.capacity = CORE.capacity(cap);
   out.projects = projectsFromCell_(out.projects, c);
   if (/^map \(search\)$/i.test(out.maps_url) || !CORE.isSafeUrl(out.maps_url)) out.maps_url = '';
   return out;
@@ -129,4 +133,15 @@ function findMasterRow_(id, tabsData) {
     for (var r = 0; r < tabsData[t].rows.length; r++) if (tabsData[t].rows[r].id === id) return { mt: tabsData[t], rec: tabsData[t].rows[r] };
   }
   return null;
+}
+
+/** 0.4: max people columns: 'Operators allowed (max)' for the venue, '<Project> operators' per project (e.g. 'Guava operators'). */
+function capHeaders_(c) {
+  return [{ key: 'max', header: 'Operators allowed (max)' }].concat((c.projects || []).map(function (p) { return { key: p.key, header: (p.masterToken || p.label) + ' operators' }; }));
+}
+/** Master cells for a capacity value, only for columns this tab has. Keys left out of the value are not touched. */
+function capCells_(mt, capStr) {
+  var w = {}, cap = capStr ? JSON.parse(capStr) : {};
+  capHeaders_(cfg_()).forEach(function (h) { if (cap[h.key] !== undefined && mt.idx[h.header] !== undefined) w[h.header] = cap[h.key]; });
+  return w;
 }

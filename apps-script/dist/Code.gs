@@ -215,6 +215,7 @@ var CORE = (function () {
     v.contact = clean(input.contact, 160);
     v.address = clean(input.address, 300);
     v.hours = clean(input.hours, 120);
+    v.capacity = capacity(input.capacity);
     v.notes = cleanText(input.notes, 1000);
     v.maps_url = clean(input.maps_url, 2000);
     if (v.maps_url && !isSafeUrl(v.maps_url)) e.push({ field: 'maps_url', code: 'invalid' });
@@ -259,8 +260,18 @@ var CORE = (function () {
     return { ok: !e.length, errors: e, value: v };
   }
 
+  /** Max people at the venue: {max: 3, guava: 1, grape: 2} -> '{"max":3,"grape":2,"guava":1}' (one stable text form, '' when empty). */
+  function capacity(x) {
+    if (typeof x === 'string') { if (!x.trim()) return ''; try { x = JSON.parse(x); } catch (e) { return ''; } }
+    if (!x || typeof x !== 'object') return '';
+    var out = {}, keys = Object.keys(x).filter(function (k) { return /^[a-z]{2,20}$/.test(k); }).slice(0, 12);
+    keys.sort(function (a, b) { return a === 'max' ? -1 : b === 'max' ? 1 : a < b ? -1 : a > b ? 1 : 0; });
+    keys.forEach(function (k) { var n = Number(x[k]); if (x[k] !== '' && x[k] != null && isFinite(n) && n >= 0 && n <= 999 && Math.floor(n) === n) out[k] = n; });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  }
+
   return {
-    str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
+    capacity: capacity, str: str, clean: clean, cleanText: cleanText, sheetSafe: sheetSafe, norm: norm, uuid: uuid, nowIso: nowIso,
     isLat: isLat, isLng: isLng, inThailand: inThailand, haversineM: haversineM, coordsFromUrl: coordsFromUrl,
     hostOf: hostOf, queryFromUrl: queryFromUrl, isAllowedMapUrl: isAllowedMapUrl, isSafeUrl: isSafeUrl, mergeProjects: mergeProjects,
     unionList: unionList, appendTasks: appendTasks, nextVenueId: nextVenueId, sameVal: sameVal, conflicts: conflicts,
@@ -284,7 +295,8 @@ var SCHEMA = {
       'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
       'created_by', 'created_at', 'updated_by', 'updated_at', 'version',
       'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by',   // added in 0.2 (auto-migrated)
-      'hours'],   // added in 0.3: opening days + hours
+      'hours',   // added in 0.3: opening days + hours
+      'capacity'],   // added in 0.4: max people, '{"max":3,"grape":2,"guava":1}'
     VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
       'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
     TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
@@ -623,7 +635,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.3.0';
+var APP_VERSION = '0.4.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -726,7 +738,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 
@@ -774,7 +786,7 @@ function appLink_(view) {
  *   App-owned     -> applied immediately: GPS fields, venue tasks (posture/movement/spot), task catalog
  */
 
-var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url', 'hours'];
+var MASTER_FIELDS = ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'op_status', 'contact', 'address', 'maps_url', 'hours', 'capacity'];
 
 /** Public shape sent to the browser. */
 function venueOut_(v) {
@@ -782,7 +794,7 @@ function venueOut_(v) {
     uuid: v.uuid, master_id: v.master_id, name_th: v.name_th, name_en: v.name_en, region: v.region,
     projects: String(v.projects || '').split(',').filter(Boolean), industry: v.industry, environment_type: v.environment_type,
     task_types: v.task_types, op_status: v.op_status, approval_status: v.approval_status, pending: !!v.pending_change,
-    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours || '',
+    lead: v.lead, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours || '', capacity: v.capacity || '',
     lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), gps_source: v.gps_source,
     gps_accuracy_m: v.gps_accuracy_m, gps_at: v.gps_at, gps_verified: String(v.gps_verified) === 'TRUE' || v.gps_verified === true,
     in_master: !(String(v.in_master) === 'FALSE' || v.in_master === false), version: Number(v.version) || 1, updated_at: v.updated_at,
@@ -901,7 +913,7 @@ function submitVenue_(b) {
         uuid: CORE.uuid(), master_id: '', master_tab: '', approval_status: 'pending_new', pending_change: '',
         name_th: v.name_th, name_en: v.name_en, region: v.region, projects: v.projects.join(','), industry: v.industry,
         environment_type: v.environment_type, task_types: '', example_tasks: '', op_status: v.op_status || c.defaultStatus,
-        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours,
+        lead: who, contact: v.contact, address: v.address, maps_url: v.maps_url, notes: v.notes, hours: v.hours, capacity: v.capacity,
         lat: '', lng: '', gps_source: '', gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false,
         link_state: '', link_attempts: 0, link_checked_url: '', in_master: false, master_synced_at: '',
         created_by: me.sub, created_at: now, updated_by: me.sub, updated_at: now, version: 1
@@ -1149,6 +1161,7 @@ function masterCfg_() {
     writable: (c.writableHeaders || ['Venue ID', 'Venue', 'Venue (English)', 'City', 'Projects', 'Industry', 'Environment type',
       'Task types', 'Status', 'Lead (our side)', 'Venue contact', 'Address', 'Google Maps', 'Example tasks', 'Notes'])
       .concat(Object.keys(OPTIONAL_HEADER).map(function (k) { return OPTIONAL_HEADER[k]; }))
+      .concat(capHeaders_(cfg_()).map(function (h) { return h.header; }))
   };
 }
 
@@ -1191,6 +1204,9 @@ function masterToFields_(cells) {
   var c = cfg_(), out = {};
   Object.keys(FIELD_HEADER).forEach(function (f) { out[f] = CORE.clean(cells[FIELD_HEADER[f]]); });
   Object.keys(OPTIONAL_HEADER).forEach(function (f) { if (cells[OPTIONAL_HEADER[f]] !== undefined) out[f] = CORE.clean(cells[OPTIONAL_HEADER[f]]); });   // left undefined when the tab has no such column
+  var cap = {}, anyCol = false;
+  capHeaders_(cfg_()).forEach(function (h) { if (cells[h.header] === undefined) return; anyCol = true; var x = String(cells[h.header]).trim(); if (/^\d{1,3}$/.test(x)) cap[h.key] = Number(x); });
+  if (anyCol) out.capacity = CORE.capacity(cap);
   out.projects = projectsFromCell_(out.projects, c);
   if (/^map \(search\)$/i.test(out.maps_url) || !CORE.isSafeUrl(out.maps_url)) out.maps_url = '';
   return out;
@@ -1256,6 +1272,17 @@ function findMasterRow_(id, tabsData) {
     for (var r = 0; r < tabsData[t].rows.length; r++) if (tabsData[t].rows[r].id === id) return { mt: tabsData[t], rec: tabsData[t].rows[r] };
   }
   return null;
+}
+
+/** 0.4: max people columns: 'Operators allowed (max)' for the venue, '<Project> operators' per project (e.g. 'Guava operators'). */
+function capHeaders_(c) {
+  return [{ key: 'max', header: 'Operators allowed (max)' }].concat((c.projects || []).map(function (p) { return { key: p.key, header: (p.masterToken || p.label) + ' operators' }; }));
+}
+/** Master cells for a capacity value, only for columns this tab has. Keys left out of the value are not touched. */
+function capCells_(mt, capStr) {
+  var w = {}, cap = capStr ? JSON.parse(capStr) : {};
+  capHeaders_(cfg_()).forEach(function (h) { if (cap[h.key] !== undefined && mt.idx[h.header] !== undefined) w[h.header] = cap[h.key]; });
+  return w;
 }
 /**
  * Approvals.gs — review queue and approve/reject.
@@ -1420,6 +1447,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
     vals['Google Maps'] = v.maps_url || (v.lat !== '' ? 'https://maps.google.com/?q=' + v.lat + ',' + v.lng : '');
     vals['Example tasks'] = CORE.appendTasks('', tasks.map(function (t) { return t.task_name; }));
     vals['Notes'] = p.notes_add ? noteLine(p.notes_add) : '';
+    if (v.capacity) Object.assign(vals, capCells_(mt, v.capacity));
     if (v.hours) {
       if (mt.idx['Opening hours'] !== undefined) vals['Opening hours'] = v.hours;
       else vals['Notes'] = (vals['Notes'] ? vals['Notes'] + '\n' : '') + noteLine('Opening hours: ' + v.hours);
@@ -1444,6 +1472,7 @@ function approve_(ch, v, b, me, now, c, Ch, V) {
   MASTER_FIELDS.forEach(function (f) {
     if (p[f] === undefined || f === 'op_status') return;
     if (f === 'projects') w['Projects'] = CORE.mergeProjects(cells['Projects'], projectTokens_(p.projects, c), managedTokens);
+    else if (f === 'capacity') Object.assign(w, capCells_(hit.mt, p.capacity));
     else if (f === 'hours') { if (hit.mt.idx['Opening hours'] !== undefined) w['Opening hours'] = p.hours; else hoursNote = p.hours ? 'Opening hours: ' + p.hours : ''; }
     else w[FIELD_HEADER[f]] = p[f];
   });
@@ -1542,7 +1571,7 @@ function syncMaster_() {
           uuid: CORE.uuid(), master_id: r.id, master_tab: mt.tab, name_th: f.name_th, name_en: f.name_en, region: f.region,
           projects: f.projects, industry: f.industry, environment_type: f.environment_type, task_types: f.task_types,
           example_tasks: f.example_tasks, op_status: f.op_status, approval_status: 'approved', pending_change: '', lead: f.lead,
-          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, hours: f.hours || '', lat: '', lng: '', gps_source: '',
+          contact: f.contact, address: f.address, maps_url: f.maps_url, notes: f.notes, hours: f.hours || '', capacity: f.capacity || '', lat: '', lng: '', gps_source: '',
           gps_accuracy_m: '', gps_at: '', gps_by: '', gps_verified: false, link_state: '', link_attempts: 0, link_checked_url: '',
           in_master: true, master_synced_at: now, created_by: 'sync', created_at: now, updated_by: 'sync', updated_at: now, version: 1
         });
@@ -1553,6 +1582,7 @@ function syncMaster_() {
       ['name_th', 'name_en', 'region', 'projects', 'industry', 'environment_type', 'task_types', 'example_tasks', 'op_status', 'lead', 'contact', 'address', 'maps_url', 'notes']
         .forEach(function (k) { if (String(v[k]) !== String(f[k])) { patch[k] = f[k]; changed = true; } });
       if (f.hours !== undefined && String(v.hours || '') !== f.hours) { patch.hours = f.hours; changed = true; }
+      if (f.capacity !== undefined && String(v.capacity || '') !== f.capacity) { patch.capacity = f.capacity; changed = true; }
       if (v.master_tab !== mt.tab) { patch.master_tab = mt.tab; changed = true; }
       if (String(v.in_master) === 'FALSE' || v.in_master === false) { patch.in_master = true; changed = true; }
       if (changed) {

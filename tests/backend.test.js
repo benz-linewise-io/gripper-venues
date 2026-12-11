@@ -422,6 +422,32 @@ t('0.3: opening hours written to and read from the "Opening hours" column', () =
   assert.strictEqual(master.shB._get(findRow('BKK-03'), hc).v, 'Mon–Fri 10:00–16:00');
 });
 
+t('0.4: max people go to Operators allowed (max) + <Project> operators, and come back on sync', () => {
+  assert.strictEqual(ctx.CORE.capacity({ grape: '2', max: 3, guava: 1, bad: -1, x1: 5 }), '{"max":3,"grape":2,"guava":1}');
+  assert.strictEqual(ctx.CORE.capacity({}), '');
+  const r = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), confirmNotDuplicate: true,
+    venue: { name_th: 'ร้านจำนวนคน', region: 'Bangkok', projects: ['grape'], contact: 'คุณคน · Tel 0819990000', hours: 'Daily 24 hrs', capacity: { max: 4, grape: 2 } }, tasks: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const it = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.name_th === 'ร้านจำนวนคน');
+  const d = call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: it.changeId, decision: 'approve' });
+  assert.ok(d.ok, JSON.stringify(d));
+  const row = findRow(d.masterId);
+  assert.strictEqual(String(bkkCell(row, 'Operators allowed (max)').v), '4');
+  assert.strictEqual(String(bkkCell(row, 'Grape operators').v), '2');
+  assert.strictEqual(String(bkkCell(row, 'Guava operators').v || ''), '', 'other projects untouched');
+  master.shB._set(row, HEAD.indexOf('Guava operators') + 1, '1');
+  ctx.syncJob();
+  const v = call({ action: 'listVenues', idToken: APPROVER1 }).venues.find(x => x.master_id === d.masterId);
+  assert.strictEqual(v.capacity, '{"max":4,"grape":2,"guava":1}', 'sync reads all capacity columns');
+  const u = call({ action: 'submitVenue', idToken: APPROVER1, submissionId: uuid(), venueUuid: v.uuid, baseVersion: v.version,
+    venue: Object.assign({}, v, { capacity: { max: 5, grape: 3, guava: 1 } }), tasks: [] });
+  assert.ok(u.ok, JSON.stringify(u));
+  const it2 = call({ action: 'listReview', idToken: APPROVER1 }).items.find(i => i.venue.master_id === d.masterId);
+  assert.ok(it2.proposed.capacity, 'capacity in the proposed change');
+  assert.ok(call({ action: 'decideChange', idToken: APPROVER1, submissionId: uuid(), changeId: it2.changeId, decision: 'approve' }).ok);
+  assert.strictEqual(String(bkkCell(findRow(d.masterId), 'Operators allowed (max)').v), '5');
+  assert.strictEqual(String(bkkCell(findRow(d.masterId), 'Grape operators').v), '3');
+});
 t('0.3: venue list comes from the quick cache; a save shows up at once', () => {
   call({ action: 'listVenues', idToken: APPROVER1 });
   const before = OPS.by.getValues || 0;

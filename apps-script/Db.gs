@@ -14,7 +14,8 @@ var SCHEMA = {
       'link_state', 'link_attempts', 'link_checked_url', 'in_master', 'master_synced_at',
       'created_by', 'created_at', 'updated_by', 'updated_at', 'version',
       'photo_id', 'photo_at', 'photo_by', 'follow_up_at', 'follow_up_note', 'follow_up_by',   // added in 0.2 (auto-migrated)
-      'hours'],   // added in 0.3: opening days + hours
+      'hours',   // added in 0.3: opening days + hours
+      'capacity'],   // added in 0.4: max people, '{"max":3,"grape":2,"guava":1}'
     VenueTasks: ['uuid', 'venue_uuid', 'project', 'task_type', 'task_name', 'catalog_uuid', 'posture', 'movement', 'spot',
       'active', 'created_by', 'created_at', 'updated_by', 'updated_at', 'version'],
     TaskCatalog: ['uuid', 'task_type', 'name', 'name_norm', 'projects', 'active', 'created_by', 'created_at'],
