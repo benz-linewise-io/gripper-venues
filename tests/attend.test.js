@@ -87,6 +87,10 @@ t('roles: only grape_lead/admin get lead data; requested DC cannot call attendan
   assert.ok(!L.venues.some(v => v.uuid === 'ven-guava'), 'Guava-only venue excluded');
   assert.ok(L.venues.some(v => v.uuid === 'PRAC-TDP' && v.practice), 'practice venue listed');
   assert.strictEqual(L.venues.find(v => v.uuid === 'ven-1').start, '09:00', 'start time normalised');
+  const W = new ctx.Tbl('ATT', 'Work schedule').all();
+  assert.ok(W.some(r => r.venue_uuid === 'ven-2') && W.some(r => r.venue_uuid === 'ven-nogps'), 'Work schedule pre-filled with every Grape venue');
+  assert.strictEqual(W.filter(r => r.venue_uuid === 'ven-1').length, 1, 'no duplicate rows');
+  assert.ok(!W.some(r => r.venue_uuid === 'ven-guava' || r.venue_uuid === 'PRAC-TDP'), 'no Guava-only or practice venues');
 });
 
 t('link requires consent; linking activates the account with grape; one LINE account per DC', () => {
@@ -319,7 +323,7 @@ t('pure helpers: dates, times, practice rules', () => {
   assert.strictEqual(A.hrDate('16 Dec 2026'), '2026-12-16');
   assert.strictEqual(A.hrDate('2026-12-17'), '2026-12-17');
   assert.strictEqual(A.hrDate(''), '');
-  assert.strictEqual(A.normTime('9.00'), '09:00'); assert.strictEqual(A.normTime('25:00'), '');
+  assert.strictEqual(A.normTime('9.00'), '09:00'); assert.strictEqual(A.normTime('25:00'), ''); assert.strictEqual(A.normTime('8:30 น.'), '08:30');
   const cfg = { projectStart: '2026-12-17', practiceDates: ['2026-12-16'], practiceVenues: [{ id: 'PRAC-TDP' }], practiceForce: false };
   assert.strictEqual(A.isPractice(cfg, '2026-12-16', 'BKK-1'), true);
   assert.strictEqual(A.isPractice(cfg, '2026-12-15', 'BKK-1'), true);

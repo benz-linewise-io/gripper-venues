@@ -93,7 +93,7 @@ var ATT = {
     else if (o.dist != null && o.dist > (o.radiusM || cfg.gpsRadiusM)) f.push('far');
     return { flags: f, skewS: skewS, delayS: delayS };
   },
-  normTime: function (s) { var m = String(s || '').trim().match(/^(\d{1,2})[:.](\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; },
+  normTime: function (s) { var m = String(s || '').trim().match(/^(\d{1,2})[:.](\d{2})(?:\s*(?:น\.?|นาฬิกา))?$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; },
   /** HR sheet date cell -> 'YYYY-MM-DD' or ''. Accepts Date, '17 Dec 2026', '12/17/2026', '2026-12-17'. */
   hrDate: function (v) {
     if (v instanceof Date && isFinite(v)) return new Date(v.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -156,14 +156,31 @@ function attIsDc_(sub) {
 /** Grape venues the app knows (cached list) plus practice venues. */
 function attVenues_() {
   var cfg = attCfg_(), L = listCached_();
-  var sched = {}; attTbl_('Work schedule').all().forEach(function (r) { if (r.venue_uuid) sched[r.venue_uuid] = ATT.normTime(r.work_start); });
+  var sched = {}; attTbl_('Work schedule').all().forEach(function (r) { var t = ATT.normTime(r.work_start); if (!t) return; if (r.venue_uuid) sched[r.venue_uuid] = t; if (r.venue_id) sched['id:' + String(r.venue_id).trim().toUpperCase()] = t; });
   var out = L.venues.filter(function (v) {
     return v.approval_status !== 'rejected' && String(v.projects || '').toLowerCase().split(',').indexOf('grape') >= 0;
   }).map(function (v) {
-    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: sched[v.uuid] || '', practice: false };
+    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: sched[v.uuid] || sched['id:' + String(v.master_id || '').trim().toUpperCase()] || '', practice: false };
   });
   (cfg.practiceVenues || []).forEach(function (p) { out.push({ uuid: p.id, id: p.id, name: p.name, lat: p.lat, lng: p.lng, start: ATT.normTime(p.start), practice: true, radiusM: p.radiusM }); });
   return out;
+}
+
+/** Work schedule tab: one row per Grape venue (new venues added automatically), so Nene only types work_start (HH:MM). */
+function attFillSchedule_() {
+  var c = CacheService.getScriptCache();
+  if (c.get('att_sched_fill')) return 0;
+  var n = 0;
+  withLock_(function () {
+    var W = attTbl_('Work schedule'), have = {};
+    W.all().forEach(function (r) { if (r.venue_uuid) have[r.venue_uuid] = 1; if (r.venue_id) have['id:' + String(r.venue_id).trim().toUpperCase()] = 1; });
+    attVenues_().forEach(function (v) {
+      if (v.practice || have[v.uuid] || (v.id && have['id:' + v.id.toUpperCase()])) return;
+      W.insert({ venue_uuid: v.uuid, venue_id: v.id, venue_name: v.name, work_start: '', updated_by: '', notes: '' }); n++;
+    });
+  });
+  c.put('att_sched_fill', '1', 600);
+  return n;
 }
 
 // ---------------- API ----------------
@@ -368,6 +385,7 @@ function attLogError_(b) {
 function attLeadData_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
   try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
+  try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
   var dcs = attTbl_('DCs').all();
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
   // Link candidates: people waiting for access, or plain staff on Grape only (not approvers, not 'all'), not linked yet.
