@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.4.0';
+var APP_VERSION = '0.5.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
