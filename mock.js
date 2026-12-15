@@ -16,7 +16,7 @@
     environmentTypes: ['Real environment, real task', 'Real environment, staged task'], defaultStatus: 'TBC',
     regionMap: [['กรุงเทพมหานคร', 'Bangkok'], ['สมุทรสาคร', 'Samut Sakhon'], ['อุบลราชธานี', 'Ubon Ratchathani'], ['สกลนคร', 'Sakon Nakhon'], ['นนทบุรี', 'Nonthaburi'], ['เชียงใหม่', 'Chiang Mai'], ['ชลบุรี', 'Chonburi']].map(([th, en]) => ({ th, en })),
     hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45,
-    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity']
+    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity', 'attend']
   };
   const photos = {};
   const V = (mid, th, en, region, projects, lat, lng, st, extra) => Object.assign({ uuid: id(), master_id: mid, name_th: th, name_en: en, region, projects, industry: 'Retail', environment_type: 'Real environment, real task', task_types: '', op_status: st, approval_status: mid ? 'approved' : 'pending_new', pending: !mid, lead: 'Demo', contact: 'คุณเอ 080-000-0000', address: '', maps_url: '', notes: '', lat, lng, gps_source: lat ? 'gps' : '', gps_accuracy_m: lat ? 9 : '', gps_verified: !!lat, in_master: true, version: 1 }, extra || {});
@@ -52,10 +52,49 @@
   ];
   const subs = {};
   let status = as === 'new' ? 'new' : 'active';
-  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], projects: as === 'staff' ? ['grape'] : ['guava', 'grape', 'rose'] });
+  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], grape_dc: as === 'dc', projects: as === 'staff' || /^dc/.test(as) ? ['grape'] : ['guava', 'grape', 'rose'] });
   const delay = ms => new Promise(r => setTimeout(r, ms));
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9฀-๿]/g, '');
   const out = v => Object.assign({}, v);
+
+
+  // ---- Grape attendance demo (as=dc linked DC, as=dcnew not linked, as=admin lead). INVENTED data. ----
+  const attPractice = qs.get('practice') !== '0';
+  const attVen = [{ uuid: 'mv1', id: 'BKK-20', name: 'ร่วมแสงศิลป์ 1 (ตัวอย่าง)', lat: 13.7465, lng: 100.5348, start: '09:00', practice: false },
+    { uuid: 'mv2', id: 'BKK-21', name: 'ร่วมแสงศิลป์ 2 (ตัวอย่าง)', lat: 13.7466, lng: 100.5350, start: '', practice: false },
+    { uuid: 'mv3', id: 'BKK-22', name: 'NSP (ตัวอย่าง)', lat: 13.80, lng: 100.60, start: '08:30', practice: false },
+    { uuid: 'PRAC-TDP', id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', practice: true, radiusM: 400 }];
+  const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
+  const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
+  attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
+  const attSess = [];
+  const attUsers = [{ line_user_id: 'Ureq1', nickname: 'ต้น', display_name: 'Ton 🌱', status: 'requested' }, { line_user_id: 'Ureq2', nickname: 'ฝน', display_name: 'Fon', status: 'requested' }];
+  const attOut = s => Object.assign({}, s);
+  async function attMock(b) {
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    const dc = as === 'dcnew' ? null : attDcs[0];
+    switch (b.action) {
+      case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut) };
+      case 'attCheckIn': {
+        if (attSess.some(s => s.employee_id === 'VN-TH-91' && s.status === 'open' && s.session_id !== b.replaceSessionId)) return { ok: false, code: 'open_session', message: 'ยังมีงานที่ยังไม่ได้ส่ง EOD' };
+        const v = attVen.find(x => x.uuid === b.venueUuid);
+        if (b.replaceSessionId) { const o = attSess.find(s => s.session_id === b.replaceSessionId); if (o) o.status = 'replaced'; }
+        const s = { session_id: b.sessionId, employee_id: 'VN-TH-91', work_date: today, mode: attPractice || v.practice ? 'practice' : 'official', seq: 1, venue_uuid: v.uuid, venue_name: v.name, photo_time: b.photoTime, kit: b.kit, flags: [], status: 'open', eod: null };
+        attSess.unshift(s); return { ok: true, session: attOut(s) };
+      }
+      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, flags: [] }; return { ok: true, session: attOut(s) }; }
+      case 'attLogError': return { ok: true };
+      case 'attHistory': return { ok: true, sessions: attSess.map(attOut) };
+      case 'attLeadData': {
+        const board = { 'VN-TH-92': [{ session_id: 'x1', venue_name: 'ร่วมแสงศิลป์ 1 (ตัวอย่าง)', photo_time: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'open', mode: 'practice', flags: [], eod: null }],
+          'VN-TH-93': [{ session_id: 'x2', venue_name: 'NSP (ตัวอย่าง)', photo_time: new Date(Date.now() - 8 * 3600e3).toISOString(), status: 'closed', mode: 'practice', flags: ['far'], eod: { submit_time: new Date(Date.now() - 600e3).toISOString(), flags: [] } }] };
+        return { ok: true, dcs: attDcs.map(attOut), users: attUsers.slice(), today, board, venues: attVen, kits: attKits };
+      }
+      case 'attLinkDc': { const d = attDcs.find(x => x.employee_id === b.employeeId); if (b.lineUserId && !(b.consent || d.consent)) return { ok: false, code: 'no_consent', message: 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี' }; if (b.kit !== undefined) d.kit = b.kit; if (b.consent !== undefined) d.consent = b.consent; if (b.lineUserId) { d.linked = true; d.line_user_id = b.lineUserId; const i = attUsers.findIndex(u => u.line_user_id === b.lineUserId); if (i >= 0) attUsers.splice(i, 1); } if (b.unlink) { d.linked = false; d.line_user_id = ''; } return { ok: true, dc: attOut(d) }; }
+      case 'attManual': case 'attLeadEod': return { ok: true, session: {} };
+      default: return { ok: false, code: 'bad_request' };
+    }
+  }
 
   window.GV_MOCK = {
     _venues: venues,   // test hook
@@ -68,6 +107,7 @@
       await delay(b.action === 'submitVenue' ? 900 : 250);   // saving is the slow call in real life
       if (window.__offline) return { ok: false, code: 'network' };   // test hook: no signal
       if (b._t) (window.__timings = window.__timings || []).push(...b._t);
+      if (/^att/.test(b.action)) return attMock(b);
       switch (b.action) {
         case 'timing': return { ok: true };
         case 'bootstrap': return { ok: true, me: me(), config: status === 'active' ? cfg : { projects: cfg.projects }, sync: { lastOk: new Date(Date.now() - 6 * 60000).toISOString() } };

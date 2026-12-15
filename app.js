@@ -115,7 +115,7 @@
       $('clr').onclick = () => { S.filters.q = ''; $('q').value = ''; $('clr').classList.add('hide'); drawList(true); };
       $('clr').classList.toggle('hide', !S.filters.q);
     } else {
-      mid.innerHTML = `<div class="ttl">${esc(S.view === 'add' ? (S.editTarget ? t('editVenue') : t('newVenue')) : S.view === 'review' ? t('tabReview') : S.view === 'mine' ? t('mineTitle') : t('appName'))}</div>`;
+      mid.innerHTML = `<div class="ttl">${esc(S.view === 'add' ? (S.editTarget ? t('editVenue') : t('newVenue')) : S.view === 'review' ? t('tabReview') : S.view === 'mine' ? t('mineTitle') : S.view === 'work' && window.GV_ATTEND ? window.GV_ATTEND.title() : t('appName'))}</div>`;
     }
     document.querySelectorAll('#lang button').forEach(b => { b.classList.toggle('on', b.dataset.l === S.lang); b.onclick = () => setLang(b.dataset.l); });
     $('helpBtn').classList.toggle('hide', !active); $('helpBtn').onclick = () => openTour(0);
@@ -126,6 +126,7 @@
   }
   function renderTabs() {
     const tabs = [['map', '🗺️', t('tabMap')], ['add', '📍', t('tabAdd')]];
+    if (attTab()) tabs.unshift(['work', '🕘', window.GV_ATTEND.tabLabel() + (window.GV_ATTEND.pending() ? `<span class="dot">${window.GV_ATTEND.pending()}</span>` : '')]);
     if (feat('mine')) tabs.push(['mine', '🗂️', t('tabMine') + (S.mineCount ? `<span class="dot">${S.mineCount}</span>` : '')]);
     const pend = (S.reviewCount || 0);
     if (S.me && S.me.status === 'active' && (isRole('venue_approver') || isRole('user_approver'))) tabs.push(['review', '📋', t('tabReview') + (pend ? `<span class="dot">${pend}</span>` : '')]);
@@ -135,6 +136,8 @@
     document.querySelectorAll('#tabsMob a').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v); });
   }
   const feat = k => !!(S.config && (S.config.features || []).includes(k));
+  /** Grape attendance tab: linked Grape DCs and Grape leads. The Grape link opens on it. */
+  const attTab = () => !!(window.GV_ATTEND && feat('attend') && S.me && S.me.status === 'active' && (S.me.grape_dc || isRole('grape_lead') || window.GV_ATTEND.hasCache()));
   const todayIso = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // Bangkok date
   const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const fmtDate = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(S.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '';
@@ -169,6 +172,8 @@
     banner('');
     $('main').classList.toggle('mapmode', S.view === 'map');
     if (S.view !== 'map' && S.map) { S.map.remove(); S.map = null; S.layer = null; }
+    if (S.view !== 'work' && window.GV_ATTEND) window.GV_ATTEND.leave();
+    if (S.view === 'work') { if (attTab()) { window.GV_ATTEND.render(); return; } S.view = 'map'; }
     if (S.view === 'map') renderMap(); else if (S.view === 'add') renderForm(); else if (S.view === 'review') renderReview(); else if (S.view === 'mine') renderMine();
   }
 
@@ -244,7 +249,7 @@
     const warm = !!(cached && cached.me && cached.me.status === 'active' && cached.venues && !qs.get('view') && !sessionStorage.getItem('gv_resume'));
     // Ask for sign-in check and venues at the same time; show the last map at once while they load.
     const bootP = api('bootstrap'), listP = warm ? api('listVenues') : null;
-    if (warm) { Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} }); S.view = 'map'; renderShell(); render(); mark('open_map_cached'); }
+    if (warm) { Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} }); S.view = S.project === 'grape' && attTab() ? 'work' : 'map'; renderShell(); render(); mark(S.view === 'work' ? 'open_work_cached' : 'open_map_cached'); }
     const b = await bootP;
     if (!b.ok) {
       if (b.code === 'reauth') return;
@@ -261,7 +266,7 @@
     if (!sameAsCache) renderShell();
     if (S.me.status !== 'active') { bootScreens(); return; }
     if (cached && cached.venues) Object.assign(S, { venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog });
-    S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : qs.get('view') === 'mine' ? 'mine' : 'map';
+    S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : qs.get('view') === 'mine' ? 'mine' : (S.project === 'grape' && attTab()) || qs.get('view') === 'work' ? 'work' : 'map';
     let resume = null; try { resume = JSON.parse(sessionStorage.getItem('gv_resume') || 'null'); sessionStorage.removeItem('gv_resume'); if (tokenExpMs(LF().getIDToken()) > Date.now() + 10 * 60000) sessionStorage.removeItem('gv_reauth'); } catch (e) { }
     if (resume && Date.now() - resume.at < 10 * 60000) {   // back from a sign-in renewal: same screen, typed data restored from the draft
       if (resume.view === 'add') { S.view = 'add'; S.editTarget = resume.edit || null; }
@@ -269,11 +274,12 @@
       else if (resume.view === 'mine') S.view = 'mine';
       else S.selected = resume.selected || null;
     }
-    if (!sameAsCache || S.view !== 'map') { renderShell(); render(); }   // the cached screen is already right: no redraw
+    if (!sameAsCache || (S.view !== 'map' && !(warm && S.view === 'work'))) { renderShell(); render(); }   // the cached screen is already right: no redraw
     if (!ls.get('gv_tour_v1:' + S.sub, 0) && qs.get('tour') !== '0') openTour(0);
     await refreshData(listP);
     mark(warm ? 'open_fresh_warm' : 'open_fresh_cold');
     flushOutbox();
+    if (window.GV_ATTEND && feat('attend')) { window.GV_ATTEND.flush(); if (S.view === 'work') window.GV_ATTEND.load(true).then(() => { if (S.view === 'work' && !document.getElementById('attSheet') && !document.getElementById('attCam')) window.GV_ATTEND.render(); }); }
     if (isRole('venue_approver') || isRole('user_approver')) countReview();
     countMine();
     window.addEventListener('online', () => { if (S.offline) refreshData(); flushOutbox(); });
@@ -296,6 +302,7 @@
     const tick = () => {
       if (document.hidden || busyNow()) return;
       if (outbox().length) flushOutbox();
+      if (window.GV_ATTEND && feat('attend') && window.GV_ATTEND.pending()) window.GV_ATTEND.flush();
       let tk = ''; try { tk = LF().getIDToken(); } catch (e) { }
       const exp = tk ? tokenExpMs(tk) : 0;
       const typing = S.view === 'add' && Date.now() - (S.lastInput || 0) < 60000;
@@ -1365,7 +1372,7 @@
   }
   const roleText = roles => String(roles || '').split(',').map(x => x.trim()).filter(Boolean).map(x => t('role_' + x)).join(', ');
   // ---------------- staff list: compact rows, edit many, save once ----------------
-  const ROLE_KEYS = ['venue_approver', 'user_approver', 'admin'];
+  const ROLE_KEYS = ['venue_approver', 'user_approver', 'grape_lead', 'admin'];
   const rolesOf = u => String(u.roles || '').split(',').map(x => x.trim()).filter(x => ROLE_KEYS.includes(x));
   function uDraft(u) { return (S.udraft || {})[u.line_user_id]; }
   function uRoles(u) { const d = uDraft(u); return d && d.roles ? d.roles : rolesOf(u); }
@@ -1443,5 +1450,7 @@
     countReview();
   }
 
+  // Small bridge for attend.js (Grape attendance). Read-only access to app state and helpers.
+  window.GV_APP = { S, api, t, errText, isRole, distM, ls, uuid, banner, renderTabs, version: CFG.CLIENT_VERSION || '' };
   boot();
 })();

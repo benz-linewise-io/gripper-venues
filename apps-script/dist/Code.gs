@@ -743,7 +743,7 @@ function bootstrap_(b) {
   }
   var h = healthAll_();
   return {
-    me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [] },
+    me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [], grape_dc: me.status === 'active' && attIsDc_(me.sub) },
     config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },
     sync: { lastOk: h.last_sync_ok ? h.last_sync_ok.value : '', staleAfterMin: c.staleAfterMin || 45 }
   };
@@ -2135,6 +2135,15 @@ function dcOut_(d) {
     official_start: d.official_start, last_day: d.last_day, kit: d.kit, consent: String(d.consent_signed) === 'TRUE', linked: !!d.line_user_id, line_user_id: d.line_user_id };
 }
 function myDc_(me) { return attTbl_('DCs').find('line_user_id', me.sub); }
+/** Is this LINE account linked to a Grape DC? Cached 10 min; cleared when a lead links/unlinks. Used by bootstrap to open the right tab. */
+function attIsDc_(sub) {
+  if (!attOn_()) return false;
+  var c = CacheService.getScriptCache(), k = 'attdc_' + sub, hit = c.get(k);
+  if (hit) return hit === '1';
+  var yes = false; try { yes = !!attTbl_('DCs').findFast('line_user_id', sub); } catch (e) { }
+  c.put(k, yes ? '1' : '0', 600);
+  return yes;
+}
 
 // ---------------- venues ----------------
 /** Grape venues the app knows (cached list) plus practice venues. */
@@ -2349,7 +2358,12 @@ function attLeadData_(b) {
   try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
   var dcs = attTbl_('DCs').all();
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
-  var users = new Tbl('ADMIN', 'Users').filter(function (u) { return !linked[u.line_user_id] && String(u.status).toLowerCase() !== 'disabled'; })
+  // Link candidates: people waiting for access, or plain staff on Grape only (not approvers, not 'all'), not linked yet.
+  var users = new Tbl('ADMIN', 'Users').filter(function (u) {
+    if (linked[u.line_user_id]) return false;
+    var st = String(u.status).toLowerCase(), roles = String(u.roles || '').toLowerCase().split(/\s*,\s*/).filter(Boolean), pr = String(u.projects || '').toLowerCase().split(/\s*,\s*/);
+    return st === 'requested' || (st === 'active' && roles.every(function (r) { return r === 'staff'; }) && pr.indexOf('grape') >= 0 && pr.indexOf('all') < 0);
+  })
     .map(function (u) { return { line_user_id: u.line_user_id, nickname: u.nickname, display_name: u.display_name, status: String(u.status).toLowerCase(), requested_at: u.requested_at }; })
     .sort(function (a, b) { return String(b.requested_at).localeCompare(String(a.requested_at)); });
   var today = ATT.bkkDate(Date.now()), byEmp = {};
@@ -2394,7 +2408,9 @@ function attLinkDc_(b) {
         audit_(me.sub, 'user.approve_via_grape_link', 'user', sub, ub, { status: 'active', projects: projs.join(',') }, 'ok');
       }
     }
+    var oldSub = d.line_user_id;
     D.update(d, patch);
+    [oldSub, d.line_user_id].forEach(function (x) { if (x) CacheService.getScriptCache().remove('attdc_' + x); });
     attAudit_(me.sub, 'dc.update', 'dc', d.employee_id, before, dcOut_(d), CORE.clean(b.reason, 200));
     var out = { ok: true, dc: dcOut_(d) };
     idemPut_(b.submissionId, me.sub, 'attLinkDc', out);

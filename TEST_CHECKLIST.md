@@ -42,3 +42,26 @@ Run the device tests on a **copy** of the Leads master.
 | 31 | Two approvers at once | Lock and version check; second gets "already approved" or a conflict | Pass (sim, sequential) | True parallel calls not tested |
 | 32 | Daily backup | Copies made; older ones trashed | Not tested | Needs Drive |
 | 33 | Quotas under 50 users | No errors | Not tested | |
+
+
+## Grape attendance (0.5.0, Phase 1) — 15 Dec 2026
+Automated: `node tests/attend.test.js` (22 backend tests) · `python3 tests/attend_ui.py <leaflet-dist> <out>` (73 UI checks at 375×667, 390×844, 360×740, fake camera) · regression: backend.test 31/31, core.test 14/14, ui_smoke 107/107.
+
+| # | Test | Status |
+|---|---|---|
+| A1 | Linking needs consent; one LINE account per DC; linking activates the account | Pass (sim) |
+| A2 | Only grape_lead/admin see lead data, link, manual entry, close-for-them | Pass (sim) |
+| A3 | Practice classified on the server (date, venue, switch); switch never reclassifies official rows | Pass (sim) |
+| A4 | One open session; wrong check-in replaced with audit; start time kept | Pass (sim) |
+| A5 | Flags: >200 m, poor GPS, no GPS, clock skew vs offline delay, kit used by two DCs, no start time, venue without GPS | Pass (sim) |
+| A6 | Duplicate submits / retries create one record and one photo | Pass (sim) |
+| A7 | EOD validation (hours 0–16, SD integer, damaged needs note, not before check-in, own session only) | Pass (sim) |
+| A8 | 20 DCs submit + every phone retries once → 20 sessions | Pass (sim; mock lock is sequential — real parallel timing to measure on the test deployment) |
+| A9 | Server errors on attendance actions logged to ATT/Errors; client camera errors logged | Pass (sim) |
+| A10 | In-app camera only, stamped JPEG ≤ 200 KB, no file picker | Pass (sim UI, fake camera) |
+| A11 | Offline: saved on phone, survives closing the app, sent when back online | Pass (sim UI) |
+| A12 | Nothing off screen at 375 / 390 / 360 px (all attendance screens) | Pass (sim UI) |
+| A13 | Real iPhone inside LINE: camera permission, GPS, check-in, EOD | **Not tested** (orientation 16 Dec) |
+| A14 | Real Android inside LINE: same | **Not tested** |
+| A15 | Expired LINE login during offline recovery (renew, then send) | Logic only — not tested on a device |
+| A16 | Real Apps Script timing (check-in with photo, 20 at once) | **Not tested** — measure on the test deployment |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 (frontend + backend) — 2026-12-15 · Grape attendance, Phase 1 (branch grape-attendance-phase1)
+- New tab **🕘 เข้างาน** for linked Grape DCs and Grape leads (new role `grape_lead`). The Grape link (`?p=grape`) opens on it.
+- **Check-in in 3 steps:** open → photo of the storefront in the app's own camera (no gallery) → confirm. The photo is stamped with name, kit, venue, time and GPS, shrunk on the phone (~30–200 KB). Start time = photo time.
+- Nearest Grape venue suggested by GPS; two venues within 50 m (e.g. Ruam Saeng Silp 1/2) → the DC must pick. Over 200 m, poor/no GPS, clock skew (>5 min) and offline delay (>15 min) are flagged, never blocked.
+- **One open venue at a time:** EOD (hours, tasks, SD count, kit OK/damaged + note, issues) closes it. Wrong check-in → "แก้ไข" replaces it; the old row is kept as `replaced`, the start time stays the original, audited.
+- **Practice mode:** decided on the server (before 17 Dec, on 16 Dec, at True Digital Park, or the manual switch). Big banner, repeat sessions allowed, shown separately, never counted. The switch never reclassifies official rows.
+- **Saved on the phone first** (outbox per LINE account): "บันทึกในเครื่องแล้ว" in ~50 ms, "ส่งแล้ว" only after the server confirms; retries on reopen / signal back. Tab badge counts unsent items.
+- **Lead view:** today's board, link a LINE account to a DC (consent tick required; linking activates the account), kit and consent per DC, manual entry for camera/GPS/phone failures and "close for them" — reason required, audited.
+- New restricted spreadsheet **Grape Attendance** (`setupAttendance()`): Settings, DCs (synced from the HR sheet, read-only), Sessions, EODs, Work schedule, Leave, Errors, Audit. Every record snapshots the venue start time and policy for Phase 2.
+- Not in Phase 1: travel allowance, hours/OT, Needs-review queue, summary sheet, 22:00 alert + LINE OA, leads' post-summary button.
+
 ## 0.2.4 (frontend) + 0.2.3 (backend) — 2026-12-09
 - Review tab split into 📍 สถานที่ / 👥 พนักงาน (badges show what's waiting), so neither list gets long.
 - Staff list redesigned for many people: one compact row each, filters (รออนุมัติ / ใช้งานอยู่ / ระงับ / ทั้งหมด), name search when there are more than 6, "อนุมัติทุกคนที่รอ".

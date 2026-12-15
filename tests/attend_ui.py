@@ -1,0 +1,152 @@
+# Grape attendance UI test in demo mode (headless Chromium with a fake camera).
+# Run: python3 tests/attend_ui.py <leaflet_dist_dir> <out_dir>
+import sys, os, mimetypes, time, json
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.join(os.path.dirname(__file__), '..')
+LF, OUT = sys.argv[1], sys.argv[2]
+os.makedirs(OUT, exist_ok=True)
+errors, timings = [], {}
+
+def route(r):
+    u = r.request.url
+    if u.startswith('https://app.local/'):
+        p = os.path.join(ROOT, u.split('https://app.local/')[1].split('?')[0] or 'index.html')
+        return r.fulfill(path=p, content_type=mimetypes.guess_type(p)[0] or 'text/plain')
+    if 'leaflet.min.js' in u: return r.fulfill(path=os.path.join(LF, 'leaflet.js'), content_type='application/javascript')
+    if 'leaflet.min.css' in u: return r.fulfill(path=os.path.join(LF, 'leaflet.css'), content_type='text/css')
+    if 'line-scdn' in u: return r.fulfill(status=200, body=b'', content_type='application/javascript')
+    if 'tile.openstreetmap' in u or 'leaflet/1.9.4/images' in u: return r.fulfill(status=200, body=b'', content_type='image/png')
+    return r.abort()
+
+def check(cond, msg):
+    print(('ok  ' if cond else 'FAIL') + ' ' + msg)
+    if not cond: errors.append('assert: ' + msg)
+
+def overflow(pg, label):
+    bad = pg.evaluate("""() => { const W = innerWidth, out = [];
+      if (document.documentElement.scrollWidth > W + 1) out.push('page scrolls sideways ' + document.documentElement.scrollWidth + '>' + W);
+      document.querySelectorAll('button, .btn, select, input, .stchip, .att-hrow, .card').forEach(el => { const r = el.getBoundingClientRect();
+        if (r.width && (r.right > W + 1 || r.left < -1)) out.push((el.id || el.className || el.tagName) + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+      return out.slice(0, 5); }""")
+    check(not bad, f'{label}: nothing off screen {bad if bad else ""}')
+
+def ctx(b, w, h, mobile=True, lat=13.7465, lng=100.5348):
+    c = b.new_context(ignore_https_errors=True, viewport={'width': w, 'height': h}, is_mobile=mobile, has_touch=mobile, device_scale_factor=2,
+                      geolocation={'latitude': lat, 'longitude': lng, 'accuracy': 12}, permissions=['geolocation', 'camera'])
+    return c
+
+def open_(c, q):
+    pg = c.new_page(); pg.route('**/*', route)
+    pg.on('pageerror', lambda e: errors.append(f'{q}: {e}'))
+    pg.on('console', lambda m: m.type == 'error' and errors.append(f'{q}: console {m.text}'))
+    pg.on('dialog', lambda d: d.accept())
+    t0 = time.time(); pg.goto('https://app.local/index.html?' + q)
+    return pg, t0
+
+def shot(pg, name): pg.screenshot(path=os.path.join(OUT, name + '.png'))
+
+with sync_playwright() as p:
+    b = p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
+    for (W, H, tag) in [(375, 667, 'se'), (390, 844, 'i14'), (360, 740, 'and')]:
+        c = ctx(b, W, H)
+        pg, t0 = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1')
+        pg.wait_for_selector('#attShoot', timeout=8000); timings[f'{tag}_first_open_ms'] = round((time.time() - t0) * 1000)
+        check(pg.locator('.tabs a[data-v=work].on').count() == 1, f'{tag}: Grape link opens the check-in tab')
+        check(pg.locator('.att-practice').count() == 1, f'{tag}: practice banner shown')
+        pg.wait_for_timeout(700)
+        check('ร่วมแสงศิลป์' in pg.inner_text('#attLoc'), f'{tag}: nearest venue suggested from GPS')
+        check(pg.locator('.warnbox').filter(has_text='2 สถานที่').count() == 1, f'{tag}: two branches 20 m apart -> must pick')
+        shot(pg, f'{tag}_01_checkin'); overflow(pg, f'{tag} check-in screen')
+        pg.click('#attShoot'); pg.wait_for_timeout(300)
+        check(pg.locator('#attVenue.err').count() == 1, f'{tag}: no venue picked -> highlighted, camera not opened')
+        pg.select_option('#attVenue', 'mv1'); pg.wait_for_timeout(200)
+        pg.click('#attShoot'); pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(800)
+        shot(pg, f'{tag}_02_camera'); overflow(pg, f'{tag} camera')
+        check(pg.locator('#attCam input[type=file]').count() == 0, f'{tag}: no gallery/file picker in the camera')
+        pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000); pg.wait_for_timeout(300)
+        src = pg.get_attribute('#attPrev', 'src') or ''
+        check(src.startswith('data:image/jpeg') and len(src) < 290000, f'{tag}: stamped JPEG ≤ ~200 KB ({len(src)//1024} KB base64)')
+        shot(pg, f'{tag}_03_confirm'); overflow(pg, f'{tag} confirm sheet')
+        t1 = time.time(); pg.click('#attGo')
+        pg.wait_for_selector('.banner:not(.hide)', timeout=2000); timings[f'{tag}_saved_on_phone_ms'] = round((time.time() - t1) * 1000)
+        pg.wait_for_selector('#attEodBtn', timeout=5000); pg.wait_for_timeout(600)
+        check('ร่วมแสงศิลป์ 1' in pg.inner_text('.att-open'), f'{tag}: open session shown')
+        check(pg.locator('.att-open .stchip.bad').count() == 0, f'{tag}: sent without error')
+        shot(pg, f'{tag}_04_working'); overflow(pg, f'{tag} working screen')
+        pg.click('#attEodBtn'); pg.wait_for_selector('#eGo')
+        pg.click('#eGo'); pg.wait_for_timeout(150)
+        check(pg.locator('#eHours.err').count() == 1, f'{tag}: EOD hours required')
+        pg.click('[data-h="0.5"]'); pg.click('[data-h="0.5"]'); pg.fill('#eHours', '6.5')
+        pg.click('[data-c=damaged]'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        check(pg.locator('#eNote.err').count() == 1, f'{tag}: damaged kit needs a note')
+        pg.fill('#eNote', 'สายกล้องหลวม'); shot(pg, f'{tag}_05_eod'); overflow(pg, f'{tag} EOD sheet')
+        pg.click('#eGo'); pg.wait_for_timeout(1200)
+        check(pg.locator('#attShoot').count() == 1, f'{tag}: after EOD, ready for the next venue')
+        check('6.5' in pg.inner_text('#attBody'), f'{tag}: history shows hours (practice list open on practice day)')
+        shot(pg, f'{tag}_06_after_eod'); overflow(pg, f'{tag} after EOD')
+        # second open from cache (warm)
+        pg2, t2 = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1'); pg2.wait_for_selector('#attBody .card', timeout=8000)
+        timings[f'{tag}_reopen_cached_ms'] = round((time.time() - t2) * 1000)
+        c.close()
+
+    # ---- offline: saved on phone, sent later ----
+    c = ctx(b, 390, 844)
+    pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1'); pg.wait_for_selector('#attShoot')
+    pg.wait_for_timeout(700); pg.select_option('#attVenue', 'mv1'); pg.evaluate('window.__offline = true')
+    pg.click('#attShoot'); pg.wait_for_selector('#attSnap'); pg.wait_for_timeout(600); pg.click('#attSnap'); pg.wait_for_selector('#attGo'); pg.click('#attGo')
+    pg.wait_for_timeout(1200)
+    txt = pg.inner_text('#attBody')
+    check('รอส่ง' in txt or 'บันทึกในเครื่อง' in txt, 'offline: shows saved on phone / waiting to send')
+    check(pg.locator('#attEodBtn').count() == 1, 'offline: can continue working (open session from the phone)')
+    check(pg.locator('.tabs .dot').count() >= 1, 'offline: tab badge counts unsent items')
+    shot(pg, 'offline_01_pending')
+    pg.add_init_script('window.__offline = true')
+    pg.reload(); pg.wait_for_selector('#attBody .card', timeout=8000); pg.wait_for_timeout(600)
+    check(pg.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('gv_att_ob:'))) || '[]').length") == 1, 'offline: entry survives closing the app')
+    pg.evaluate('window.__offline = false'); pg.evaluate("window.dispatchEvent(new Event('online'))"); pg.wait_for_timeout(1500)
+    check(pg.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('gv_att_ob:'))) || '[]').length") == 0, 'back online: sent and cleared')
+    check(pg.locator('.att-open .stchip').count() == 0 or 'ส่งแล้ว' in pg.inner_text('#attBody'), 'back online: marked sent')
+    shot(pg, 'offline_02_sent'); c.close()
+
+    # ---- camera denied ----
+    c = b.new_context(ignore_https_errors=True, viewport={'width': 375, 'height': 667}, is_mobile=True, has_touch=True, geolocation={'latitude': 13.7465, 'longitude': 100.5348}, permissions=['geolocation'])
+    pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1'); pg.wait_for_selector('#attShoot'); pg.wait_for_timeout(500)
+    pg.evaluate("() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); }")
+    pg.select_option('#attVenue', 'mv1'); pg.click('#attShoot'); pg.wait_for_timeout(500)
+    check(pg.locator('.att-camerr').count() == 1, 'camera denied: help screen, no gallery fallback')
+    shot(pg, 'camera_denied'); overflow(pg, 'camera denied'); c.close()
+
+    # ---- active staff who is not a linked DC: venue app as before, no check-in tab ----
+    c = ctx(b, 375, 667)
+    pg, _ = open_(c, 'mock=1&as=dcnew&p=grape&tour=0'); pg.wait_for_selector('#list', timeout=8000)
+    check(pg.locator('.tabs a[data-v=work]').count() == 0, 'not-linked staff on the Grape link: map as before, no check-in tab')
+    c.close()
+
+    # ---- lead ----
+    c = ctx(b, 390, 844)
+    pg, _ = open_(c, 'mock=1&as=admin&p=grape&tour=0'); pg.wait_for_selector('#attBody')
+    pg.click('[data-at=lead]'); pg.wait_for_selector('.att-req', timeout=5000)
+    shot(pg, 'lead_01'); overflow(pg, 'lead view')
+    req = pg.locator('.att-req').first; req.locator('[data-link]').click(); pg.wait_for_timeout(150)
+    check(req.locator('[data-pick].err').count() == 1, 'lead: must pick a DC to link')
+    req.locator('[data-pick]').select_option(index=1); req.locator('[data-link]').click(); pg.wait_for_timeout(150)
+    check(req.locator('.att-chk.errtxt').count() == 1, 'lead: consent tick required')
+    req.locator('[data-consent]').check(); req.locator('[data-link]').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.att-req').count() == 1, 'lead: linked one request')
+    pg.locator('#attManual').scroll_into_view_if_needed(); shot(pg, 'lead_02_manual')
+    pg.click('#mGo'); pg.wait_for_timeout(150)
+    check(pg.locator('#mWhy.err').count() == 1, 'lead manual: reason required')
+    full = os.path.join(OUT, 'lead_full.png'); pg.screenshot(path=full, full_page=True)
+    c.close()
+
+    # ---- Guava link: no attendance tab for plain staff ----
+    c = ctx(b, 390, 844)
+    pg, _ = open_(c, 'mock=1&as=staff&p=guava&tour=0'); pg.wait_for_timeout(1200)
+    check(pg.locator('.tabs a[data-v=work]').count() == 0, 'Guava link: no check-in tab for non-Grape staff')
+    c.close()
+    b.close()
+
+print('timings', json.dumps(timings))
+print('\n' + ('ALL OK' if not errors else 'ERRORS:\n' + '\n'.join(errors)))
+sys.exit(1 if errors else 0)

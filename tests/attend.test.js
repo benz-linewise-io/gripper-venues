@@ -83,6 +83,7 @@ t('roles: only grape_lead/admin get lead data; requested DC cannot call attendan
   assert.ok(L.ok);
   assert.strictEqual(L.dcs.length, 3);
   assert.ok(L.users.some(u => u.line_user_id === 'Udc1' && u.status === 'requested'));
+  assert.ok(!L.users.some(u => u.line_user_id === 'Ulead' || u.line_user_id === 'Uadmin'), 'approvers/admins are not link candidates');
   assert.ok(!L.venues.some(v => v.uuid === 'ven-guava'), 'Guava-only venue excluded');
   assert.ok(L.venues.some(v => v.uuid === 'PRAC-TDP' && v.practice), 'practice venue listed');
   assert.strictEqual(L.venues.find(v => v.uuid === 'ven-1').start, '09:00', 'start time normalised');
@@ -103,6 +104,8 @@ t('link requires consent; linking activates the account with grape; one LINE acc
   assert.ok(call({ action: 'attLinkDc', idToken: LEAD, submissionId: uuid(), employeeId: 'VN-TH-092', lineUserId: 'Udc2', kit: 'GR12', consent: true }).ok);
   assert.ok(call({ action: 'attLinkDc', idToken: LEAD, submissionId: uuid(), employeeId: 'VN-TH-093', lineUserId: 'Udc3', kit: 'GR13', consent: true }).ok);
   assert.ok(new ctx.Tbl('ATT', 'Audit').all().filter(a => a.action === 'dc.update').length >= 3, 'audited');
+  assert.strictEqual(call({ action: 'bootstrap', idToken: DC1 }).me.grape_dc, true, 'bootstrap tells the app this is a Grape DC');
+  assert.strictEqual(call({ action: 'bootstrap', idToken: STAFF }).me.grape_dc, false);
 });
 
 t('bootstrap: DC sees own profile, today is practice before projectStart', () => {
