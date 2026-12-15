@@ -38,7 +38,7 @@ var SCHEMA = {
 var _ssCache = {};
 function ss_(which) {
   if (_ssCache[which]) return _ssCache[which];
-  var key = which === 'DB' ? 'DB_ID' : which === 'ADMIN' ? 'ADMIN_ID' : 'MASTER_ID';
+  var key = which === 'DB' ? 'DB_ID' : which === 'ADMIN' ? 'ADMIN_ID' : which === 'ATT' ? 'ATT_ID' : 'MASTER_ID';
   var id = PropertiesService.getScriptProperties().getProperty(key);
   if (!id) throw new AppError('setup', key + ' is not set in Script Properties');
   return (_ssCache[which] = SpreadsheetApp.openById(id));

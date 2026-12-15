@@ -319,7 +319,7 @@ var SCHEMA = {
 var _ssCache = {};
 function ss_(which) {
   if (_ssCache[which]) return _ssCache[which];
-  var key = which === 'DB' ? 'DB_ID' : which === 'ADMIN' ? 'ADMIN_ID' : 'MASTER_ID';
+  var key = which === 'DB' ? 'DB_ID' : which === 'ADMIN' ? 'ADMIN_ID' : which === 'ATT' ? 'ATT_ID' : 'MASTER_ID';
   var id = PropertiesService.getScriptProperties().getProperty(key);
   if (!id) throw new AppError('setup', key + ' is not set in Script Properties');
   return (_ssCache[which] = SpreadsheetApp.openById(id));
@@ -565,7 +565,7 @@ function tmFlush_() {
  * Tokens are never stored: only a SHA-256 hash is used as a short-lived cache key.
  */
 
-var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin' };
+var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin', GRAPE_LEAD: 'grape_lead' };
 
 function sha256_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
@@ -590,6 +590,11 @@ function verifyIdToken_(idToken) {
   var ttl = Math.min(1800, j.exp - nowS - 30);
   if (ttl > 30) cache.put(key, JSON.stringify(who), ttl);
   return who;
+}
+
+/** LINE user ID for a token already verified in this cache window ('' otherwise). Used only for error logs. */
+function tokenSubCached_(idToken) {
+  try { var hit = CacheService.getScriptCache().get('tok_' + sha256_(String(idToken || ''))); return hit ? JSON.parse(hit).sub : ''; } catch (e) { return ''; }
 }
 
 /** Load the registry row (short cache so revocation applies within 30 s; app-side changes flush it at once). */
@@ -656,9 +661,18 @@ var ACTIONS = {
   getPhoto: function (b) { return getPhoto_(b); },
   setFollowUp: function (b) { return setFollowUp_(b); },
   mySubmissions: function (b) { return mySubmissions_(b); },
-  decideUsers: function (b) { return decideUsers_(b); }
+  decideUsers: function (b) { return decideUsers_(b); },
+  attBootstrap: function (b) { return attBootstrap_(b); },
+  attCheckIn: function (b) { return attCheckIn_(b); },
+  attEod: function (b) { return attEod_(b); },
+  attHistory: function (b) { return attHistory_(b); },
+  attLogError: function (b) { return attLogError_(b); },
+  attLeadData: function (b) { return attLeadData_(b); },
+  attLinkDc: function (b) { return attLinkDc_(b); },
+  attManual: function (b) { return attManual_(b); },
+  attLeadEod: function (b) { return attLeadEod_(b); }
 };
-var MAX_BODY = { uploadPhoto: 1500000 };
+var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000 };
 
 function doPost(e) {
   var body = {}, action = '', t0 = Date.now(), okFlag = 'fail';
@@ -682,6 +696,7 @@ function doPost(e) {
       console.error(action + ' failed: ' + (err && err.stack || err));
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
     }
+    if (/^att/.test(action) && action !== 'attLogError' && code !== 'busy') { try { if (attOn_()) attError_(action, { sub: tokenSubCached_(body.idToken) }, code, err.message, body.clientVersion); } catch (x) { } }
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
   } finally {
     _inRequest = false;
@@ -738,7 +753,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity'].concat(attOn_() ? ['attend'] : []), hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 
@@ -1793,7 +1808,7 @@ function applyUserDecision_(U, me, b) {
   }
   var act = String(b.userAction || '');
   if (b.roles) {
-    var valid = [ROLES.STAFF, ROLES.USER_APPROVER, ROLES.VENUE_APPROVER, ROLES.ADMIN];
+    var valid = [ROLES.STAFF, ROLES.USER_APPROVER, ROLES.VENUE_APPROVER, ROLES.GRAPE_LEAD, ROLES.ADMIN];
     var roles = b.roles.map(function (x) { return String(x).toLowerCase(); }).filter(function (x) { return valid.indexOf(x) >= 0; });
     if (roles.some(function (x) { return x !== ROLES.STAFF; }) && !isAdmin) throw new AppError('forbidden', 'Only an admin can grant approver roles');
     if (roles.indexOf(ROLES.STAFF) < 0) roles.push(ROLES.STAFF);
@@ -1979,3 +1994,516 @@ function installSpeedTriggers() {
   ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
   Logger.log('keepWarm trigger installed');
 }
+/**
+ * Attend.gs — Project Grape attendance + EOD (Phase 1).
+ * Separate restricted spreadsheet ATT (Script Property ATT_ID): raw check-ins and EODs, DCs, settings, audit.
+ * Employee list is read from the HR sheet (Script Property EMP_ID, tab "All TH Employees"), never written.
+ * Rules (spec rev 3.2):
+ *   - Identity = verified LINE user ID linked once to a permanent employee ID by a grape_lead. DCs never pick a name.
+ *   - Start time = photo time (phone). Server time is stored next to it; skew and offline delay are separate flags.
+ *   - One open venue session per DC. EOD closes it. Wrong check-ins are replaced (audited), never deleted.
+ *   - Practice records (orientation) are classified on the server and kept separate. They never count.
+ *   - Every record snapshots the venue start time and the policy in force, for Phase 2 calculations.
+ */
+
+var ATT_SCHEMA = {
+  Settings: ['key', 'value', 'notes'],
+  DCs: ['employee_id', 'project_id', 'name_th', 'name_en', 'nickname', 'hr_status', 'official_start', 'last_day',
+    'line_user_id', 'kit', 'consent_signed', 'consent_by', 'consent_at', 'linked_by', 'linked_at', 'synced_at'],
+  Sessions: ['session_id', 'submission_id', 'employee_id', 'line_user_id', 'work_date', 'mode', 'seq', 'venue_uuid', 'venue_id', 'venue_name',
+    'venue_lat', 'venue_lng', 'photo_time', 'sent_time', 'server_time', 'clock_skew_s', 'offline_delay_s', 'original_photo_time',
+    'lat', 'lng', 'gps_acc_m', 'distance_m', 'kit', 'photo_id', 'venue_start', 'policy_json', 'flags', 'status',
+    'replaces_session_id', 'replaced_by', 'eod_id', 'entered_by', 'entry_reason', 'created_at'],
+  EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
+    'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
+    'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at'],
+  'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'updated_by', 'notes'],
+  Leave: ['employee_id', 'date', 'type', 'entered_by', 'entered_at', 'note'],
+  Errors: ['ts', 'action', 'employee_id', 'line_user_id', 'code', 'message', 'client_version'],
+  Audit: ['ts', 'actor', 'action', 'entity', 'entity_id', 'before_json', 'after_json', 'reason']
+};
+
+SCHEMA.ATT = ATT_SCHEMA;
+
+var ATT_DEFAULTS = {
+  projectStart: '2026-12-17',            // official counting starts (Official start)
+  practiceDates: ['2026-12-16'],         // orientation: every record that day is practice
+  practiceForce: false,                  // manual switch (Benz): everything is practice while true
+  practiceVenues: [{ id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', radiusM: 400 }],
+  kits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10', 'GR11', 'GR12', 'GR13', 'GR14', 'GR15', 'GR16', 'GR17', 'GR18', 'GR19', 'GR20'],
+  gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, clockSkewMin: 5, offlineFlagMin: 15,
+  lateAllowMin: 1, lateFlagMin: 15, breakAfterH: 5, breakH: 1, normalH: 8,
+  maxFilmedHours: 16, maxSdCards: 30, restDays: [0],   // 0 = Sunday
+  employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7
+};
+
+var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
+
+// ---------------- plumbing ----------------
+function attOn_() { return !!PropertiesService.getScriptProperties().getProperty('ATT_ID'); }
+function attTbl_(name) { return new Tbl('ATT', name); }
+function attCfg_() {
+  var c = CacheService.getScriptCache(), hit = c.get('att_cfg_v1');
+  if (hit) return JSON.parse(hit);
+  var out = JSON.parse(JSON.stringify(ATT_DEFAULTS));
+  attTbl_('Settings').all().forEach(function (r) { if (!r.key) return; try { out[r.key] = JSON.parse(r.value); } catch (e) { out[r.key] = r.value; } });
+  c.put('att_cfg_v1', JSON.stringify(out), 300);
+  return out;
+}
+function attCfgFlush_() { CacheService.getScriptCache().remove('att_cfg_v1'); }
+function attAudit_(actor, action, entity, id, before, after, reason) {
+  attTbl_('Audit').insert({ ts: CORE.nowIso(), actor: actor, action: action, entity: entity, entity_id: id || '',
+    before_json: before == null ? '' : JSON.stringify(before).slice(0, 40000), after_json: after == null ? '' : JSON.stringify(after).slice(0, 40000), reason: reason || '' });
+}
+function attError_(action, me, code, msg, ver) {
+  try { attTbl_('Errors').insert({ ts: CORE.nowIso(), action: action, employee_id: me && me.employee_id || '', line_user_id: me && me.sub || '', code: code, message: String(msg || '').slice(0, 300), client_version: ver || '' }); } catch (e) { }
+}
+function isLead_(me) { return hasRole_(me, ROLES.GRAPE_LEAD); }
+
+/** Pure helpers (also tested in Node). */
+var ATT = {
+  /** 'YYYY-MM-DD' in Bangkok for an epoch ms. */
+  bkkDate: function (ms) { return new Date(ms + 7 * 3600e3).toISOString().slice(0, 10); },
+  bkkHm: function (ms) { return new Date(ms + 7 * 3600e3).toISOString().slice(11, 16); },
+  /** Client time: ISO string or epoch ms -> epoch ms, or NaN. */
+  parseTime: function (v) { var n = typeof v === 'number' ? v : Date.parse(String(v || '')); return isFinite(n) ? n : NaN; },
+  isPractice: function (cfg, dateIso, venueId) {
+    if (cfg.practiceForce === true || String(cfg.practiceForce) === 'true') return true;
+    if ((cfg.practiceVenues || []).some(function (p) { return p.id === venueId; })) return true;
+    if ((cfg.practiceDates || []).indexOf(dateIso) >= 0) return true;
+    return !!cfg.projectStart && dateIso < cfg.projectStart;
+  },
+  /** Flags from timing + GPS. o: { photoMs, sentMs, serverMs, acc, dist, hasVenueGps, radiusM } */
+  flags: function (cfg, o) {
+    var f = [];
+    var skewS = isFinite(o.sentMs) ? Math.round((o.serverMs - o.sentMs) / 1000) : null;
+    var delayS = isFinite(o.sentMs) && isFinite(o.photoMs) ? Math.round((o.sentMs - o.photoMs) / 1000) : null;
+    if (skewS != null && Math.abs(skewS) > cfg.clockSkewMin * 60) f.push('clock_skew');
+    if (delayS != null && delayS > cfg.offlineFlagMin * 60) f.push('offline_late');
+    if (o.acc == null || !isFinite(o.acc)) f.push('gps_none');
+    else if (o.acc > cfg.gpsPoorAccM) f.push('gps_poor');
+    if (!o.hasVenueGps) f.push('venue_no_gps');
+    else if (o.dist != null && o.dist > (o.radiusM || cfg.gpsRadiusM)) f.push('far');
+    return { flags: f, skewS: skewS, delayS: delayS };
+  },
+  normTime: function (s) { var m = String(s || '').trim().match(/^(\d{1,2})[:.](\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; },
+  /** HR sheet date cell -> 'YYYY-MM-DD' or ''. Accepts Date, '17 Dec 2026', '12/17/2026', '2026-12-17'. */
+  hrDate: function (v) {
+    if (v instanceof Date && isFinite(v)) return new Date(v.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+    var s = String(v || '').trim(); if (!s) return '';
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0];
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);   // US m/d/yyyy as in the sheet
+    var mon = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/); if (m && mon[m[2].toLowerCase()]) return m[3] + '-' + ('0' + mon[m[2].toLowerCase()]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    return '';
+  }
+};
+
+// ---------------- employees ----------------
+/** Copy Project Grape rows from the HR sheet into ATT/DCs (upsert by employee_id). Local columns are never touched. */
+function attSyncDcs_(force) {
+  var cache = CacheService.getScriptCache();
+  if (!force && cache.get('att_dc_sync')) return 0;
+  var empId = PropertiesService.getScriptProperties().getProperty('EMP_ID');
+  if (!empId) return 0;
+  var cfg = attCfg_(), sh = SpreadsheetApp.openById(empId).getSheetByName(cfg.employeeTab);
+  if (!sh) throw new AppError('setup', 'Employee tab not found: ' + cfg.employeeTab);
+  var vals = sh.getDataRange().getValues(), head = vals[0].map(function (h) { return String(h).trim(); });
+  var ix = function (h) { return head.indexOf(h); };
+  var need = ['ID', 'Project', 'Project ID', 'Status', 'Nickname', 'Full name (TH)', 'Full name (EN)', 'Official start', 'Last day'];
+  need.forEach(function (h) { if (ix(h) < 0) throw new AppError('schema', 'Employee sheet is missing column: ' + h); });
+  var n = 0;
+  withLock_(function () {
+    var D = attTbl_('DCs'), now = CORE.nowIso();
+    vals.slice(1).forEach(function (r) {
+      var id = CORE.clean(r[ix('ID')], 30);
+      if (!id || String(r[ix('Project')]).trim() !== cfg.employeeProject) return;
+      var rec = { project_id: CORE.clean(r[ix('Project ID')], 30), name_th: CORE.clean(r[ix('Full name (TH)')], 80), name_en: CORE.clean(r[ix('Full name (EN)')], 80),
+        nickname: CORE.clean(r[ix('Nickname')], 30), hr_status: CORE.clean(r[ix('Status')], 30), official_start: ATT.hrDate(r[ix('Official start')]),
+        last_day: ATT.hrDate(r[ix('Last day')]), synced_at: now };
+      var cur = D.find('employee_id', id);
+      if (cur) D.update(cur, rec); else { rec.employee_id = id; D.insert(rec); }
+      n++;
+    });
+  });
+  cache.put('att_dc_sync', '1', 600);
+  return n;
+}
+function dcName_(d) { return d ? (d.nickname || d.name_th || d.name_en || d.employee_id) : ''; }
+function dcOut_(d) {
+  return { employee_id: d.employee_id, project_id: d.project_id, name: dcName_(d), name_th: d.name_th, name_en: d.name_en, hr_status: d.hr_status,
+    official_start: d.official_start, last_day: d.last_day, kit: d.kit, consent: String(d.consent_signed) === 'TRUE', linked: !!d.line_user_id, line_user_id: d.line_user_id };
+}
+function myDc_(me) { return attTbl_('DCs').find('line_user_id', me.sub); }
+
+// ---------------- venues ----------------
+/** Grape venues the app knows (cached list) plus practice venues. */
+function attVenues_() {
+  var cfg = attCfg_(), L = listCached_();
+  var sched = {}; attTbl_('Work schedule').all().forEach(function (r) { if (r.venue_uuid) sched[r.venue_uuid] = ATT.normTime(r.work_start); });
+  var out = L.venues.filter(function (v) {
+    return v.approval_status !== 'rejected' && String(v.projects || '').toLowerCase().split(',').indexOf('grape') >= 0;
+  }).map(function (v) {
+    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: sched[v.uuid] || '', practice: false };
+  });
+  (cfg.practiceVenues || []).forEach(function (p) { out.push({ uuid: p.id, id: p.id, name: p.name, lat: p.lat, lng: p.lng, start: ATT.normTime(p.start), practice: true, radiusM: p.radiusM }); });
+  return out;
+}
+
+// ---------------- API ----------------
+function attPublicCfg_(cfg) {
+  return { gpsRadiusM: cfg.gpsRadiusM, branchPickM: cfg.branchPickM, gpsPoorAccM: cfg.gpsPoorAccM, kits: cfg.kits, maxFilmedHours: cfg.maxFilmedHours,
+    maxSdCards: cfg.maxSdCards, projectStart: cfg.projectStart, practiceDates: cfg.practiceDates, practiceForce: cfg.practiceForce === true || String(cfg.practiceForce) === 'true' };
+}
+function sessOut_(s, eod) {
+  return { session_id: s.session_id, work_date: s.work_date, mode: s.mode, seq: Number(s.seq) || 1, venue_uuid: s.venue_uuid, venue_name: s.venue_name,
+    photo_time: s.photo_time, server_time: s.server_time, distance_m: s.distance_m === '' ? null : Number(s.distance_m), kit: s.kit, flags: String(s.flags || '').split(',').filter(Boolean),
+    status: s.status, entered_by: s.entered_by ? 'lead' : '',
+    eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: Number(eod.filmed_hours), sd_cards: Number(eod.sd_cards), kit_condition: eod.kit_condition, flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
+}
+function mySessions_(empId, days) {
+  var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5);
+  var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (e.employee_id === empId) eods[e.session_id] = e; });
+  return attTbl_('Sessions').filter(function (s) { return s.employee_id === empId && s.work_date >= since && s.status !== 'replaced'; })
+    .sort(function (a, b) { return String(b.photo_time).localeCompare(String(a.photo_time)); })
+    .map(function (s) { return sessOut_(s, eods[s.session_id]); });
+}
+
+/** { enabled, dc, lead, cfg, venues, sessions, practiceToday } */
+function attBootstrap_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!attOn_()) return { enabled: false };
+  var cfg = attCfg_(), lead = isLead_(me), d = myDc_(me);
+  var today = ATT.bkkDate(Date.now());
+  return {
+    enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
+    practiceToday: ATT.isPractice(cfg, today, ''),
+    dc: d ? dcOut_(d) : null,
+    sessions: d ? mySessions_(d.employee_id, 45) : []
+  };
+}
+
+function numOrNull_(v) { var n = typeof v === 'number' ? v : (v === '' || v == null ? NaN : Number(v)); return isFinite(n) ? n : null; }
+function checkGps_(b) {
+  var lat = numOrNull_(b.lat), lng = numOrNull_(b.lng), acc = numOrNull_(b.acc);
+  if (lat == null || lng == null || !CORE.isLat(lat) || !CORE.isLng(lng)) return { lat: null, lng: null, acc: null };
+  return { lat: lat, lng: lng, acc: acc == null ? null : Math.max(0, Math.round(acc)) };
+}
+function savePhoto_(subId, data, me, practice) {
+  data = String(data || '').replace(/^data:image\/\w+;base64,/, '');
+  if (!/^[A-Za-z0-9+\/=]+$/.test(data) || data.length > 1400000) throw new AppError('invalid', 'Photo is too large or not an image');
+  var bytes = Utilities.base64Decode(data);
+  if (bytes.length < 200 || !(bytes[0] === -1 && bytes[1] === -40)) throw new AppError('invalid', 'Photo must be a JPEG');
+  var props = PropertiesService.getScriptProperties(), fid = props.getProperty('ATT_PHOTO_FOLDER_ID');
+  if (!fid) { fid = DriveApp.createFolder('Grape Attendance photos (restricted)').getId(); props.setProperty('ATT_PHOTO_FOLDER_ID', fid); }
+  var folder = DriveApp.getFolderById(fid), name = (practice ? 'practice_' : '') + subId + '.jpg';
+  var it = folder.getFilesByName(name);
+  if (it.hasNext()) return it.next().getId();
+  var f = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  f.setDescription('Grape check-in · ' + (me.nickname || me.sub));
+  return f.getId();
+}
+function checkUuid_(v, what) { if (!/^[0-9a-f-]{36}$/i.test(String(v || ''))) throw new AppError('bad_request', what + ' must be a UUID'); return String(v).toLowerCase(); }
+
+/**
+ * Check-in. body: { submissionId, sessionId, venueUuid, photoTime, sentTime, lat, lng, acc, kit, photo, replaceSessionId?, clientVersion }
+ * -> { session }
+ */
+function attCheckIn_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!attOn_()) throw new AppError('setup', 'Attendance is not set up');
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var sessionId = checkUuid_(b.sessionId, 'sessionId');
+  var serverMs = Date.now(), cfg = attCfg_();
+  var d = myDc_(me);
+  if (!d) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
+  if (String(d.consent_signed) !== 'TRUE') throw new AppError('no_consent', 'ยังไม่ได้บันทึกใบยินยอม กรุณาแจ้งหัวหน้า');
+  var photoMs = ATT.parseTime(b.photoTime), sentMs = ATT.parseTime(b.sentTime);
+  if (!isFinite(photoMs)) throw new AppError('invalid', 'Missing photo time');
+  if (photoMs > serverMs + 864e5 || photoMs < serverMs - 3 * 864e5) throw new AppError('invalid', 'Photo time is not today. Check the phone clock.');
+  var venues = attVenues_(), v = venues.filter(function (x) { return x.uuid === String(b.venueUuid || ''); })[0];
+  if (!v) throw new AppError('invalid', 'Venue not found');
+  var kit = CORE.clean(b.kit, 10).toUpperCase();
+  if (cfg.kits.indexOf(kit) < 0) throw new AppError('invalid', 'Unknown kit');
+  var g = checkGps_(b), hasVG = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
+  var dist = g.lat != null && hasVG ? Math.round(CORE.haversineM({ lat: g.lat, lng: g.lng }, { lat: v.lat, lng: v.lng })) : null;
+  var f = ATT.flags(cfg, { photoMs: photoMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: v.radiusM });
+  // Classify by phone date unless the phone clock is off, then by server date.
+  var dayMs = f.flags.indexOf('clock_skew') >= 0 ? serverMs : photoMs, workDate = ATT.bkkDate(dayMs);
+  var mode = ATT.isPractice(cfg, workDate, v.id) || v.practice ? ATT_MODES.PRACTICE : ATT_MODES.OFFICIAL;
+  if (!v.start) f.flags.push('no_start_time');
+  var photoId = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE);   // outside the lock; retry-safe (named by submissionId)
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var S = attTbl_('Sessions');
+    if (S.find('session_id', sessionId)) throw new AppError('bad_request', 'sessionId in use');
+    var open = S.filter(function (s) { return s.employee_id === d.employee_id && s.status === 'open'; });
+    var replaces = null;
+    if (b.replaceSessionId) {
+      replaces = open.filter(function (s) { return s.session_id === String(b.replaceSessionId).toLowerCase(); })[0];
+      if (!replaces) throw new AppError('invalid', 'Only the current open check-in can be replaced');
+    } else if (open.length) {
+      throw new AppError('open_session', 'ยังมีงานที่ยังไม่ได้ส่ง EOD กรุณาส่ง EOD ก่อนเช็คอินสถานที่ถัดไป', { session: sessOut_(open[0], null) });
+    }
+    var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && s.work_date === workDate && s.mode === mode && s.status !== 'replaced'; });
+    var seq = replaces ? Number(replaces.seq) || 1 : sameDay.length + 1;
+    var kitShared = S.filter(function (s) { return s.status === 'open' && s.kit === kit && s.employee_id !== d.employee_id && s.mode === mode; }).length > 0;
+    if (kitShared) f.flags.push('kit_shared');
+    if (replaces) f.flags.push('replacement');
+    var policy = { gpsRadiusM: v.radiusM || cfg.gpsRadiusM, gpsPoorAccM: cfg.gpsPoorAccM, clockSkewMin: cfg.clockSkewMin, offlineFlagMin: cfg.offlineFlagMin,
+      lateAllowMin: cfg.lateAllowMin, lateFlagMin: cfg.lateFlagMin, breakAfterH: cfg.breakAfterH, breakH: cfg.breakH, normalH: cfg.normalH, restDays: cfg.restDays };
+    var rec = {
+      session_id: sessionId, submission_id: b.submissionId, employee_id: d.employee_id, line_user_id: me.sub, work_date: workDate, mode: mode, seq: seq,
+      venue_uuid: v.uuid, venue_id: v.id, venue_name: v.name, venue_lat: hasVG ? v.lat : '', venue_lng: hasVG ? v.lng : '',
+      photo_time: CORE.nowIso(new Date(photoMs)), sent_time: isFinite(sentMs) ? CORE.nowIso(new Date(sentMs)) : '', server_time: CORE.nowIso(new Date(serverMs)),
+      clock_skew_s: f.skewS == null ? '' : f.skewS, offline_delay_s: f.delayS == null ? '' : f.delayS,
+      original_photo_time: replaces ? (replaces.original_photo_time || replaces.photo_time) : CORE.nowIso(new Date(photoMs)),
+      lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
+      kit: kit, photo_id: photoId, venue_start: v.start || '', policy_json: JSON.stringify(policy), flags: f.flags.join(','), status: 'open',
+      replaces_session_id: replaces ? replaces.session_id : '', replaced_by: '', eod_id: '', entered_by: '', entry_reason: '', created_at: CORE.nowIso()
+    };
+    S.insert(rec);
+    if (replaces) {
+      S.update(replaces, { status: 'replaced', replaced_by: sessionId });
+      attAudit_(me.sub, 'session.replace', 'session', replaces.session_id, { venue: replaces.venue_name, photo_time: replaces.photo_time, kit: replaces.kit }, { session_id: sessionId, venue: v.name, kit: kit }, 'DC replaced own open check-in');
+    }
+    var out = { ok: true, session: sessOut_(rec, null) };
+    idemPut_(b.submissionId, me.sub, 'attCheckIn', out);
+    return out;
+  });
+}
+
+/**
+ * EOD (one per venue session). body: { submissionId, sessionId, submitTime, sentTime, lat, lng, acc, filmedHours, tasks[], tasksOther, sdCards, kitCondition, kitNote, issues }
+ */
+function attEod_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!attOn_()) throw new AppError('setup', 'Attendance is not set up');
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var cfg = attCfg_(), serverMs = Date.now(), d = myDc_(me);
+  if (!d) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
+  var v = eodValues_(b, cfg);
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var S = attTbl_('Sessions'), s = S.find('session_id', String(b.sessionId || '').toLowerCase());
+    if (!s || s.employee_id !== d.employee_id) throw new AppError('not_found', 'Check-in not found (it may still be sending)');
+    if (s.status !== 'open') throw new AppError('invalid', 'EOD already sent for this venue');
+    var out = writeEod_(s, v, b, cfg, serverMs, me.sub, '', '');
+    idemPut_(b.submissionId, me.sub, 'attEod', out);
+    return out;
+  });
+}
+function eodValues_(b, cfg) {
+  var hrs = numOrNull_(b.filmedHours), sd = numOrNull_(b.sdCards);
+  var errs = [];
+  if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'filmedHours', code: 'range' });
+  if (sd == null || sd < 0 || sd > cfg.maxSdCards || Math.floor(sd) !== sd) errs.push({ field: 'sdCards', code: 'range' });
+  var cond = String(b.kitCondition || '');
+  if (['ok', 'damaged'].indexOf(cond) < 0) errs.push({ field: 'kitCondition', code: 'required' });
+  var note = CORE.cleanText(b.kitNote, 500);
+  if (cond === 'damaged' && !note) errs.push({ field: 'kitNote', code: 'required' });
+  if (errs.length) throw new AppError('invalid', 'Please check the EOD form', { errors: errs });
+  var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
+  return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+}
+function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
+  var submitMs = ATT.parseTime(b.submitTime), sentMs = ATT.parseTime(b.sentTime);
+  if (!isFinite(submitMs)) throw new AppError('invalid', 'Missing submit time');
+  if (submitMs < ATT.parseTime(s.photo_time) - 60000) throw new AppError('invalid', 'EOD time is before the check-in');
+  var g = checkGps_(b), hasVG = s.venue_lat !== '' && s.venue_lng !== '';
+  var dist = g.lat != null && hasVG ? Math.round(CORE.haversineM({ lat: g.lat, lng: g.lng }, { lat: Number(s.venue_lat), lng: Number(s.venue_lng) })) : null;
+  var pol = {}; try { pol = JSON.parse(s.policy_json || '{}'); } catch (e) { }
+  var f = enteredBy ? { flags: ['manual'], skewS: null, delayS: null } : ATT.flags(cfg, { photoMs: submitMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: pol.gpsRadiusM });
+  var eodId = CORE.uuid();
+  var rec = { eod_id: eodId, submission_id: b.submissionId || '', session_id: s.session_id, employee_id: s.employee_id, work_date: s.work_date, mode: s.mode,
+    submit_time: CORE.nowIso(new Date(submitMs)), sent_time: isFinite(sentMs) ? CORE.nowIso(new Date(sentMs)) : '', server_time: CORE.nowIso(new Date(serverMs)),
+    clock_skew_s: f.skewS == null ? '' : f.skewS, offline_delay_s: f.delayS == null ? '' : f.delayS,
+    lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
+    filmed_hours: v.hrs, tasks_json: JSON.stringify(v.tasks), tasks_other: v.other, sd_cards: v.sd, kit_condition: v.cond, kit_note: v.note, issues: v.issues,
+    flags: f.flags.join(','), entered_by: enteredBy, entry_reason: reason, created_at: CORE.nowIso() };
+  attTbl_('EODs').insert(rec);
+  attTbl_('Sessions').update(s, { status: 'closed', eod_id: eodId });
+  return { ok: true, session: sessOut_(s, rec) };
+}
+
+function attHistory_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var d = myDc_(me);
+  return { sessions: d ? mySessions_(d.employee_id, 60) : [] };
+}
+
+/** Client-side failures that never reached a save (camera, GPS, upload). Best effort. */
+function attLogError_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  var d = attOn_() ? myDc_(me) : null;
+  attError_('client:' + CORE.clean(b.where, 40), { sub: me.sub, employee_id: d && d.employee_id }, CORE.clean(b.code, 40), CORE.clean(b.message, 300), CORE.clean(b.clientVersion, 20));
+  return {};
+}
+
+// ---------------- leads ----------------
+/** { dcs, unlinked users, today board } */
+function attLeadData_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
+  var dcs = attTbl_('DCs').all();
+  var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
+  var users = new Tbl('ADMIN', 'Users').filter(function (u) { return !linked[u.line_user_id] && String(u.status).toLowerCase() !== 'disabled'; })
+    .map(function (u) { return { line_user_id: u.line_user_id, nickname: u.nickname, display_name: u.display_name, status: String(u.status).toLowerCase(), requested_at: u.requested_at }; })
+    .sort(function (a, b) { return String(b.requested_at).localeCompare(String(a.requested_at)); });
+  var today = ATT.bkkDate(Date.now()), byEmp = {};
+  var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (e.work_date === today) eods[e.session_id] = e; });
+  attTbl_('Sessions').filter(function (s) { return s.work_date === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
+  return { dcs: dcs.map(dcOut_), users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
+}
+
+/** body: { submissionId, employeeId, lineUserId?, kit?, consent?, unlink? } — link a LINE account to a DC (activates it), set kit / consent. */
+function attLinkDc_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var cfg = attCfg_();
+  return withLock_(function () {
+    var D = attTbl_('DCs'), d = D.find('employee_id', CORE.clean(b.employeeId, 30));
+    if (!d) throw new AppError('not_found', 'DC not found');
+    var before = dcOut_(d), patch = {}, now = CORE.nowIso();
+    if (b.kit !== undefined) {
+      var kit = CORE.clean(b.kit, 10).toUpperCase();
+      if (kit && cfg.kits.indexOf(kit) < 0) throw new AppError('invalid', 'Unknown kit');
+      patch.kit = kit;
+    }
+    if (b.consent !== undefined) { patch.consent_signed = b.consent === true ? 'TRUE' : 'FALSE'; patch.consent_by = me.sub; patch.consent_at = now; }
+    if (b.unlink === true) { patch.line_user_id = ''; patch.linked_by = me.sub; patch.linked_at = now; }
+    else if (b.lineUserId) {
+      var sub = CORE.clean(b.lineUserId, 64);
+      var consentNow = String(patch.consent_signed !== undefined ? patch.consent_signed : d.consent_signed) === 'TRUE';
+      if (!consentNow) throw new AppError('no_consent', 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี');
+      var other = D.find('line_user_id', sub);
+      if (other && other.employee_id !== d.employee_id) throw new AppError('invalid', 'This LINE account is already linked to ' + dcName_(other));
+      var U = new Tbl('ADMIN', 'Users'), u = U.find('line_user_id', sub);
+      if (!u) throw new AppError('not_found', 'LINE account not found');
+      if (String(u.status).toLowerCase() === 'disabled') throw new AppError('forbidden', 'This account is disabled');
+      patch.line_user_id = sub; patch.linked_by = me.sub; patch.linked_at = now;
+      var projs = String(u.projects || '').toLowerCase().split(/\s*,\s*/).filter(Boolean);
+      if (projs.indexOf('grape') < 0 && projs.indexOf('all') < 0) projs.push('grape');
+      if (String(u.status).toLowerCase() !== 'active' || projs.join(',') !== String(u.projects || '').toLowerCase()) {
+        var ub = { status: u.status, projects: u.projects };
+        U.update(u, { status: 'active', projects: projs.join(','), decided_by: me.sub, decided_at: now });
+        userFlush_(sub);
+        audit_(me.sub, 'user.approve_via_grape_link', 'user', sub, ub, { status: 'active', projects: projs.join(',') }, 'ok');
+      }
+    }
+    D.update(d, patch);
+    attAudit_(me.sub, 'dc.update', 'dc', d.employee_id, before, dcOut_(d), CORE.clean(b.reason, 200));
+    var out = { ok: true, dc: dcOut_(d) };
+    idemPut_(b.submissionId, me.sub, 'attLinkDc', out);
+    return out;
+  });
+}
+
+/**
+ * Manual attendance fallback (camera / GPS / phone / signal failure). Entered by a lead with a reason; audited.
+ * body: { submissionId, employeeId, venueUuid, start: ISO, end?: ISO, filmedHours?, sdCards?, kit?, reason }
+ */
+function attManual_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var cfg = attCfg_(), reason = CORE.cleanText(b.reason, 300);
+  if (reason.length < 3) throw new AppError('invalid', 'Reason required', { errors: [{ field: 'reason', code: 'required' }] });
+  var startMs = ATT.parseTime(b.start), endMs = b.end ? ATT.parseTime(b.end) : NaN, serverMs = Date.now();
+  if (!isFinite(startMs) || startMs > serverMs + 3600e3) throw new AppError('invalid', 'Start time is not valid');
+  if (b.end && (!isFinite(endMs) || endMs <= startMs)) throw new AppError('invalid', 'End must be after start');
+  var v = attVenues_().filter(function (x) { return x.uuid === String(b.venueUuid || ''); })[0];
+  if (!v) throw new AppError('invalid', 'Venue not found');
+  var ev = b.end ? eodValues_({ filmedHours: b.filmedHours, sdCards: b.sdCards == null ? 0 : b.sdCards, kitCondition: b.kitCondition || 'ok', kitNote: b.kitNote, tasks: [], tasksOther: '', issues: '' }, cfg) : null;
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var d = attTbl_('DCs').find('employee_id', CORE.clean(b.employeeId, 30));
+    if (!d) throw new AppError('not_found', 'DC not found');
+    var S = attTbl_('Sessions'), workDate = ATT.bkkDate(startMs);
+    var mode = ATT.isPractice(cfg, workDate, v.id) || v.practice ? ATT_MODES.PRACTICE : ATT_MODES.OFFICIAL;
+    if (S.filter(function (s) { return s.employee_id === d.employee_id && s.status === 'open'; }).length) throw new AppError('open_session', dcName_(d) + ' still has an open check-in. Close it with EOD first.');
+    var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && s.work_date === workDate && s.mode === mode && s.status !== 'replaced'; });
+    var kit = CORE.clean(b.kit || d.kit, 10).toUpperCase();
+    var policy = { gpsRadiusM: cfg.gpsRadiusM, lateAllowMin: cfg.lateAllowMin, lateFlagMin: cfg.lateFlagMin, breakAfterH: cfg.breakAfterH, breakH: cfg.breakH, normalH: cfg.normalH, restDays: cfg.restDays };
+    var rec = { session_id: CORE.uuid(), submission_id: b.submissionId, employee_id: d.employee_id, line_user_id: d.line_user_id || '', work_date: workDate, mode: mode,
+      seq: sameDay.length + 1, venue_uuid: v.uuid, venue_id: v.id, venue_name: v.name, venue_lat: v.lat == null ? '' : v.lat, venue_lng: v.lng == null ? '' : v.lng,
+      photo_time: CORE.nowIso(new Date(startMs)), sent_time: '', server_time: CORE.nowIso(new Date(serverMs)), clock_skew_s: '', offline_delay_s: '',
+      original_photo_time: CORE.nowIso(new Date(startMs)), lat: '', lng: '', gps_acc_m: '', distance_m: '', kit: kit, photo_id: '', venue_start: v.start || '',
+      policy_json: JSON.stringify(policy), flags: 'manual' + (v.start ? '' : ',no_start_time'), status: 'open', replaces_session_id: '', replaced_by: '', eod_id: '',
+      entered_by: me.sub, entry_reason: reason, created_at: CORE.nowIso() };
+    S.insert(rec);
+    var out = { ok: true, session: sessOut_(rec, null) };
+    if (ev) out = writeEod_(rec, ev, { submitTime: CORE.nowIso(new Date(endMs)), submissionId: b.submissionId }, cfg, serverMs, me.sub, me.sub, reason);
+    attAudit_(me.sub, 'session.manual', 'session', rec.session_id, null, { employee_id: d.employee_id, venue: v.name, start: rec.photo_time, end: b.end || '' }, reason);
+    idemPut_(b.submissionId, me.sub, 'attManual', out);
+    return out;
+  });
+}
+
+/** Lead closes a DC's open session with EOD values on their behalf (phone died etc.). body: { submissionId, sessionId, end, filmedHours, sdCards, kitCondition, kitNote, reason } */
+function attLeadEod_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var cfg = attCfg_(), reason = CORE.cleanText(b.reason, 300);
+  if (reason.length < 3) throw new AppError('invalid', 'Reason required', { errors: [{ field: 'reason', code: 'required' }] });
+  var v = eodValues_(b, cfg);
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var s = attTbl_('Sessions').find('session_id', String(b.sessionId || '').toLowerCase());
+    if (!s || s.status !== 'open') throw new AppError('invalid', 'No open check-in to close');
+    var out = writeEod_(s, v, { submitTime: b.end, submissionId: b.submissionId }, cfg, Date.now(), me.sub, me.sub, reason);
+    attAudit_(me.sub, 'eod.lead', 'session', s.session_id, null, { end: b.end, filmed_hours: v.hrs }, reason);
+    idemPut_(b.submissionId, me.sub, 'attLeadEod', out);
+    return out;
+  });
+}
+
+// ---------------- setup ----------------
+/**
+ * Run once from the editor. Creates the restricted "Grape Attendance" spreadsheet (unless ATT_ID is set), tabs, seed settings.
+ * Set EMP_ID first (the HR employee sheet, or a TEST COPY of it). Then share ATT only with the four leads (Benz, Nene, Yu, Ann).
+ */
+function setupAttendance(name) {
+  tblReset_(true);
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty('ATT_ID')) {
+    var ss = SpreadsheetApp.create(name || 'Grape Attendance (restricted)');
+    ss.setSpreadsheetTimeZone('Asia/Bangkok');
+    props.setProperty('ATT_ID', ss.getId());
+  }
+  var book = SpreadsheetApp.openById(props.getProperty('ATT_ID'));
+  Object.keys(ATT_SCHEMA).forEach(function (tab) {
+    var sh = book.getSheetByName(tab) || book.insertSheet(tab), cols = ATT_SCHEMA[tab];
+    if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@');
+    if (['Settings', 'Work schedule', 'Leave'].indexOf(tab) < 0) {
+      var prot = sh.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0] || sh.protect();
+      prot.setDescription('Written by the attendance app. Do not edit by hand; corrections go through the app.').setWarningOnly(true);
+    }
+  });
+  var s1 = book.getSheetByName('Sheet1'); if (s1 && book.getSheets().length > 1) book.deleteSheet(s1);
+  _ssCache = {};
+  var T = attTbl_('Settings'), have = {};
+  T.all().forEach(function (r) { have[r.key] = 1; });
+  Object.keys(ATT_DEFAULTS).forEach(function (k) { if (!have[k]) T.insert({ key: k, value: JSON.stringify(ATT_DEFAULTS[k]), notes: '' }); });
+  attCfgFlush_();
+  var n = 0; try { n = attSyncDcs_(true); } catch (e) { Logger.log('DC sync skipped: ' + e.message); }
+  Logger.log('Attendance ready: ' + book.getUrl() + ' · DCs synced: ' + n);
+  return props.getProperty('ATT_ID');
+}
+
+/** Daily cleanup (add to the daily trigger in Phase 2): practice photos after N days. Rows are kept. */
+function attPrunePhotos() {
+  var cfg = attCfg_(), fid = PropertiesService.getScriptProperties().getProperty('ATT_PHOTO_FOLDER_ID');
+  if (!fid) return 0;
+  var cut = Date.now() - cfg.practicePhotoDays * 864e5, it = DriveApp.getFolderById(fid).getFiles(), n = 0;
+  while (it.hasNext()) { var f = it.next(); if (/^practice_/.test(f.getName()) && f.getDateCreated().getTime() < cut) { f.setTrashed(true); n++; } }
+  return n;
+}
+
+if (typeof module !== 'undefined') module.exports = { ATT: ATT, ATT_DEFAULTS: ATT_DEFAULTS };

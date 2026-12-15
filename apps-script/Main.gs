@@ -25,9 +25,18 @@ var ACTIONS = {
   getPhoto: function (b) { return getPhoto_(b); },
   setFollowUp: function (b) { return setFollowUp_(b); },
   mySubmissions: function (b) { return mySubmissions_(b); },
-  decideUsers: function (b) { return decideUsers_(b); }
+  decideUsers: function (b) { return decideUsers_(b); },
+  attBootstrap: function (b) { return attBootstrap_(b); },
+  attCheckIn: function (b) { return attCheckIn_(b); },
+  attEod: function (b) { return attEod_(b); },
+  attHistory: function (b) { return attHistory_(b); },
+  attLogError: function (b) { return attLogError_(b); },
+  attLeadData: function (b) { return attLeadData_(b); },
+  attLinkDc: function (b) { return attLinkDc_(b); },
+  attManual: function (b) { return attManual_(b); },
+  attLeadEod: function (b) { return attLeadEod_(b); }
 };
-var MAX_BODY = { uploadPhoto: 1500000 };
+var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000 };
 
 function doPost(e) {
   var body = {}, action = '', t0 = Date.now(), okFlag = 'fail';
@@ -51,6 +60,7 @@ function doPost(e) {
       console.error(action + ' failed: ' + (err && err.stack || err));
       try { health_('last_error', { at: CORE.nowIso(), action: action, code: code, msg: String(err.message).slice(0, 300) }); } catch (x) { }
     }
+    if (/^att/.test(action) && action !== 'attLogError' && code !== 'busy') { try { if (attOn_()) attError_(action, { sub: tokenSubCached_(body.idToken) }, code, err.message, body.clientVersion); } catch (x) { } }
     return json_({ ok: false, code: code, message: code === 'server' ? 'Server error' : err.message, extra: err.extra || null, serverVersion: APP_VERSION });
   } finally {
     _inRequest = false;
@@ -107,7 +117,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity'], hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity'].concat(attOn_() ? ['attend'] : []), hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 

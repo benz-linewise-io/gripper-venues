@@ -91,7 +91,7 @@ function applyUserDecision_(U, me, b) {
   }
   var act = String(b.userAction || '');
   if (b.roles) {
-    var valid = [ROLES.STAFF, ROLES.USER_APPROVER, ROLES.VENUE_APPROVER, ROLES.ADMIN];
+    var valid = [ROLES.STAFF, ROLES.USER_APPROVER, ROLES.VENUE_APPROVER, ROLES.GRAPE_LEAD, ROLES.ADMIN];
     var roles = b.roles.map(function (x) { return String(x).toLowerCase(); }).filter(function (x) { return valid.indexOf(x) >= 0; });
     if (roles.some(function (x) { return x !== ROLES.STAFF; }) && !isAdmin) throw new AppError('forbidden', 'Only an admin can grant approver roles');
     if (roles.indexOf(ROLES.STAFF) < 0) roles.push(ROLES.STAFF);
