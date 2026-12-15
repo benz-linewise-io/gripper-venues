@@ -1182,7 +1182,8 @@
     $('toMap').onclick = () => { const u = r.venue.uuid; S.edit = null; S.editTarget = null; S.selected = u; go('map'); };
   }
   function canPost() {
-    try { const c = LF().getContext && LF().getContext(); return LF().isInClient() && c && ['group', 'room', 'utou'].includes(c.type) && LF().isApiAvailable && LF().isApiAvailable('sendMessages') !== false; } catch (e) { return false; }
+    // Note: isApiAvailable() does not know 'sendMessages' (it always returned false, so nothing was ever posted). Chat context + LIFF browser is the rule.
+    try { const c = LF().getContext && LF().getContext(); return LF().isInClient() && !!c && ['group', 'room', 'utou'].includes(c.type); } catch (e) { return false; }
   }
   async function postToLine() {
     if (!canPost()) return;

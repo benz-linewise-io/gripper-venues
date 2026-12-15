@@ -101,7 +101,7 @@
     _venues: venues,   // test hook
     liff: {
       init: async () => { }, isLoggedIn: () => true, isInClient: () => inClient, login() { }, logout() { },
-      getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: () => true,
+      getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: n => ['shareTargetPicker', 'multipleLiffTransition', 'scanCodeV2'].includes(n),
       sendMessages: async m => { (window.__posted = window.__posted || []).push(m[0].text); const p = JSON.parse(sessionStorage.getItem('mock_posted') || '[]'); p.push(m.map(x => x.type === 'image' ? '[image ' + x.originalContentUrl + ']' : x.text).join('\n')); sessionStorage.setItem('mock_posted', JSON.stringify(p)); console.log('[mock] LINE post:\n' + m[0].text); },
       closeWindow: () => { sessionStorage.setItem('mock_closed', String(+(sessionStorage.getItem('mock_closed') || 0) + 1)); location.reload(); }
     },

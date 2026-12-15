@@ -112,7 +112,7 @@ All timestamps are ISO 8601 in Asia/Bangkok time (+07:00). All columns are plain
 12. **Go live:** after the test checklist passes, change `MASTER_ID` to the real Leads master and run `syncJob` once. The owner account needs **edit** access to the real master.
 
 ## Release, rollback and recovery
-- **Frontend:** bump `CLIENT_VERSION`. **Rollback** with `git revert` and push; Pages republishes in about a minute. Data is untouched.
+- **Frontend:** bump `CLIENT_VERSION` **and** `version.json` (phones load app files with `?v=` from version.json, so LINE's browser never runs stale code). **Rollback** with `git revert` and push; Pages republishes in about a minute. Data is untouched.
 - **Backend:** Deploy → Manage deployments → Edit → New version. **Rollback** with Manage deployments → Edit → pick the previous version. The URL stays the same and all sheet data is kept.
 - **Restoring data:** daily copies are in the backup folder. To restore one tab, copy its rows from the backup into DB or ADMIN. Don't replace whole files, or the IDs change.
 - **Leads master mistakes:** use the master's own Version history. Every write is in ADMIN/Audit with before and after values.

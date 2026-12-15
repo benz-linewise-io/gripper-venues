@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 (frontend) — 2026-12-15
+- LINE's in-app browser kept old copies of the app files after an update, so phones could run a mix of old and new code (map first, tab jumping back). `index.html` now reads `version.json` (never cached) and loads every app file with `?v=<version>`. **Release step:** bump `version.json` together with `CLIENT_VERSION`.
+- Fix: nothing was ever auto-posted to LINE. `canPost()` asked `liff.isApiAvailable('sendMessages')`, which LIFF does not support and answers false. Now: LIFF browser + opened from a chat (group / room / 1:1). This also turns on the venue form's automatic group post. If the app was not opened from a chat, ATT/Errors logs `client:post_skip` with the context type.
+
 ## 0.5.2 — 2026-12-15
 - The check-in photo is posted to the LINE group with the summary. LINE only shows pictures from a public HTTPS link, so each check-in photo is set to "anyone with the link can view" (Settings `photoLinkPublic`, default true). If Google blocks public links, the text still posts and ATT/Errors logs `share_blocked`.
 - A tab tapped while the app is still loading stays; sign-in and refresh no longer move you back to the map. A linked DC gets the check-in tab as soon as attendance data arrives.

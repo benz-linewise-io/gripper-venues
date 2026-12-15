@@ -91,6 +91,7 @@
     let posted = false;
     const msgs = [{ type: 'text', text: text.slice(0, 4900) }];
     if (photoUrl) msgs.push({ type: 'image', originalContentUrl: photoUrl, previewImageUrl: photoUrl + '=w480' });
+    if (!APP().canPost()) { let ty = ''; try { const c = APP().liff().getContext(); ty = c && c.type; } catch (e) { } logErr('post_skip', 'context:' + ty, 'not opened from a chat'); }
     if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages(msgs).catch(e => photoUrl ? APP().liff().sendMessages(msgs.slice(0, 1)) : Promise.reject(e)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
     let inClient = false; try { inClient = APP().liff().isInClient(); } catch (e) { }
     showDone(inClient ? t('sentClose') : t('sentOk'));
