@@ -16,9 +16,9 @@
       shoot: '📷 ถ่ายรูปหน้าร้าน เพื่อเข้างาน', shootHint: 'ถ่ายจากกล้องในแอปเท่านั้น (ไม่ใช้รูปจากอัลบั้ม)',
       kit: 'ชุดอุปกรณ์', confirmIn: '✅ ยืนยันเข้างาน', retake: 'ถ่ายใหม่', cancel: 'ยกเลิก', far: m => `⚠️ อยู่ห่างสถานที่ ${m} ม. (เกิน 200 ม.) · บันทึกได้ แต่จะถูกตรวจสอบ`,
       working: 'กำลังทำงานที่', since: 'ตั้งแต่', eodBtn: '🏁 เลิกงาน / ส่ง EOD', fixBtn: 'เช็คอินผิดที่? แก้ไข', fixTitle: 'แก้ไขเช็คอิน', fixHint: 'เลือกสถานที่ที่ถูกต้องแล้วถ่ายรูปใหม่ เวลาเข้างานยังเป็นเวลาเดิม',
-      eodTitle: 'ส่ง EOD', hours: 'ชั่วโมงที่ถ่ายได้ (ทศนิยม เช่น 5.5)', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
+      eodTitle: 'ส่ง EOD', hours: 'เวลาที่ถ่ายได้', hUnit: 'ชม.', mUnit: 'นาที', hPick: 'เลือกชั่วโมง', total: (h, m) => `รวม ${h} ชม. ${m} นาที`, sending: 'กำลังส่ง…', sentClose: 'ส่งแล้ว · กำลังปิดแอป…', sentOk: 'ส่งแล้ว', pendingSaved: 'บันทึกในเครื่องแล้ว · ยังไม่มีสัญญาณ ระบบจะส่งให้เองเมื่อมีสัญญาณ กรุณาเปิดแอปค้างไว้', msgIn: 'เข้างาน', msgOut: 'เลิกงาน', msgFilmed: 'ถ่ายได้', msgSd: 'SD', msgKit: 'อุปกรณ์', msgPractice: 'ฝึกใช้งาน', msgFar: m => `ห่างสถานที่ ${m} ม.`, msgNote: 'หมายเหตุ', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
       kitCond: 'สภาพอุปกรณ์', kitOk: 'ปกติ', kitBad: 'เสียหาย / มีปัญหา', kitNote: 'อธิบายปัญหาอุปกรณ์', issues: 'ปัญหาอื่น ๆ (ถ้ามี)', sendEod: '✅ ส่ง EOD', req: 'กรุณากรอก',
-      hoursBad: 'ใส่ตัวเลข 0–16 เช่น 5.5', stSaved: 'บันทึกในเครื่องแล้ว', stSending: 'กำลังส่ง…', stSent: 'ส่งแล้ว', stFailed: 'ส่งไม่สำเร็จ', stPending: 'รอส่ง (ไม่มีสัญญาณ)',
+      hoursBad: 'กรุณาเลือกชั่วโมงและนาที', stSaved: 'บันทึกในเครื่องแล้ว', stSending: 'กำลังส่ง…', stSent: 'ส่งแล้ว', stFailed: 'ส่งไม่สำเร็จ', stPending: 'รอส่ง (ไม่มีสัญญาณ)',
       pendingNote: n => `มี ${n} รายการรอส่ง · ระบบจะส่งเองเมื่อมีสัญญาณและเปิดแอปอยู่`, retry: 'ส่งอีกครั้ง', discard: 'ลบรายการนี้', discardQ: 'ลบรายการที่ยังส่งไม่สำเร็จนี้ใช่ไหม? (ข้อมูลนี้จะหายไป)',
       history: 'ประวัติของฉัน', practiceHist: 'ฝึกใช้งาน (ไม่นับ)', noHist: 'ยังไม่มีประวัติ', inAt: 'เข้า', outAt: 'ออก', hrs: 'ชม.', noEod: 'ยังไม่ส่ง EOD', byLead: 'หัวหน้าบันทึกแทน',
       camDenied: 'เปิดกล้องไม่ได้', camHelp: 'กรุณาอนุญาตให้ LINE ใช้กล้อง: ตั้งค่าโทรศัพท์ → LINE → กล้อง → เปิด แล้วเปิดแอปใหม่ ถ้ายังไม่ได้ ให้แจ้งหัวหน้าเพื่อบันทึกแทน',
@@ -38,9 +38,9 @@
       shoot: '📷 Photo of the storefront to check in', shootHint: 'In-app camera only (no photos from the gallery)',
       kit: 'Kit', confirmIn: '✅ Confirm check-in', retake: 'Retake', cancel: 'Cancel', far: m => `⚠️ ${m} m from the venue (over 200 m) · saved, but will be reviewed`,
       working: 'Working at', since: 'since', eodBtn: '🏁 Finish / send EOD', fixBtn: 'Wrong venue? Fix it', fixTitle: 'Fix check-in', fixHint: 'Pick the right venue and take a new photo. Your start time stays the same.',
-      eodTitle: 'Send EOD', hours: 'Hours filmed (decimal, e.g. 5.5)', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
+      eodTitle: 'Send EOD', hours: 'Time filmed', hUnit: 'h', mUnit: 'min', hPick: 'Pick hours', total: (h, m) => `Total ${h} h ${m} min`, sending: 'Sending…', sentClose: 'Sent · closing…', sentOk: 'Sent', pendingSaved: 'Saved on the phone · no signal yet. It will send by itself when there is signal. Keep the app open.', msgIn: 'Check in', msgOut: 'Check out', msgFilmed: 'Filmed', msgSd: 'SD', msgKit: 'Kit', msgPractice: 'practice', msgFar: m => `${m} m from venue`, msgNote: 'Note', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
       kitCond: 'Kit condition', kitOk: 'OK', kitBad: 'Damaged / problem', kitNote: 'Describe the kit problem', issues: 'Other issues (optional)', sendEod: '✅ Send EOD', req: 'Required',
-      hoursBad: 'Enter 0–16, e.g. 5.5', stSaved: 'Saved on phone', stSending: 'Sending…', stSent: 'Sent', stFailed: 'Not sent', stPending: 'Waiting to send (no signal)',
+      hoursBad: 'Pick hours and minutes', stSaved: 'Saved on phone', stSending: 'Sending…', stSent: 'Sent', stFailed: 'Not sent', stPending: 'Waiting to send (no signal)',
       pendingNote: n => `${n} waiting to send · sends automatically when there is signal and the app is open`, retry: 'Send again', discard: 'Delete this', discardQ: 'Delete this unsent entry? (It will be lost)',
       history: 'My history', practiceHist: 'Practice (does not count)', noHist: 'Nothing yet', inAt: 'In', outAt: 'Out', hrs: 'h', noEod: 'EOD not sent', byLead: 'entered by lead',
       camDenied: 'Camera not available', camHelp: 'Allow LINE to use the camera: phone Settings → LINE → Camera → on, then reopen. If it still fails, ask your lead to enter it for you.',
@@ -61,6 +61,64 @@
   const hm = iso => iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) : '—';
   const dLabel = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString(APP().S.lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   const bkkDate = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+
+  // ---------------- hours picker: hour + minute wheels (no typing, no decimal mistakes) ----------------
+  function hmPicker(id, hrs) {
+    const max = (A.data && A.data.cfg && A.data.cfg.maxFilmedHours) || 16, has = hrs != null && hrs !== '';
+    const h0 = has ? Math.floor(hrs) : '', m0 = has ? Math.round((hrs - Math.floor(hrs)) * 60 / 5) * 5 : 0;
+    const hOpts = `<option value="">${esc(t('hPick'))}</option>` + Array.from({ length: max + 1 }, (_, i) => `<option value="${i}" ${i === h0 ? 'selected' : ''}>${i} ${esc(t('hUnit'))}</option>`).join('');
+    const mOpts = Array.from({ length: 12 }, (_, i) => i * 5).map(m => `<option value="${m}" ${m === m0 ? 'selected' : ''}>${m} ${esc(t('mUnit'))}</option>`).join('');
+    return `<div class="att-hm"><select class="in" id="${id}H">${hOpts}</select><select class="in" id="${id}M">${mOpts}</select></div><div class="small muted" id="${id}T"></div><div class="errtxt hide" id="${id}Err">${esc(t('hoursBad'))}</div>`;
+  }
+  function hmBind(id) {
+    const show = () => { const v = hmRead(id, true); $(id + 'T').textContent = v == null ? '' : t('total', Math.floor(v), Math.round((v % 1) * 60)); };
+    $(id + 'H').onchange = show; $(id + 'M').onchange = show; show();
+  }
+  /** Decimal hours (rounded to 2 places) or null when no hour picked. */
+  function hmRead(id, quiet) {
+    const h = $(id + 'H').value, m = +$(id + 'M').value || 0, bad = h === '';
+    if (!quiet) { $(id + 'H').classList.toggle('err', bad); $(id + 'Err').classList.toggle('hide', !bad); }
+    return bad ? null : Math.round((+h + m / 60) * 100) / 100;
+  }
+  const fmtHM = v => { const h = Math.floor(v), m = Math.round((v - h) * 60); return APP().S.lang === 'th' ? `${h} ชม.${m ? ' ' + m + ' นาที' : ''}` : `${h} h${m ? ' ' + m + ' min' : ''}`; };
+  function busyBtn(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.classList.add('att-busy'); btn.innerHTML = `<span class="att-spin"></span>${esc(label || t('sending'))}`; }
+    else { btn.disabled = false; btn.classList.remove('att-busy'); if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
+  }
+  /** Post a summary to the LINE chat the app was opened from (as the DC), then close the app. Only after the server confirmed. */
+  async function postAndClose(text) {
+    let posted = false;
+    if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages([{ type: 'text', text: text.slice(0, 4900) }]), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
+    let inClient = false; try { inClient = APP().liff().isInClient(); } catch (e) { }
+    showDone(inClient ? t('sentClose') : t('sentOk'));
+    if (inClient) setTimeout(() => { try { APP().liff().closeWindow(); } catch (e) { render(); } }, 1100);
+    else setTimeout(() => { const d = $('attDone'); if (d) d.remove(); render(); }, 1300);
+    return posted;
+  }
+  function showDone(msg) { const d = document.createElement('div'); d.id = 'attDone'; d.className = 'att-done'; d.innerHTML = `<div class="att-donebox"><div class="att-check">✓</div><div>${esc(msg)}</div></div>`; document.body.appendChild(d); }
+  function msgCheckIn(body, v) {
+    const L = [`🟢 ${t('msgIn')} · ${A.data.dc.name}`, `📍 ${v.name}`, `🕘 ${hm(body.photoTime)} · ${body.kit}`];
+    if (v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200)) L.push('⚠️ ' + t('msgFar', v.dist));
+    if (practiceNow(v)) L.push('🧪 ' + t('msgPractice'));
+    return L.join('\n');
+  }
+  function msgEod(body, op) {
+    const L = [`🏁 ${t('msgOut')} · ${A.data.dc.name}`, `📍 ${op.venue_name}`, `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} · ${op.kit || ''}`,
+      `🎥 ${t('msgFilmed')} ${fmtHM(body.filmedHours)} · ${t('msgSd')} ${body.sdCards}`, `🔧 ${t('msgKit')}: ${body.kitCondition === 'ok' ? t('kitOk') : t('kitBad') + ' – ' + body.kitNote}`];
+    if (body.issues) L.push(`📝 ${t('msgNote')}: ${body.issues}`);
+    if (op.mode === 'practice') L.push('🧪 ' + t('msgPractice'));
+    return L.join('\n');
+  }
+  /** Save on phone → send → wait for the server → post to the group and close. No signal: keep it queued and say so. */
+  async function submit(kind, body, btn, sheetErr, msg) {
+    busyBtn(btn, true);
+    const res = await Promise.race([enqueue(kind, body, msg), new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
+    if (res.ok) { closeSheet(); await postAndClose(msg); return; }
+    if (res.final) { busyBtn(btn, false); if (sheetErr) { sheetErr.textContent = res.err || t('stFailed'); sheetErr.classList.remove('hide'); } return; }
+    setState(body.submissionId, { post: msg });   // posts to the group when it finally sends (app open)
+    closeSheet(); render(); APP().banner('💾 ' + t('pendingSaved'), 'warn');
+  }
 
   // ---------------- data ----------------
   async function load(quiet) {
@@ -258,18 +316,19 @@
       <div class="att-kv"><span>🕘</span><b>${esc(hm(A.shot.at))}</b>${practiceNow(v) ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>
       ${v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}${!A.shot.gps ? `<div class="warnbox">${esc(t('gpsOff'))}</div>` : ''}
       <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option ${k === A.kit ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
-      <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div>`);
+      <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div><div class="badbox hide" id="attGoErr"></div>`);
     const prev = () => { $('attPrev').src = stamped(v); };
     prev();
     $('attKit').onchange = e => { A.kit = e.target.value; prev(); };
     $('attRetake').onclick = () => { closeSheet(); startCamera(); };
     $('attGo').onclick = () => {
-      $('attGo').disabled = true;
+      if ($('attGo').disabled) return;
       const g = A.shot.gps, body = { submissionId: APP().uuid(), sessionId: APP().uuid(), venueUuid: v.uuid, photoTime: A.shot.at, lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null, kit: A.kit, photo: $('attPrev').src };
       if (A.fixing) body.replaceSessionId = A.fixing.session_id;
-      enqueue('checkin', body);
+      const msg = msgCheckIn(body, v);
+      $('attRetake').disabled = true;
       A.shot = null; A.fixing = null; A.venuePick = '';
-      closeSheet(); render();
+      submit('checkin', body, $('attGo'), $('attGoErr'), msg);
     };
     void s;
   }
@@ -288,47 +347,49 @@
     const tasks = (APP().S.tasks || []).filter(tk => tk.venue_uuid === op.venue_uuid && (!tk.project || tk.project === 'grape')).map(tk => tk.name).filter((n, i, a) => n && a.indexOf(n) === i);
     const E = { tasks: [], cond: 'ok', sd: 0 };
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
-      <label class="f">${esc(t('hours'))}</label><div class="row"><div class="stepper"><button type="button" data-h="-0.5">−</button><input class="in" id="eHours" inputmode="decimal" placeholder="0.0"><button type="button" data-h="0.5">+</button></div></div><div class="errtxt hide" id="eHoursErr">${esc(t('hoursBad'))}</div>
+      <label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}
       ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
       <label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
       <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><textarea class="in" id="eIssues" maxlength="800"></textarea>
-      <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div>`);
-    const H = $('eHours');
-    document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const cur = parseFloat(H.value) || 0; H.value = Math.max(0, Math.min(16, cur + +b.dataset.h)).toFixed(1).replace(/\.0$/, ''); });
+      <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`);
+    hmBind('eH');
+    $('eNote').oninput = () => { $('eNote').classList.remove('err'); $('eNoteErr').classList.add('hide'); };
     document.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { const cur = parseInt($('eSd').value, 10) || 0; $('eSd').value = Math.max(0, Math.min(30, cur + +b.dataset.sd)); });
     document.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { const n = b.dataset.tk, i = E.tasks.indexOf(n); if (i >= 0) E.tasks.splice(i, 1); else E.tasks.push(n); b.classList.toggle('on', i < 0); });
     document.querySelectorAll('#eCond button').forEach(b => b.onclick = () => { E.cond = b.dataset.c; document.querySelectorAll('#eCond button').forEach(x => x.classList.toggle('on', x === b)); $('eNoteBox').classList.toggle('hide', E.cond !== 'damaged'); });
     $('eX').onclick = closeSheet;
     $('eGo').onclick = () => {
-      const hv = String(H.value).replace(',', '.').trim(), hrs = Number(hv);
-      const badH = hv === '' || !isFinite(hrs) || hrs < 0 || hrs > (A.data.cfg.maxFilmedHours || 16);
-      H.classList.toggle('err', badH); $('eHoursErr').classList.toggle('hide', !badH);
+      if ($('eGo').disabled) return;
+      const hrs = hmRead('eH'), badH = hrs == null;
       const note = $('eNote').value.trim(), badN = E.cond === 'damaged' && !note;
       $('eNote').classList.toggle('err', badN); $('eNoteErr').classList.toggle('hide', !badN);
       if (badH || badN) return;
       const g = gpsNow();
-      enqueue('eod', { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
-        filmedHours: Math.round(hrs * 100) / 100, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: $('eIssues').value.trim() });
-      closeSheet(); render();
+      const body = { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
+        filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: $('eIssues').value.trim() };
+      $('eX').disabled = true;
+      submit('eod', body, $('eGo'), $('eErr'), msgEod(body, op));
     };
   }
 
   // ---------------- outbox ----------------
   function enqueue(kind, body) {
     const it = { id: body.submissionId, kind, body, state: 'pending', tries: 0, at: Date.now() };
+    const done = new Promise(res => { A.waiters = A.waiters || {}; A.waiters[it.id] = res; });
     const l = outbox(); l.push(it);
     if (!obSet(l)) {   // phone storage full: keep it in memory and send now; tell the DC not to close the app
       A.mem = (A.mem || []).concat([it]);
       APP().banner(t('stSending') + ' · ' + (APP().S.lang === 'th' ? 'พื้นที่ในเครื่องเต็ม กรุณาอย่าปิดแอปจนกว่าจะส่งเสร็จ' : 'Phone storage is full. Keep the app open until it is sent.'), 'warn');
-      sendMem(); return;
+      sendMem(); return done;
     }
-    APP().banner('💾 ' + t('stSaved'), 'ok'); setTimeout(() => APP().banner(''), 1500);
     APP().renderTabs();
     flush();
+    return done;
   }
+  function settle(id, res) { const w = A.waiters && A.waiters[id]; if (w) { delete A.waiters[id]; w(res); return true; } return false; }
   const FINAL = ['invalid', 'bad_request', 'not_linked', 'no_consent', 'open_session', 'forbidden', 'not_found', 'setup'];
   async function flush() {
     if (A.flushing) return; A.flushing = true;
@@ -337,7 +398,7 @@
         const l = outbox(), it = l.find(x => x.state !== 'failed');
         if (!it) break;
         const blocked = it.kind === 'eod' && l.some(x => x.kind === 'checkin' && x.body.sessionId === it.body.sessionId && x.state === 'failed');
-        if (blocked) { setState(it.id, { state: 'failed', err: t('stFailed') }); continue; }
+        if (blocked) { setState(it.id, { state: 'failed', err: t('stFailed') }); settle(it.id, { final: true, err: t('stFailed') }); continue; }
         setState(it.id, { state: 'sending' }); if (APP().S.view === 'work') renderSoft();
         const body = Object.assign({}, it.body, { sentTime: new Date().toISOString(), clientVersion: APP().version });
         const r = await APP().api(it.kind === 'checkin' ? 'attCheckIn' : 'attEod', body);
@@ -348,14 +409,17 @@
             if (it.body.replaceSessionId) A.data.sessions = ss.filter(s => s.session_id !== it.body.replaceSessionId);
             A.data.sessions.unshift(r.session); ls.set(dataKey(), A.data);
           }
+          if (!settle(it.id, { ok: true, session: r.session }) && it.post && APP().canPost()) { try { await APP().liff().sendMessages([{ type: 'text', text: it.post.slice(0, 4900) }]); } catch (e) { } }
           continue;
         }
         if (FINAL.includes(r.code) && !(r.code === 'not_found' && it.kind === 'eod' && (it.tries || 0) < 3)) {
           setState(it.id, { state: 'failed', err: APP().errText(r) });
+          settle(it.id, { final: true, err: APP().errText(r) });
           if (r.code === 'open_session') load(true);
           continue;
         }
         setState(it.id, { state: 'pending', tries: (it.tries || 0) + 1 });   // network / busy / server / reauth: keep and try later
+        settle(it.id, { pending: true });
         break;
       }
     } finally { A.flushing = false; try { APP().renderTabs(); } catch (e) { } if (APP().S.view === 'work') renderSoft(); }
@@ -370,7 +434,7 @@
   }
   function setState(id, patch) { obSet(outbox().map(x => x.id === id ? Object.assign(x, patch) : x)); }
   /** Redraw without losing an open sheet or the camera. */
-  function renderSoft() { if (!$('attSheet') && !$('attCam')) render(); }
+  function renderSoft() { if (!$('attSheet') && !$('attCam') && !$('attDone')) render(); }
   function logErr(where, code, message) { try { APP().api('attLogError', { where, code: String(code || ''), message: String(message || '').slice(0, 280), clientVersion: APP().version }); } catch (e) { } }
 
   // ---------------- lead ----------------
@@ -404,8 +468,8 @@
         const emp = el.querySelector('[data-pick]').value, kit = el.querySelector('[data-kit]').value, ok = el.querySelector('[data-consent]').checked;
         el.querySelector('[data-pick]').classList.toggle('err', !emp); el.querySelector('.att-chk').classList.toggle('errtxt', !ok);
         if (!emp || !ok) return;
-        e.target.disabled = true;
-        if (await save({ employeeId: emp, lineUserId: el.dataset.u, kit, consent: true })) { A.lead = null; renderLead(); } else e.target.disabled = false;
+        const btn = e.currentTarget; busyBtn(btn, true, t('saved').replace(/.*/, APP().S.lang === 'th' ? 'กำลังบันทึก…' : 'Saving…'));
+        if (await save({ employeeId: emp, lineUserId: el.dataset.u, kit, consent: true })) { A.lead = null; renderLead(); } else busyBtn(btn, false);
       };
     });
     box.querySelectorAll('[data-kit]').forEach(s => { if (s.dataset.kit) s.onchange = () => save({ employeeId: s.dataset.kit, kit: s.value }); });
@@ -422,33 +486,36 @@
       <select class="in" id="mVen" style="margin-top:6px"><option value="">${esc(t('pickVenue'))}</option>${L.venues.map(v => `<option value="${esc(v.uuid)}">${esc(v.name)}${v.practice ? ' 🧪' : ''}</option>`).join('')}</select>
       <label class="f">${esc(t('start'))}</label><input class="in" type="datetime-local" id="mStart" value="${localDt(Date.now())}">
       <label class="f">${esc(t('end'))}</label><input class="in" type="datetime-local" id="mEnd">
-      <div class="row" style="margin-top:6px"><input class="in" id="mHrs" inputmode="decimal" placeholder="${esc(t('hrs'))}" style="flex:1"><input class="in" id="mSd" inputmode="numeric" placeholder="SD" style="flex:1"></div>
+      <label class="f">${esc(t('hours'))}</label>${hmPicker('mH', null)}<label class="f">${esc(t('sd'))}</label><input class="in" id="mSd" inputmode="numeric" value="0">
       <label class="f">${esc(t('reason'))}</label><input class="in" id="mWhy" maxlength="200">
       <button class="btn primary" id="mGo" style="width:100%;margin-top:8px">${esc(t('save'))}</button>`;
+    hmBind('mH');
     $('mGo').onclick = async () => {
       const need = [['mDc', $('mDc').value], ['mVen', $('mVen').value], ['mStart', $('mStart').value], ['mWhy', $('mWhy').value.trim().length >= 3]];
       need.forEach(([id, ok]) => $(id).classList.toggle('err', !ok)); if (need.some(x => !x[1])) return;
       const end = $('mEnd').value;
-      if (end && !$('mHrs').value) { $('mHrs').classList.add('err'); return; }
-      $('mGo').disabled = true;
-      const r = await APP().api('attManual', { submissionId: APP().uuid(), employeeId: $('mDc').value, venueUuid: $('mVen').value, start: fromLocal($('mStart').value), end: fromLocal(end), filmedHours: end ? Number($('mHrs').value.replace(',', '.')) : undefined, sdCards: end ? (parseInt($('mSd').value, 10) || 0) : undefined, reason: $('mWhy').value.trim() });
-      $('mGo').disabled = false;
+      const mh = end ? hmRead('mH') : null;
+      if (end && mh == null) return;
+      busyBtn($('mGo'), true);
+      const r = await APP().api('attManual', { submissionId: APP().uuid(), employeeId: $('mDc').value, venueUuid: $('mVen').value, start: fromLocal($('mStart').value), end: fromLocal(end), filmedHours: end ? mh : undefined, sdCards: end ? (parseInt($('mSd').value, 10) || 0) : undefined, reason: $('mWhy').value.trim() });
+      busyBtn($('mGo'), false);
       if (!r.ok) { alert(APP().errText(r)); return; }
       APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1500); A.lead = null; renderLead();
     };
   }
   function leadClose(sessionId, who) {
     sheet(`<h3>${esc(t('closeFor'))} · ${esc(who)}</h3><label class="f">${esc(t('end'))}</label><input class="in" type="datetime-local" id="lcEnd" value="${localDt(Date.now())}">
-      <label class="f">${esc(t('hours'))}</label><input class="in" id="lcHrs" inputmode="decimal"><label class="f">${esc(t('sd'))}</label><input class="in" id="lcSd" inputmode="numeric" value="0">
+      <label class="f">${esc(t('hours'))}</label>${hmPicker('lcH', null)}<label class="f">${esc(t('sd'))}</label><input class="in" id="lcSd" inputmode="numeric" value="0">
       <label class="f">${esc(t('reason'))}</label><input class="in" id="lcWhy" maxlength="200">
       <div class="actions"><button class="btn" id="lcX">${esc(t('cancel'))}</button><button class="btn primary" id="lcGo">${esc(t('save'))}</button></div>`);
+    hmBind('lcH');
     $('lcX').onclick = closeSheet;
     $('lcGo').onclick = async () => {
-      const ok = $('lcHrs').value !== '' && $('lcWhy').value.trim().length >= 3;
-      $('lcHrs').classList.toggle('err', $('lcHrs').value === ''); $('lcWhy').classList.toggle('err', $('lcWhy').value.trim().length < 3); if (!ok) return;
-      $('lcGo').disabled = true;
-      const r = await APP().api('attLeadEod', { submissionId: APP().uuid(), sessionId, end: fromLocal($('lcEnd').value), filmedHours: Number($('lcHrs').value.replace(',', '.')), sdCards: parseInt($('lcSd').value, 10) || 0, kitCondition: 'ok', reason: $('lcWhy').value.trim() });
-      if (!r.ok) { $('lcGo').disabled = false; alert(APP().errText(r)); return; }
+      const lh = hmRead('lcH'), why = $('lcWhy').value.trim().length >= 3;
+      $('lcWhy').classList.toggle('err', !why); if (lh == null || !why) return;
+      busyBtn($('lcGo'), true);
+      const r = await APP().api('attLeadEod', { submissionId: APP().uuid(), sessionId, end: fromLocal($('lcEnd').value), filmedHours: lh, sdCards: parseInt($('lcSd').value, 10) || 0, kitCondition: 'ok', reason: $('lcWhy').value.trim() });
+      if (!r.ok) { busyBtn($('lcGo'), false); alert(APP().errText(r)); return; }
       closeSheet(); A.lead = null; renderLead();
     };
   }

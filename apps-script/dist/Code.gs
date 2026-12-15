@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.5.0';
+var APP_VERSION = '0.5.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2059,6 +2059,8 @@ function attError_(action, me, code, msg, ver) {
   try { attTbl_('Errors').insert({ ts: CORE.nowIso(), action: action, employee_id: me && me.employee_id || '', line_user_id: me && me.sub || '', code: code, message: String(msg || '').slice(0, 300), client_version: ver || '' }); } catch (e) { }
 }
 function isLead_(me) { return hasRole_(me, ROLES.GRAPE_LEAD); }
+/** Sheets turns 'YYYY-MM-DD' into a date when a row is appended; Tbl reads it back as an ISO string. Always compare the first 10 chars. */
+function wd_(v) { return String(v || '').slice(0, 10); }
 
 /** Pure helpers (also tested in Node). */
 var ATT = {
@@ -2132,7 +2134,7 @@ function attSyncDcs_(force) {
 function dcName_(d) { return d ? (d.nickname || d.name_th || d.name_en || d.employee_id) : ''; }
 function dcOut_(d) {
   return { employee_id: d.employee_id, project_id: d.project_id, name: dcName_(d), name_th: d.name_th, name_en: d.name_en, hr_status: d.hr_status,
-    official_start: d.official_start, last_day: d.last_day, kit: d.kit, consent: String(d.consent_signed) === 'TRUE', linked: !!d.line_user_id, line_user_id: d.line_user_id };
+    official_start: wd_(d.official_start), last_day: wd_(d.last_day), kit: d.kit, consent: String(d.consent_signed) === 'TRUE', linked: !!d.line_user_id, line_user_id: d.line_user_id };
 }
 function myDc_(me) { return attTbl_('DCs').find('line_user_id', me.sub); }
 /** Is this LINE account linked to a Grape DC? Cached 10 min; cleared when a lead links/unlinks. Used by bootstrap to open the right tab. */
@@ -2141,7 +2143,7 @@ function attIsDc_(sub) {
   var c = CacheService.getScriptCache(), k = 'attdc_' + sub, hit = c.get(k);
   if (hit) return hit === '1';
   var yes = false; try { yes = !!attTbl_('DCs').findFast('line_user_id', sub); } catch (e) { }
-  c.put(k, yes ? '1' : '0', 600);
+  c.put(k, yes ? '1' : '0', yes ? 600 : 60);
   return yes;
 }
 
@@ -2165,7 +2167,7 @@ function attPublicCfg_(cfg) {
     maxSdCards: cfg.maxSdCards, projectStart: cfg.projectStart, practiceDates: cfg.practiceDates, practiceForce: cfg.practiceForce === true || String(cfg.practiceForce) === 'true' };
 }
 function sessOut_(s, eod) {
-  return { session_id: s.session_id, work_date: s.work_date, mode: s.mode, seq: Number(s.seq) || 1, venue_uuid: s.venue_uuid, venue_name: s.venue_name,
+  return { session_id: s.session_id, work_date: wd_(s.work_date), mode: s.mode, seq: Number(s.seq) || 1, venue_uuid: s.venue_uuid, venue_name: s.venue_name,
     photo_time: s.photo_time, server_time: s.server_time, distance_m: s.distance_m === '' ? null : Number(s.distance_m), kit: s.kit, flags: String(s.flags || '').split(',').filter(Boolean),
     status: s.status, entered_by: s.entered_by ? 'lead' : '',
     eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: Number(eod.filmed_hours), sd_cards: Number(eod.sd_cards), kit_condition: eod.kit_condition, flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
@@ -2173,7 +2175,7 @@ function sessOut_(s, eod) {
 function mySessions_(empId, days) {
   var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5);
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (e.employee_id === empId) eods[e.session_id] = e; });
-  return attTbl_('Sessions').filter(function (s) { return s.employee_id === empId && s.work_date >= since && s.status !== 'replaced'; })
+  return attTbl_('Sessions').filter(function (s) { return s.employee_id === empId && wd_(s.work_date) >= since && s.status !== 'replaced'; })
     .sort(function (a, b) { return String(b.photo_time).localeCompare(String(a.photo_time)); })
     .map(function (s) { return sessOut_(s, eods[s.session_id]); });
 }
@@ -2255,7 +2257,7 @@ function attCheckIn_(b) {
     } else if (open.length) {
       throw new AppError('open_session', 'ยังมีงานที่ยังไม่ได้ส่ง EOD กรุณาส่ง EOD ก่อนเช็คอินสถานที่ถัดไป', { session: sessOut_(open[0], null) });
     }
-    var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && s.work_date === workDate && s.mode === mode && s.status !== 'replaced'; });
+    var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && wd_(s.work_date) === workDate && s.mode === mode && s.status !== 'replaced'; });
     var seq = replaces ? Number(replaces.seq) || 1 : sameDay.length + 1;
     var kitShared = S.filter(function (s) { return s.status === 'open' && s.kit === kit && s.employee_id !== d.employee_id && s.mode === mode; }).length > 0;
     if (kitShared) f.flags.push('kit_shared');
@@ -2326,7 +2328,7 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var pol = {}; try { pol = JSON.parse(s.policy_json || '{}'); } catch (e) { }
   var f = enteredBy ? { flags: ['manual'], skewS: null, delayS: null } : ATT.flags(cfg, { photoMs: submitMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: pol.gpsRadiusM });
   var eodId = CORE.uuid();
-  var rec = { eod_id: eodId, submission_id: b.submissionId || '', session_id: s.session_id, employee_id: s.employee_id, work_date: s.work_date, mode: s.mode,
+  var rec = { eod_id: eodId, submission_id: b.submissionId || '', session_id: s.session_id, employee_id: s.employee_id, work_date: wd_(s.work_date), mode: s.mode,
     submit_time: CORE.nowIso(new Date(submitMs)), sent_time: isFinite(sentMs) ? CORE.nowIso(new Date(sentMs)) : '', server_time: CORE.nowIso(new Date(serverMs)),
     clock_skew_s: f.skewS == null ? '' : f.skewS, offline_delay_s: f.delayS == null ? '' : f.delayS,
     lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
@@ -2367,8 +2369,8 @@ function attLeadData_(b) {
     .map(function (u) { return { line_user_id: u.line_user_id, nickname: u.nickname, display_name: u.display_name, status: String(u.status).toLowerCase(), requested_at: u.requested_at }; })
     .sort(function (a, b) { return String(b.requested_at).localeCompare(String(a.requested_at)); });
   var today = ATT.bkkDate(Date.now()), byEmp = {};
-  var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (e.work_date === today) eods[e.session_id] = e; });
-  attTbl_('Sessions').filter(function (s) { return s.work_date === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
+  var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (wd_(e.work_date) === today) eods[e.session_id] = e; });
+  attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
   return { dcs: dcs.map(dcOut_), users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
 }
 
@@ -2441,7 +2443,7 @@ function attManual_(b) {
     var S = attTbl_('Sessions'), workDate = ATT.bkkDate(startMs);
     var mode = ATT.isPractice(cfg, workDate, v.id) || v.practice ? ATT_MODES.PRACTICE : ATT_MODES.OFFICIAL;
     if (S.filter(function (s) { return s.employee_id === d.employee_id && s.status === 'open'; }).length) throw new AppError('open_session', dcName_(d) + ' still has an open check-in. Close it with EOD first.');
-    var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && s.work_date === workDate && s.mode === mode && s.status !== 'replaced'; });
+    var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && wd_(s.work_date) === workDate && s.mode === mode && s.status !== 'replaced'; });
     var kit = CORE.clean(b.kit || d.kit, 10).toUpperCase();
     var policy = { gpsRadiusM: cfg.gpsRadiusM, lateAllowMin: cfg.lateAllowMin, lateFlagMin: cfg.lateFlagMin, breakAfterH: cfg.breakAfterH, breakH: cfg.breakH, normalH: cfg.normalH, restDays: cfg.restDays };
     var rec = { session_id: CORE.uuid(), submission_id: b.submissionId, employee_id: d.employee_id, line_user_id: d.line_user_id || '', work_date: workDate, mode: mode,

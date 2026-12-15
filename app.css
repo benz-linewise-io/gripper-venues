@@ -267,3 +267,13 @@ table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.th
 .att-shutter { flex: none; width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: #fff; box-shadow: inset 0 0 0 4px #000; cursor: pointer; }
 .att-shutter:active { transform: scale(.94); }
 .att-camerr { margin: auto 16px; background: #fff; border-radius: 14px; padding: 16px; }
+.att-hm { display: flex; gap: 8px; } .att-hm select { flex: 1; font-weight: 700; }
+.btn.att-busy { opacity: 1 !important; cursor: progress; }
+.att-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.45); border-top-color: #fff; animation: attspin .7s linear infinite; flex: none; }
+.btn:not(.primary) .att-spin { border-color: rgba(0,0,0,.15); border-top-color: var(--g); }
+@keyframes attspin { to { transform: rotate(360deg); } }
+.att-done { position: fixed; inset: 0; z-index: 3500; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; animation: attfade .15s ease-out; }
+.att-donebox { background: #fff; border-radius: 18px; padding: 22px 26px; text-align: center; font-weight: 800; font-size: 16px; min-width: 220px; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.att-check { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: var(--g); color: #fff; font-size: 32px; line-height: 56px; animation: attpop .3s ease-out; }
+@keyframes attpop { from { transform: scale(.4); } to { transform: scale(1); } }
+@keyframes attfade { from { opacity: 0; } to { opacity: 1; } }

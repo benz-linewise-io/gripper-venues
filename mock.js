@@ -67,7 +67,8 @@
   const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
-  const attSess = [];
+  const attSess = JSON.parse(sessionStorage.getItem('mock_attSess') || '[]');   // survives the simulated app close (reload)
+  const attSave = () => sessionStorage.setItem('mock_attSess', JSON.stringify(attSess));
   const attUsers = [{ line_user_id: 'Ureq1', nickname: 'ต้น', display_name: 'Ton 🌱', status: 'requested' }, { line_user_id: 'Ureq2', nickname: 'ฝน', display_name: 'Fon', status: 'requested' }];
   const attOut = s => Object.assign({}, s);
   async function attMock(b) {
@@ -80,9 +81,9 @@
         const v = attVen.find(x => x.uuid === b.venueUuid);
         if (b.replaceSessionId) { const o = attSess.find(s => s.session_id === b.replaceSessionId); if (o) o.status = 'replaced'; }
         const s = { session_id: b.sessionId, employee_id: 'VN-TH-91', work_date: today, mode: attPractice || v.practice ? 'practice' : 'official', seq: 1, venue_uuid: v.uuid, venue_name: v.name, photo_time: b.photoTime, kit: b.kit, flags: [], status: 'open', eod: null };
-        attSess.unshift(s); return { ok: true, session: attOut(s) };
+        attSess.unshift(s); attSave(); return { ok: true, session: attOut(s) };
       }
-      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, flags: [] }; return { ok: true, session: attOut(s) }; }
+      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, flags: [] }; attSave(); return { ok: true, session: attOut(s) }; }
       case 'attLogError': return { ok: true };
       case 'attHistory': return { ok: true, sessions: attSess.map(attOut) };
       case 'attLeadData': {
@@ -101,7 +102,8 @@
     liff: {
       init: async () => { }, isLoggedIn: () => true, isInClient: () => inClient, login() { }, logout() { },
       getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: () => true,
-      sendMessages: async m => { (window.__posted = window.__posted || []).push(m[0].text); console.log('[mock] LINE post:\n' + m[0].text); }
+      sendMessages: async m => { (window.__posted = window.__posted || []).push(m[0].text); const p = JSON.parse(sessionStorage.getItem('mock_posted') || '[]'); p.push(m[0].text); sessionStorage.setItem('mock_posted', JSON.stringify(p)); console.log('[mock] LINE post:\n' + m[0].text); },
+      closeWindow: () => { sessionStorage.setItem('mock_closed', String(+(sessionStorage.getItem('mock_closed') || 0) + 1)); location.reload(); }
     },
     async api(b) {
       await delay(b.action === 'submitVenue' ? 900 : 250);   // saving is the slow call in real life

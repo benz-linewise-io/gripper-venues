@@ -246,10 +246,14 @@
     }
     const tk = LF().getIDToken(); S.sub = tk ? tokenSub(tk) : '';
     const cacheKey = 'gv_data_v1:' + S.sub, cached = ls.get(cacheKey, null);
-    const warm = !!(cached && cached.me && cached.me.status === 'active' && cached.venues && !qs.get('view') && !sessionStorage.getItem('gv_resume'));
+    let warm = !!(cached && cached.me && cached.me.status === 'active' && cached.venues && !qs.get('view') && !sessionStorage.getItem('gv_resume'));
     // Ask for sign-in check and venues at the same time; show the last map at once while they load.
     const bootP = api('bootstrap'), listP = warm ? api('listVenues') : null;
-    if (warm) { Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} }); S.view = S.project === 'grape' && attTab() ? 'work' : 'map'; renderShell(); render(); mark(S.view === 'work' ? 'open_work_cached' : 'open_map_cached'); }
+    if (warm) {
+      Object.assign(S, { me: cached.me, config: cached.config, venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog, sync: cached.sync || {} });
+      if (S.project === 'grape' && !attTab()) { warm = false; S.me = null; S.config = null; }   // Grape link: wait for the sign-in check instead of flashing the map
+      else { S.view = S.project === 'grape' ? 'work' : 'map'; renderShell(); render(); mark(S.view === 'work' ? 'open_work_cached' : 'open_map_cached'); }
+    }
     const b = await bootP;
     if (!b.ok) {
       if (b.code === 'reauth') return;
@@ -262,6 +266,7 @@
     }
     const sameAsCache = warm && JSON.stringify(b.me) === JSON.stringify(cached.me) && JSON.stringify(b.config) === JSON.stringify(cached.config);
     S.me = b.me; S.config = b.config; S.sync = b.sync || {};
+    if (S.me.status === 'active' && cached && cached.venues) ls.set(cacheKey, Object.assign({}, cached, { me: S.me, config: S.config }));
     if (S.me.status === 'active' && S.project !== 'all' && !S.me.projects.includes(S.project)) S.project = 'all';
     if (!sameAsCache) renderShell();
     if (S.me.status !== 'active') { bootScreens(); return; }
@@ -272,6 +277,7 @@
       if (resume.view === 'add') { S.view = 'add'; S.editTarget = resume.edit || null; }
       else if (resume.view === 'review' && (isRole('venue_approver') || isRole('user_approver'))) S.view = 'review';
       else if (resume.view === 'mine') S.view = 'mine';
+      else if (resume.view === 'work' && attTab()) S.view = 'work';
       else S.selected = resume.selected || null;
     }
     if (!sameAsCache || (S.view !== 'map' && !(warm && S.view === 'work'))) { renderShell(); render(); }   // the cached screen is already right: no redraw
@@ -1451,6 +1457,6 @@
   }
 
   // Small bridge for attend.js (Grape attendance). Read-only access to app state and helpers.
-  window.GV_APP = { S, api, t, errText, isRole, distM, ls, uuid, banner, renderTabs, version: CFG.CLIENT_VERSION || '' };
+  window.GV_APP = { S, api, t, errText, isRole, distM, ls, uuid, banner, renderTabs, canPost, liff: LF, version: CFG.CLIENT_VERSION || '' };
   boot();
 })();

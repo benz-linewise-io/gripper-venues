@@ -17,7 +17,8 @@ class Sheet {
   getMaxRows() { return Math.max(1000, this.cells.length); }
   getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr, nc) { if (this.maxCols && c + (nc || 1) - 1 > this.maxCols) throw new Error('The coordinates of the range are outside the dimensions of the sheet.'); return new Range(this, r, c, nr || 1, nc || 1); }
-  appendRow(vals) { op('appendRow'); const r = this.getLastRow() + 1; vals.forEach((v, i) => this._set(r, i + 1, v)); }
+  // Like real Sheets, appendRow turns date-looking text into a Date (setNumberFormat('@') does not stop it).
+  appendRow(vals) { op('appendRow'); const r = this.getLastRow() + 1; vals.forEach((v, i) => this._set(r, i + 1, typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(Date.parse(v + 'T00:00:00+07:00')) : v)); }
   _set(r, c, v) {
     const cell = this._cell(r, c);
     if (typeof v === 'string' && v.startsWith('=')) { cell.f = v; cell.v = 'calc'; }
