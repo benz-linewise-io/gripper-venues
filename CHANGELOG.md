@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — 2026-12-15 · fixes after the first phone test
+- Check-in and check-out: the button shows a spinner while sending. After the server confirms, the summary is posted to the LINE group (from the DC's own LINE) and the app closes by itself. No signal: it stays saved on the phone, the app stays open, and the post goes out when it sends.
+- Hours filmed is now picked as hours + minutes (two wheels, "รวม 6 ชม. 30 นาที"), also in the lead forms. No typing, no decimals.
+- Grape link no longer flashes the map before the check-in tab (stale cache, sign-in renewal).
+- Backend: dates read back from Sheets are compared as YYYY-MM-DD (Sheets turned them into dates, which broke "second venue" numbering and the lead's today board).
+
 ## 0.5.0 (frontend + backend) — 2026-12-15 · Grape attendance, Phase 1 (branch grape-attendance-phase1)
 - New tab **🕘 เข้างาน** for linked Grape DCs and Grape leads (new role `grape_lead`). The Grape link (`?p=grape`) opens on it.
 - **Check-in in 3 steps:** open → photo of the storefront in the app's own camera (no gallery) → confirm. The photo is stamped with name, kit, venue, time and GPS, shrunk on the phone (~30–200 KB). Start time = photo time.
