@@ -165,3 +165,20 @@ Without `LINE_MSG_TOKEN` nothing is sent and nothing else changes. Delivery fail
 
 ## Storefront photos
 Saved in a private Drive folder "Gripper Venues photos" (created on first upload, ID in Script Property `PHOTO_FOLDER_ID`). The app shows them only to signed-in staff who can see the venue. They are not written to the Leads master.
+
+
+## Grape attendance (0.5.0, Phase 1)
+Tab **🕘 เข้างาน**, shown to linked Grape DCs and Grape leads (role `grape_lead`). Spec: Project Grape › `claude/grape-attendance-eod-spec.md`.
+
+**Setup (test first):**
+1. Make a **copy** of the HR employee sheet (tab "All TH Employees"). Script Property `EMP_ID` = the copy's ID.
+2. Paste `apps-script/dist/Code.gs`, run `setupAttendance()`. It creates **Grape Attendance (restricted)** and sets `ATT_ID`. Share it only with Benz, Nene, Yu, Ann.
+3. Photos go to a private Drive folder "Grape Attendance photos (restricted)" (`ATT_PHOTO_FOLDER_ID`), owner-only. Practice photos are named `practice_*`; `attPrunePhotos()` deletes them after 7 days.
+4. Give leads the role **หัวหน้า Grape (เข้างาน)** in 📋 อนุมัติ › พนักงาน (admin only).
+5. Deploy a new version. The frontend shows the tab only when the backend reports the `attend` feature.
+
+**Settings tab (JSON values):** `projectStart`, `practiceDates`, `practiceForce`, `practiceVenues` (True Digital Park, start 09:00, 400 m), `kits` (GR01–GR20), `gpsRadiusM` 200, `branchPickM` 50, `gpsPoorAccM` 100, `clockSkewMin` 5, `offlineFlagMin` 15, `lateAllowMin` 1, `lateFlagMin` 15, break/OT values for Phase 2. Changes apply within 5 minutes; each record keeps the values it was saved with.
+
+**Venue start times:** Nene types them in Grape Attendance › **Work schedule** (`venue_uuid`, `work_start` HH:MM). Not written to the Leads master.
+
+**Known limits:** camera access inside LINE on iPhone depends on the LINE app/iOS version (help screen + lead manual entry if blocked). The outbox only sends while the app is open. Practice and official use the same screens; the server decides which is which.

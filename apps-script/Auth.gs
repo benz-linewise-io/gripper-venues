@@ -4,7 +4,7 @@
  * Tokens are never stored: only a SHA-256 hash is used as a short-lived cache key.
  */
 
-var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin' };
+var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin', GRAPE_LEAD: 'grape_lead' };
 
 function sha256_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
@@ -29,6 +29,11 @@ function verifyIdToken_(idToken) {
   var ttl = Math.min(1800, j.exp - nowS - 30);
   if (ttl > 30) cache.put(key, JSON.stringify(who), ttl);
   return who;
+}
+
+/** LINE user ID for a token already verified in this cache window ('' otherwise). Used only for error logs. */
+function tokenSubCached_(idToken) {
+  try { var hit = CacheService.getScriptCache().get('tok_' + sha256_(String(idToken || ''))); return hit ? JSON.parse(hit).sub : ''; } catch (e) { return ''; }
 }
 
 /** Load the registry row (short cache so revocation applies within 30 s; app-side changes flush it at once). */

@@ -15,6 +15,7 @@ class Sheet {
   getMaxColumns() { return this.maxCols || Math.max(26, this.getLastColumn()); }
   insertColumnsAfter(c, n) { this.maxCols = this.getMaxColumns() + n; }
   getMaxRows() { return Math.max(1000, this.cells.length); }
+  getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr, nc) { if (this.maxCols && c + (nc || 1) - 1 > this.maxCols) throw new Error('The coordinates of the range are outside the dimensions of the sheet.'); return new Range(this, r, c, nr || 1, nc || 1); }
   appendRow(vals) { op('appendRow'); const r = this.getLastRow() + 1; vals.forEach((v, i) => this._set(r, i + 1, v)); }
   _set(r, c, v) {
@@ -54,6 +55,7 @@ class Range {
 class Book {
   constructor(id, name) { this.id = id; this.name = name; this.sheets = [new Sheet('Sheet1')]; }
   getId() { return this.id; }
+  getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
   getSheetByName(n) { op('getSheetByName'); return this.sheets.find(s => s.name === n) || null; }
   insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; }
   getSheets() { op('getSheets'); return this.sheets; }
