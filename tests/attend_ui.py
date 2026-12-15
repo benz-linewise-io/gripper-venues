@@ -75,7 +75,7 @@ with sync_playwright() as p:
         check('ส่งแล้ว' in pg.inner_text('#attDone'), f'{tag}: "sent" confirmation before closing')
         pg.wait_for_selector('#attEodBtn', timeout=8000); pg.wait_for_timeout(600)   # mock close = reload
         posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
-        check(len(posted) >= 1 and 'เข้างาน' in posted[-1] and 'ร่วมแสงศิลป์ 1' in posted[-1], f'{tag}: check-in posted to the group: {posted[-1][:60] if posted else ""!r}')
+        check(len(posted) >= 1 and 'เข้างาน' in posted[-1] and 'ร่วมแสงศิลป์ 1' in posted[-1] and '[image https://lh3' in posted[-1], f'{tag}: check-in posted to the group: {posted[-1][:60] if posted else ""!r}')
         check(pg.evaluate("+(sessionStorage.getItem('mock_closed') || 0)") >= 1, f'{tag}: app closed after check-in')
         check('ร่วมแสงศิลป์ 1' in pg.inner_text('.att-open'), f'{tag}: open session shown')
         check(pg.locator('.att-open .stchip.bad').count() == 0, f'{tag}: sent without error')
@@ -152,6 +152,15 @@ with sync_playwright() as p:
     pg.click('#mGo'); pg.wait_for_timeout(150)
     check(pg.locator('#mWhy.err').count() == 1, 'lead manual: reason required')
     full = os.path.join(OUT, 'lead_full.png'); pg.screenshot(path=full, full_page=True)
+    c.close()
+
+    # ---- tapping the check-in tab while the app is still loading: it must stay there ----
+    c = ctx(b, 390, 844)
+    pg, _ = open_(c, 'mock=1&as=admin&p=all&tour=0'); pg.wait_for_selector('#list', timeout=8000); pg.wait_for_timeout(1500)
+    pg2, _ = open_(c, 'mock=1&as=admin&p=all&tour=0')
+    pg2.wait_for_selector('#tabsMob a[data-v=work]', timeout=8000); pg2.click('#tabsMob a[data-v=work]')
+    pg2.wait_for_timeout(3000)
+    check(pg2.locator('#tabsMob a[data-v=work].on').count() == 1 and pg2.locator('#map').count() == 0, 'tab tapped during loading stays (no jump back to the map)')
     c.close()
 
     # ---- Guava link: no attendance tab for plain staff ----

@@ -87,9 +87,11 @@
     else { btn.disabled = false; btn.classList.remove('att-busy'); if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
   }
   /** Post a summary to the LINE chat the app was opened from (as the DC), then close the app. Only after the server confirmed. */
-  async function postAndClose(text) {
+  async function postAndClose(text, photoUrl) {
     let posted = false;
-    if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages([{ type: 'text', text: text.slice(0, 4900) }]), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
+    const msgs = [{ type: 'text', text: text.slice(0, 4900) }];
+    if (photoUrl) msgs.push({ type: 'image', originalContentUrl: photoUrl, previewImageUrl: photoUrl + '=w480' });
+    if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages(msgs).catch(e => photoUrl ? APP().liff().sendMessages(msgs.slice(0, 1)) : Promise.reject(e)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
     let inClient = false; try { inClient = APP().liff().isInClient(); } catch (e) { }
     showDone(inClient ? t('sentClose') : t('sentOk'));
     if (inClient) setTimeout(() => { try { APP().liff().closeWindow(); } catch (e) { render(); } }, 1100);
@@ -114,7 +116,7 @@
   async function submit(kind, body, btn, sheetErr, msg) {
     busyBtn(btn, true);
     const res = await Promise.race([enqueue(kind, body, msg), new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
-    if (res.ok) { closeSheet(); await postAndClose(msg); return; }
+    if (res.ok) { closeSheet(); await postAndClose(msg, kind === 'checkin' && res.session && res.session.photo_url); return; }
     if (res.final) { busyBtn(btn, false); if (sheetErr) { sheetErr.textContent = res.err || t('stFailed'); sheetErr.classList.remove('hide'); } return; }
     setState(body.submissionId, { post: msg });   // posts to the group when it finally sends (app open)
     closeSheet(); render(); APP().banner('💾 ' + t('pendingSaved'), 'warn');
@@ -125,7 +127,7 @@
     const c = ls.get(dataKey(), null);
     if (c && !A.data) A.data = c;
     const r = await APP().api('attBootstrap', {});
-    if (r.ok) { A.data = r; ls.set(dataKey(), r); if (!A.kit && r.dc) A.kit = r.dc.kit || ''; }
+    if (r.ok) { A.data = r; ls.set(dataKey(), r); if (!A.kit && r.dc) A.kit = r.dc.kit || ''; if (r.dc && APP().S.me && !APP().S.me.grape_dc) { APP().S.me.grape_dc = true; APP().renderTabs(); } }
     else if (!quiet && !A.data) A.err = APP().errText(r);
     return r;
   }

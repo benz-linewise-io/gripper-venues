@@ -164,6 +164,7 @@
   function renderSync() { const n = $('syncNote'); if (!n) return; const s = syncText(); n.textContent = s.txt; n.className = 'sync' + (s.stale ? ' stale' : ''); }
   function go(view) {
     if (view === 'add' && feat('ping') && Date.now() - (S.lastPing || 0) > 4 * 60000) { S.lastPing = Date.now(); api('ping'); }   // warm the server before saving
+    S.userNav = true;   // boot / refresh must not move the user off the tab they picked
     S.view = view; if (view !== 'map') S.selected = null; else S.editTarget = null;
     if (view === 'add' && !S.editTarget) S.edit = S.edit && !S.edit.venueUuid ? S.edit : null;
     renderShell(); render(); $('main').scrollTop = 0;
@@ -171,9 +172,9 @@
   function render() {
     banner('');
     $('main').classList.toggle('mapmode', S.view === 'map');
-    if (S.view !== 'map' && S.map) { S.map.remove(); S.map = null; S.layer = null; }
+    if (S.view !== 'map' && S.map) { try { S.map.stop(); S.map.off(); S.map.remove(); } catch (e) { } S.map = null; S.layer = null; }   // stop pan/zoom animations first (leaving mid-animation threw _leaflet_pos)
     if (S.view !== 'work' && window.GV_ATTEND) window.GV_ATTEND.leave();
-    if (S.view === 'work') { if (attTab()) { window.GV_ATTEND.render(); return; } S.view = 'map'; }
+    if (S.view === 'work') { if (attTab() || !S.me) { window.GV_ATTEND && S.me ? window.GV_ATTEND.render() : null; return; } S.view = 'map'; }
     if (S.view === 'map') renderMap(); else if (S.view === 'add') renderForm(); else if (S.view === 'review') renderReview(); else if (S.view === 'mine') renderMine();
   }
 
@@ -271,7 +272,7 @@
     if (!sameAsCache) renderShell();
     if (S.me.status !== 'active') { bootScreens(); return; }
     if (cached && cached.venues) Object.assign(S, { venues: cached.venues, tasks: cached.tasks, catalog: cached.catalog });
-    S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : qs.get('view') === 'mine' ? 'mine' : (S.project === 'grape' && attTab()) || qs.get('view') === 'work' ? 'work' : 'map';
+    if (!S.userNav || (S.view === 'work' && !attTab())) S.view = qs.get('view') === 'review' && (isRole('venue_approver') || isRole('user_approver')) ? 'review' : qs.get('view') === 'mine' ? 'mine' : (S.project === 'grape' && attTab()) || qs.get('view') === 'work' ? 'work' : 'map';
     let resume = null; try { resume = JSON.parse(sessionStorage.getItem('gv_resume') || 'null'); sessionStorage.removeItem('gv_resume'); if (tokenExpMs(LF().getIDToken()) > Date.now() + 10 * 60000) sessionStorage.removeItem('gv_reauth'); } catch (e) { }
     if (resume && Date.now() - resume.at < 10 * 60000) {   // back from a sign-in renewal: same screen, typed data restored from the draft
       if (resume.view === 'add') { S.view = 'add'; S.editTarget = resume.edit || null; }
@@ -487,10 +488,10 @@
     if (S.pos) L.marker([S.pos.lat, S.pos.lng], { icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div class="vpin me" style="width:18px;height:18px;border-width:3px"></div>' }), zIndexOffset: 2000 }).addTo(S.layer);
     if (fit) {
       try {
-        if (pts.length > 1) S.map.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
-        else if (pts.length === 1) S.map.setView(pts[0], 15);
-        else if (S.filters.region && REGION_CENTER[S.filters.region]) { const c = REGION_CENTER[S.filters.region]; S.map.setView([c[0], c[1]], c[2]); }
-        else if (S.pos) S.map.setView([S.pos.lat, S.pos.lng], 13);
+        if (pts.length > 1) S.map.fitBounds(pts, { padding: [24, 24], maxZoom: 15, animate: false });
+        else if (pts.length === 1) S.map.setView(pts[0], 15, { animate: false });
+        else if (S.filters.region && REGION_CENTER[S.filters.region]) { const c = REGION_CENTER[S.filters.region]; S.map.setView([c[0], c[1]], c[2], { animate: false }); }
+        else if (S.pos) S.map.setView([S.pos.lat, S.pos.lng], 13, { animate: false });
       } catch (e) { }
     }
     setTimeout(() => S.map && S.map.invalidateSize(), 60);
