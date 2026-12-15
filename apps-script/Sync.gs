@@ -23,6 +23,7 @@ function syncJob() {
     health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
   } catch (e2) { }
   listEnd_();
+  try { if (attOn_()) attFillSchedule_(true); } catch (e4) { console.warn('schedule fill skipped: ' + e4.message); }
   try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
 }
 

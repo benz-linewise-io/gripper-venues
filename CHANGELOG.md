@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 (server) — 2026-12-15
+- Work schedule stays current on its own: the 15-minute `syncJob` adds new Grape venues, fills a missing venue_id and refreshes venue names. It writes cell by cell and never touches `work_start`. (Before: only when a lead opened the lead tab.)
+- `work_start` also accepts a Sheets time value, as a safety net. The sheet column is plain text with a 15-minute dropdown (05:00–22:00), strict.
+
 ## 0.5.3 (frontend) — 2026-12-15
 - LINE's in-app browser kept old copies of the app files after an update, so phones could run a mix of old and new code (map first, tab jumping back). `index.html` now reads `version.json` (never cached) and loads every app file with `?v=<version>`. **Release step:** bump `version.json` together with `CLIENT_VERSION`.
 - Fix: nothing was ever auto-posted to LINE. `canPost()` asked `liff.isApiAvailable('sendMessages')`, which LIFF does not support and answers false. Now: LIFF browser + opened from a chat (group / room / 1:1). This also turns on the venue form's automatic group post. If the app was not opened from a chat, ATT/Errors logs `client:post_skip` with the context type.
