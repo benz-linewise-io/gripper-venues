@@ -151,6 +151,8 @@ t('official check-in: snapshot of start time + policy, flags clean, kit, distanc
   assert.strictEqual(JSON.stringify(r.session.flags), '[]');
   const row = S().find(s => s.session_id === r.session.session_id);
   assert.strictEqual(row.venue_start, '09:00');
+  assert.ok(/^https:\/\/lh3\.googleusercontent\.com\/d\//.test(r.session.photo_url), 'public photo link for the LINE post');
+  assert.strictEqual(env.DriveApp.files[row.photo_id].sharing, 'ANYONE_WITH_LINK:VIEW');
   assert.strictEqual(JSON.parse(row.policy_json).lateAllowMin, 1);
   assert.ok(row.photo_id && row.server_time && row.original_photo_time);
   open1 = r.session;

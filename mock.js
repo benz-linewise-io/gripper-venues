@@ -81,7 +81,7 @@
         const v = attVen.find(x => x.uuid === b.venueUuid);
         if (b.replaceSessionId) { const o = attSess.find(s => s.session_id === b.replaceSessionId); if (o) o.status = 'replaced'; }
         const s = { session_id: b.sessionId, employee_id: 'VN-TH-91', work_date: today, mode: attPractice || v.practice ? 'practice' : 'official', seq: 1, venue_uuid: v.uuid, venue_name: v.name, photo_time: b.photoTime, kit: b.kit, flags: [], status: 'open', eod: null };
-        attSess.unshift(s); attSave(); return { ok: true, session: attOut(s) };
+        attSess.unshift(s); attSave(); return { ok: true, session: Object.assign(attOut(s), { photo_url: 'https://lh3.googleusercontent.com/d/demo-photo' }) };
       }
       case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, flags: [] }; attSave(); return { ok: true, session: attOut(s) }; }
       case 'attLogError': return { ok: true };
@@ -101,8 +101,8 @@
     _venues: venues,   // test hook
     liff: {
       init: async () => { }, isLoggedIn: () => true, isInClient: () => inClient, login() { }, logout() { },
-      getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: () => true,
-      sendMessages: async m => { (window.__posted = window.__posted || []).push(m[0].text); const p = JSON.parse(sessionStorage.getItem('mock_posted') || '[]'); p.push(m[0].text); sessionStorage.setItem('mock_posted', JSON.stringify(p)); console.log('[mock] LINE post:\n' + m[0].text); },
+      getIDToken: () => token, getContext: () => (inClient ? { type: 'group' } : { type: 'external' }), isApiAvailable: n => ['shareTargetPicker', 'multipleLiffTransition', 'scanCodeV2'].includes(n),
+      sendMessages: async m => { (window.__posted = window.__posted || []).push(m[0].text); const p = JSON.parse(sessionStorage.getItem('mock_posted') || '[]'); p.push(m.map(x => x.type === 'image' ? '[image ' + x.originalContentUrl + ']' : x.text).join('\n')); sessionStorage.setItem('mock_posted', JSON.stringify(p)); console.log('[mock] LINE post:\n' + m[0].text); },
       closeWindow: () => { sessionStorage.setItem('mock_closed', String(+(sessionStorage.getItem('mock_closed') || 0) + 1)); location.reload(); }
     },
     async api(b) {

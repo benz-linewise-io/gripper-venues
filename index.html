@@ -6,7 +6,11 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Gripper Venues</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="app.css">
+<!-- Fresh code on every open: LINE's in-app browser keeps old files for a while, so app files are loaded with the current version number. -->
+<script>
+  window.GV_VER = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => j.v).catch(() => String(Date.now()));
+  window.GV_VER.then(v => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'app.css?v=' + encodeURIComponent(v); document.head.appendChild(l); });
+</script>
 </head>
 <body>
 <div class="bar" id="bar">
@@ -21,10 +25,10 @@
 <div class="navbar hide" id="navbar"><nav class="tabs mob" id="tabsMob"></nav></div>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="config.js"></script>
-<script src="i18n.js"></script>
-<script src="mock.js"></script>
-<script src="attend.js"></script>
-<script src="app.js"></script>
+<script>
+  window.GV_VER.then(v => ['config.js', 'i18n.js', 'mock.js', 'attend.js', 'app.js'].forEach(f => {
+    const s = document.createElement('script'); s.src = f + '?v=' + encodeURIComponent(v); s.async = false; document.body.appendChild(s);
+  }));
+</script>
 </body>
 </html>

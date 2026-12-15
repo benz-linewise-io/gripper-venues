@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.5.1';
+var APP_VERSION = '0.5.2';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2034,7 +2034,8 @@ var ATT_DEFAULTS = {
   gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, clockSkewMin: 5, offlineFlagMin: 15,
   lateAllowMin: 1, lateFlagMin: 15, breakAfterH: 5, breakH: 1, normalH: 8,
   maxFilmedHours: 16, maxSdCards: 30, restDays: [0],   // 0 = Sunday
-  employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7
+  employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7,
+  photoLinkPublic: true   // check-in photo viewable by link so the LINE group post can show it
 };
 
 var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
@@ -2208,11 +2209,15 @@ function savePhoto_(subId, data, me, practice) {
   var props = PropertiesService.getScriptProperties(), fid = props.getProperty('ATT_PHOTO_FOLDER_ID');
   if (!fid) { fid = DriveApp.createFolder('Grape Attendance photos (restricted)').getId(); props.setProperty('ATT_PHOTO_FOLDER_ID', fid); }
   var folder = DriveApp.getFolderById(fid), name = (practice ? 'practice_' : '') + subId + '.jpg';
-  var it = folder.getFilesByName(name);
-  if (it.hasNext()) return it.next().getId();
-  var f = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
-  f.setDescription('Grape check-in · ' + (me.nickname || me.sub));
-  return f.getId();
+  var it = folder.getFilesByName(name), f;
+  if (it.hasNext()) f = it.next();
+  else { f = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name)); f.setDescription('Grape check-in · ' + (me.nickname || me.sub)); }
+  var pub = false;
+  if (attCfg_().photoLinkPublic !== false) {
+    try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); pub = true; }
+    catch (e) { attError_('photoShare', me, 'share_blocked', e.message); }   // e.g. Workspace policy blocks public links: post goes out without the picture
+  }
+  return { id: f.getId(), pub: pub };
 }
 function checkUuid_(v, what) { if (!/^[0-9a-f-]{36}$/i.test(String(v || ''))) throw new AppError('bad_request', what + ' must be a UUID'); return String(v).toLowerCase(); }
 
@@ -2244,7 +2249,7 @@ function attCheckIn_(b) {
   var dayMs = f.flags.indexOf('clock_skew') >= 0 ? serverMs : photoMs, workDate = ATT.bkkDate(dayMs);
   var mode = ATT.isPractice(cfg, workDate, v.id) || v.practice ? ATT_MODES.PRACTICE : ATT_MODES.OFFICIAL;
   if (!v.start) f.flags.push('no_start_time');
-  var photoId = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE);   // outside the lock; retry-safe (named by submissionId)
+  var photo = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE), photoId = photo.id;   // outside the lock; retry-safe (named by submissionId)
   return withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var S = attTbl_('Sessions');
@@ -2280,6 +2285,7 @@ function attCheckIn_(b) {
       attAudit_(me.sub, 'session.replace', 'session', replaces.session_id, { venue: replaces.venue_name, photo_time: replaces.photo_time, kit: replaces.kit }, { session_id: sessionId, venue: v.name, kit: kit }, 'DC replaced own open check-in');
     }
     var out = { ok: true, session: sessOut_(rec, null) };
+    if (photo.pub) out.session.photo_url = 'https://lh3.googleusercontent.com/d/' + photoId;
     idemPut_(b.submissionId, me.sub, 'attCheckIn', out);
     return out;
   });

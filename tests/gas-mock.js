@@ -90,11 +90,11 @@ function makeEnv(opts) {
       const files = {}, folders = {}; let fid = 1;
       const mkFolder = name => { const id = 'fold' + fid++; const f = { id, name, getId: () => id,
         getFilesByName: n => { const hit = Object.values(files).filter(x => x.parent === id && x.name === n); return { hasNext: () => hit.length > 0, next: () => hit.shift() }; },
-        createFile: blob => { const fileId = 'file' + fid++; const file = { id: fileId, name: blob.name, parent: id, bytes: blob.bytes, getId: () => fileId, setDescription() { },
+        createFile: blob => { const fileId = 'file' + fid++; const file = { id: fileId, name: blob.name, parent: id, bytes: blob.bytes, getId: () => fileId, setDescription() { }, setSharing(a, p) { file.sharing = a + ':' + p; },
           getBlob: () => ({ getBytes: () => file.bytes }), getParents: () => { const p = [folders[id]]; return { hasNext: () => p.length > 0, next: () => p.shift() }; } };
           files[fileId] = file; return file; } };
         folders[id] = f; return f; };
-      return { files, createFolder: mkFolder, getFolderById: id => { if (!folders[id]) throw new Error('no folder'); return folders[id]; },
+      return { files, Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' }, createFolder: mkFolder, getFolderById: id => { if (!folders[id]) throw new Error('no folder'); return folders[id]; },
         getFileById: id => { if (!files[id]) throw new Error('no file'); return files[id]; } };
     })(),
     UrlFetchApp: {
