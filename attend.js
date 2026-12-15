@@ -9,7 +9,7 @@
   const T = {
     th: {
       tab: 'เข้างาน', title: 'เข้างาน / เลิกงาน', practiceBanner: '🧪 โหมดฝึกใช้งาน · ข้อมูลวันนี้ไม่นับเป็นการทำงานจริง ลองได้หลายครั้ง',
-      notLinked: 'ยังเชื่อมบัญชีไม่เสร็จ', notLinkedBody: n => `บัญชี LINE "${n}" ยังไม่ได้เชื่อมกับรายชื่อพนักงาน กรุณาแจ้งหัวหน้า (พี่เน่ / พี่ยู) แล้วกด "ตรวจสอบอีกครั้ง"`,
+      notLinked: 'ยังเชื่อมบัญชีไม่เสร็จ', notLinkedBody: n => `บัญชี LINE "${n}" ยังไม่ได้เชื่อมกับรายชื่อพนักงาน กรุณาแจ้งหัวหน้า แล้วกด "ตรวจสอบอีกครั้ง"`,
       checkAgain: 'ตรวจสอบอีกครั้ง', noConsent: 'ยังไม่ได้บันทึกใบยินยอม กรุณาแจ้งหัวหน้า', hello: n => `สวัสดี ${n}`,
       venue: 'สถานที่', change: 'เปลี่ยน', pickVenue: 'เลือกสถานที่', nearest: 'ใกล้ที่สุด', gpsWait: 'กำลังหาตำแหน่ง…', gpsOk: (m, a) => `ห่าง ${m} ม. · GPS ±${a} ม.`, gpsNoVenue: a => `GPS ±${a} ม.`,
       gpsOff: 'เปิดตำแหน่ง (GPS) ไม่ได้ · ยังเช็คอินได้ แต่หัวหน้าจะตรวจสอบภายหลัง', twoNear: 'มี 2 สถานที่อยู่ใกล้กัน กรุณาเลือกให้ถูกสาขา',
@@ -31,7 +31,7 @@
     },
     en: {
       tab: 'Check in', title: 'Check in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
-      notLinked: 'Account not linked yet', notLinkedBody: n => `LINE account "${n}" is not linked to the staff list yet. Ask your lead (Nene / Yu), then tap "Check again".`,
+      notLinked: 'Account not linked yet', notLinkedBody: n => `LINE account "${n}" is not linked to the staff list yet. Ask your lead, then tap "Check again".`,
       checkAgain: 'Check again', noConsent: 'Consent form not recorded yet. Ask your lead.', hello: n => `Hi ${n}`,
       venue: 'Venue', change: 'Change', pickVenue: 'Pick a venue', nearest: 'nearest', gpsWait: 'Finding your location…', gpsOk: (m, a) => `${m} m away · GPS ±${a} m`, gpsNoVenue: a => `GPS ±${a} m`,
       gpsOff: 'Location (GPS) is off · you can still check in, your lead will review it', twoNear: 'Two venues are close together. Pick the right branch.',
@@ -320,7 +320,11 @@
   function enqueue(kind, body) {
     const it = { id: body.submissionId, kind, body, state: 'pending', tries: 0, at: Date.now() };
     const l = outbox(); l.push(it);
-    if (!obSet(l)) { const slim = l.map(x => x.kind === 'checkin' && x !== it ? Object.assign({}, x) : x); obSet(slim); }
+    if (!obSet(l)) {   // phone storage full: keep it in memory and send now; tell the DC not to close the app
+      A.mem = (A.mem || []).concat([it]);
+      APP().banner(t('stSending') + ' · ' + (APP().S.lang === 'th' ? 'พื้นที่ในเครื่องเต็ม กรุณาอย่าปิดแอปจนกว่าจะส่งเสร็จ' : 'Phone storage is full. Keep the app open until it is sent.'), 'warn');
+      sendMem(); return;
+    }
     APP().banner('💾 ' + t('stSaved'), 'ok'); setTimeout(() => APP().banner(''), 1500);
     APP().renderTabs();
     flush();
@@ -355,6 +359,14 @@
         break;
       }
     } finally { A.flushing = false; try { APP().renderTabs(); } catch (e) { } if (APP().S.view === 'work') renderSoft(); }
+  }
+  async function sendMem() {
+    while (A.mem && A.mem.length) {
+      const it = A.mem[0], r = await APP().api(it.kind === 'checkin' ? 'attCheckIn' : 'attEod', Object.assign({}, it.body, { sentTime: new Date().toISOString(), clientVersion: APP().version }));
+      if (r.ok) { A.mem.shift(); if (A.data) { A.data.sessions = (A.data.sessions || []).filter(s => s.session_id !== r.session.session_id); A.data.sessions.unshift(r.session); } APP().banner('✅ ' + t('stSent'), 'ok'); render(); continue; }
+      if (FINAL.includes(r.code)) { A.mem.shift(); alert(APP().errText(r)); continue; }
+      await new Promise(res => setTimeout(res, 5000));
+    }
   }
   function setState(id, patch) { obSet(outbox().map(x => x.id === id ? Object.assign(x, patch) : x)); }
   /** Redraw without losing an open sheet or the camera. */
