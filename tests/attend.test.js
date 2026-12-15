@@ -91,6 +91,14 @@ t('roles: only grape_lead/admin get lead data; requested DC cannot call attendan
   assert.ok(W.some(r => r.venue_uuid === 'ven-2') && W.some(r => r.venue_uuid === 'ven-nogps'), 'Work schedule pre-filled with every Grape venue');
   assert.strictEqual(W.filter(r => r.venue_uuid === 'ven-1').length, 1, 'no duplicate rows');
   assert.ok(!W.some(r => r.venue_uuid === 'ven-guava' || r.venue_uuid === 'PRAC-TDP'), 'no Guava-only or practice venues');
+  // sync refresh: a renamed venue updates its name, work_start untouched, no duplicates
+  const r1 = W.find(r => r.venue_uuid === 'ven-1'); const T = new ctx.Tbl('ATT', 'Work schedule');
+  T.sh.getRange(r1._row, T.cols.indexOf('venue_name') + 1).setValue('old name'); T._rows = null;
+  ctx.attFillSchedule_(true);
+  const W2 = new ctx.Tbl('ATT', 'Work schedule').all(), r2 = W2.filter(r => r.venue_uuid === 'ven-1');
+  assert.strictEqual(r2.length, 1, 'still one row after sync');
+  assert.notStrictEqual(r2[0].venue_name, 'old name', 'venue name refreshed on sync');
+  assert.strictEqual(String(r2[0].work_start), '9.00', 'work_start never overwritten');
 });
 
 t('link requires consent; linking activates the account with grape; one LINE account per DC', () => {
@@ -323,7 +331,7 @@ t('pure helpers: dates, times, practice rules', () => {
   assert.strictEqual(A.hrDate('16 Dec 2026'), '2026-12-16');
   assert.strictEqual(A.hrDate('2026-12-17'), '2026-12-17');
   assert.strictEqual(A.hrDate(''), '');
-  assert.strictEqual(A.normTime('9.00'), '09:00'); assert.strictEqual(A.normTime('25:00'), ''); assert.strictEqual(A.normTime('8:30 น.'), '08:30');
+  assert.strictEqual(A.normTime('9.00'), '09:00'); assert.strictEqual(A.normTime('25:00'), ''); assert.strictEqual(A.normTime('8:30 น.'), '08:30'); assert.strictEqual(A.normTime(new Date(1899, 11, 30, 9, 15)), '09:15'); assert.strictEqual(A.normTime(0.375), '09:00');
   const cfg = { projectStart: '2026-12-17', practiceDates: ['2026-12-16'], practiceVenues: [{ id: 'PRAC-TDP' }], practiceForce: false };
   assert.strictEqual(A.isPractice(cfg, '2026-12-16', 'BKK-1'), true);
   assert.strictEqual(A.isPractice(cfg, '2026-12-15', 'BKK-1'), true);
