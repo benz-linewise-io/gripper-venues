@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8 — 2026-12-16
+- EOD: filmed hours more than the time on site (check-in → EOD) plus 15 minutes (Settings `filmedLeewayMin`) → flag `filmed_over_span`. Still saved; it shows as ต้องตรวจ for leads.
+- Second check-in of the day: if the DC already finished a venue today, a prompt asks before the camera opens, with stronger wording for the same venue.
+
 ## 0.5.7 — 2026-12-16 (server only)
 - The Grape DC list skips managers (HR Team = Management; Settings `skipTeams`). Rows that are no longer Grape, were never linked and have no attendance are removed on the next HR sync. The TEST row is hidden from the lead screen unless it's linked.
 

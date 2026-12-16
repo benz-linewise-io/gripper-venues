@@ -27,6 +27,7 @@
       board: 'สถานะวันนี้', notIn: 'ยังไม่เข้างาน', done: 'เลิกงานแล้ว', closeFor: 'ปิดงานแทน', requests: 'คำขอเชื่อมบัญชี', noReq: 'ไม่มีคำขอ',
       pickDc: 'เลือกชื่อพนักงาน', consent: 'ได้รับใบยินยอมแล้ว', link: 'เชื่อมบัญชี', dcs: 'รายชื่อ DC (Grape)', linked: 'เชื่อมแล้ว', unlinked: 'ยังไม่เชื่อม', unlink: 'ยกเลิกการเชื่อม',
       unlinkQ: n => `ยกเลิกการเชื่อมบัญชี LINE ของ ${n}?`, saved: 'บันทึกแล้ว', manual: 'บันทึกแทน (กล้อง/GPS/มือถือมีปัญหา)', start: 'เวลาเข้างาน', end: 'เวลาเลิกงาน (ถ้ามี)',
+      againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
       reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ'
     },
     en: {
@@ -48,6 +49,7 @@
       board: 'Today', notIn: 'Not checked in', done: 'Finished', closeFor: 'Close for them', requests: 'Link requests', noReq: 'No requests',
       pickDc: 'Pick the staff name', consent: 'Consent form received', link: 'Link account', dcs: 'Grape DCs', linked: 'linked', unlinked: 'not linked', unlink: 'Unlink',
       unlinkQ: n => `Unlink ${n}'s LINE account?`, saved: 'Saved', manual: 'Enter for a DC (camera / GPS / phone problem)', start: 'Start time', end: 'End time (optional)',
+      againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
       reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review'
     }
   };
@@ -222,7 +224,19 @@
     box.innerHTML = html;
     bindOb();
     if (op) { $('attEodBtn').onclick = () => openEod(op); $('attFix').onclick = () => { A.fixing = op; A.venuePick = ''; openFix(); }; }
-    else { drawLoc(); $('attShoot').onclick = () => startCamera(); }
+    else { drawLoc(); $('attShoot').onclick = () => confirmAgain(); }
+  }
+  // Already finished a venue today? Ask before opening the camera (stronger wording for the same venue).
+  function confirmAgain() {
+    const today = bkkDate(Date.now()), v = chosenVenue();
+    const done = merged().filter(s => s.work_date === today && s.status === 'closed' && s.eod).sort((a, b) => String(b.eod.submit_time).localeCompare(String(a.eod.submit_time)));
+    if (!done.length) return startCamera();
+    const last = done[0], same = v && done.some(s => s.venue_uuid === v.uuid);
+    sheet(`<h3>${esc(t('againTitle'))}</h3><p>${esc(t('againBody', last.venue_name, hm(last.eod.submit_time)))}</p>
+      <p class="${same ? 'warnbox' : 'muted'}">${esc(same ? t('againSame', v.name) : t('againNew'))}</p>
+      <div class="actions"><button class="btn" id="agX">${esc(t('cancel'))}</button><button class="btn primary" id="agGo">${esc(t('againGo'))}</button></div>`);
+    $('agX').onclick = closeSheet;
+    $('agGo').onclick = () => { closeSheet(); startCamera(); };
   }
 
   function drawLoc() {
