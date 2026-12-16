@@ -91,6 +91,11 @@ with sync_playwright() as p:
         pg.click('#eGo'); pg.wait_for_selector('#attDone', timeout=8000); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
         posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
         check(len(posted) >= 2 and 'เลิกงาน' in posted[-1] and '6 ชม. 30 นาที' in posted[-1] and 'สายกล้องหลวม' in posted[-1], f'{tag}: EOD posted to the group')
+        last = posted[-1] if posted else ''
+        check('ธ.ค.' in last or '256' in last, f'{tag}: EOD message has the date')
+        check('GRA-TH' in last and 'Ref:' in last, f'{tag}: EOD message has DC ID and Ref')
+        check('⚠️ ต้องตรวจ' in last and 'มากกว่าเวลาที่อยู่หน้างาน' in last, f'{tag}: EOD message warns filmed hours > time on site')
+        check('อุปกรณ์ชำรุด' in last, f'{tag}: EOD message warns kit damaged')
         check(pg.locator('#attShoot').count() == 1, f'{tag}: after EOD, ready for the next venue')
         pg.click('#attShoot'); pg.wait_for_selector('#agGo', timeout=3000)
         check('เลิกงานที่' in pg.inner_text('#attSheet'), f'{tag}: second check-in asks first (already finished a venue today)')

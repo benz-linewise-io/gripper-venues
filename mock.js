@@ -84,7 +84,7 @@
         const s = { session_id: b.sessionId, employee_id: 'VN-TH-91', work_date: today, mode: attPractice || v.practice ? 'practice' : 'official', seq: 1, venue_uuid: v.uuid, venue_name: v.name, photo_time: b.photoTime, kit: b.kit, flags: [], status: 'open', eod: null };
         attSess.unshift(s); attSave(); return { ok: true, session: Object.assign(attOut(s), { photo_url: 'https://lh3.googleusercontent.com/d/demo-photo' }) };
       }
-      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, flags: [] }; attSave(); return { ok: true, session: attOut(s) }; }
+      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, distance_m: 40, flags: b.filmedHours * 3600e3 > Date.parse(b.submitTime) - Date.parse(s.photo_time) + 900e3 ? ['filmed_over_span'] : [] }; attSave(); return { ok: true, session: attOut(s) }; }
       case 'attLogError': return { ok: true };
       case 'attHistory': return { ok: true, sessions: attSess.map(attOut) };
       case 'attLeadData': {

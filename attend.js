@@ -104,26 +104,57 @@
     return posted;
   }
   function showDone(msg) { const d = document.createElement('div'); d.id = 'attDone'; d.className = 'att-done'; d.innerHTML = `<div class="att-donebox"><div class="att-check">✓</div><div>${esc(msg)}</div></div>`; document.body.appendChild(d); }
-  function msgCheckIn(body, v) {
-    const L = [`🟢 ${t('msgIn')} · ${A.data.dc.name}`, `📍 ${v.name}`, `🕘 ${hm(body.photoTime)} · ${body.kit}`];
-    if (v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200)) L.push('⚠️ ' + t('msgFar', v.dist));
-    if (practiceNow(v)) L.push('🧪 ' + t('msgPractice'));
+  // ---------------- group messages (always Thai; same structure as Orange). srv = the server's saved record (null while queued offline) ----------------
+  const thDate = iso => new Date(iso).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Bangkok' });
+  const thDist = m => m >= 1000 ? (Math.round(m / 100) / 10) + ' กม.' : Math.round(m) + ' ม.';
+  const thHM = h => { const hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60); return mm ? `${hh} ชม. ${mm} นาที` : `${hh} ชม.`; };
+  const thSpan = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} นาที` : thHM(m / 60); };
+  const dcLine = () => { const d = A.data.dc || {}; return `👤 ${d.name || ''}${d.project_id ? ` (${d.project_id})` : ''}`; };
+  const venueLine = v => `📍 ${v && v.id ? v.id + ' · ' : ''}${(v && v.name) || ''}`;
+  function msgCheckIn(body, v, srv) {
+    const radius = v.radiusM || A.data.cfg.gpsRadiusM || 200, dist = srv && srv.distance_m != null ? srv.distance_m : v.dist;
+    const L = [`🟢 เข้างาน · ${thDate(body.photoTime)}`, dcLine(), venueLine(v)], warn = [];
+    let tl = `🕘 เข้า ${hm(body.photoTime)}`;
+    if (v.start) {
+      const late = Math.floor((Date.parse(body.photoTime) - Date.parse(bkkDate(Date.parse(body.photoTime)) + 'T' + v.start + ':00+07:00')) / 60000);
+      tl += ` · เริ่มงาน ${v.start}` + (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) ? '' : ' ✓');
+      if (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
+    }
+    L.push(tl, `📷 กล้อง ${body.kit}`);
+    if (dist != null && dist > radius) warn.push(`ห่างร้าน ${thDist(dist)}`);
+    if (practiceNow(v)) L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
+    if (warn.length) L.push('⚠️ ต้องตรวจ', ...warn.map(w => '• ' + w));
     return L.join('\n');
   }
-  function msgEod(body, op) {
-    const L = [`🏁 ${t('msgOut')} · ${A.data.dc.name}`, `📍 ${op.venue_name}`, `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} · ${op.kit || ''}`,
-      `🎥 ${t('msgFilmed')} ${fmtHM(body.filmedHours)} · ${t('msgSd')} ${body.sdCards}`, `🔧 ${t('msgKit')}: ${body.kitCondition === 'ok' ? t('kitOk') : t('kitBad') + ' – ' + body.kitNote}`];
-    if (body.issues) L.push(`📝 ${t('msgNote')}: ${body.issues}`);
-    if (op.mode === 'practice') L.push('🧪 ' + t('msgPractice'));
+  function msgEod(body, op, srv) {
+    const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || { name: op.venue_name };
+    const e = srv && srv.eod, flags = (e && e.flags) || [], radius = v.radiusM || A.data.cfg.gpsRadiusM || 200;
+    const onSite = Date.parse(body.submitTime) - Date.parse(op.photo_time), leeway = ((A.data.cfg.filmedLeewayMin == null) ? 15 : A.data.cfg.filmedLeewayMin) * 60000;
+    const L = [`🏁 เลิกงาน · ${thDate(op.photo_time)}`, dcLine(), venueLine(v),
+      `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} (อยู่หน้างาน ${thSpan(onSite)})`,
+      `🎥 ถ่ายได้ ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`,
+      `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`];
+    const tasks = (body.tasks || []).concat(body.tasksOther ? [body.tasksOther] : []);
+    if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x));
+    if (body.issues) L.push(`📝 หมายเหตุ: ${body.issues}`);
+    if (op.mode === 'practice') L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
+    const warn = [];
+    if (flags.includes('filmed_over_span') || (!e && body.filmedHours * 3600000 > onSite + leeway)) warn.push(`ชั่วโมงถ่าย (${thHM(body.filmedHours)}) มากกว่าเวลาที่อยู่หน้างาน (${thSpan(onSite)})`);
+    const d = e && e.distance_m;
+    if (flags.includes('far') && d != null) warn.push(`ส่ง EOD ห่างร้าน ${thDist(d)}`); else if (flags.includes('far')) warn.push('ส่ง EOD ห่างร้าน');
+    if (body.kitCondition !== 'ok') warn.push('อุปกรณ์ชำรุด');
+    if (warn.length) L.push('⚠️ ต้องตรวจ', ...warn.map(w => '• ' + w));
+    L.push(`Ref: ${String(op.session_id).slice(0, 8)}`);
     return L.join('\n');
   }
   /** Save on phone → send → wait for the server → post to the group and close. No signal: keep it queued and say so. */
   async function submit(kind, body, btn, sheetErr, msg) {
     busyBtn(btn, true);
     const res = await Promise.race([enqueue(kind, body, msg), new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
-    if (res.ok) { closeSheet(); await postAndClose(msg, kind === 'checkin' && res.session && res.session.photo_url); return; }
+    const text = typeof msg === 'function' ? msg(res.ok ? res.session : null) : msg;
+    if (res.ok) { closeSheet(); await postAndClose(text, kind === 'checkin' && res.session && res.session.photo_url); return; }
     if (res.final) { busyBtn(btn, false); if (sheetErr) { sheetErr.textContent = res.err || t('stFailed'); sheetErr.classList.remove('hide'); } return; }
-    setState(body.submissionId, { post: msg });   // posts to the group when it finally sends (app open)
+    setState(body.submissionId, { post: text });   // posts to the group when it finally sends (app open)
     closeSheet(); render(); APP().banner('💾 ' + t('pendingSaved'), 'warn');
   }
 
@@ -344,7 +375,7 @@
       if ($('attGo').disabled) return;
       const g = A.shot.gps, body = { submissionId: APP().uuid(), sessionId: APP().uuid(), venueUuid: v.uuid, photoTime: A.shot.at, lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null, kit: A.kit, photo: $('attPrev').src };
       if (A.fixing) body.replaceSessionId = A.fixing.session_id;
-      const msg = msgCheckIn(body, v);
+      const msg = srv => msgCheckIn(body, v, srv);
       $('attRetake').disabled = true;
       A.shot = null; A.fixing = null; A.venuePick = '';
       submit('checkin', body, $('attGo'), $('attGoErr'), msg);
@@ -390,7 +421,7 @@
       const body = { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
         filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: $('eIssues').value.trim() };
       $('eX').disabled = true;
-      submit('eod', body, $('eGo'), $('eErr'), msgEod(body, op));
+      submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv));
     };
   }
 
