@@ -175,8 +175,8 @@ with sync_playwright() as p:
         pg.click('#tabsMob a[data-v=review]'); pg.wait_for_timeout(800)
         if pg.locator('[data-rt=u]').count(): pg.click('[data-rt=u]')
         pg.wait_for_selector('.att-ros', timeout=8000); pg.wait_for_timeout(600)
-        check(pg.locator('.att-ros').count() == 10, f'{tag} roster: one row per HR name')
-        check('5/10' in pg.inner_text('#grapeRoster'), f'{tag} roster: linked count')
+        check(pg.locator('.att-ros').count() == 9, f'{tag} roster: one row per HR name (no-show without a name hidden)')
+        check('5/9' in pg.inner_text('#grapeRoster'), f'{tag} roster: linked count')
         check('GR11' in pg.inner_text('#grapeRoster'), f'{tag} roster: camera from HR shown')
         overflow(pg, f'{tag} roster'); shot(pg, f'roster_{tag}_01')
         if tag == 'i14':
@@ -189,7 +189,7 @@ with sync_playwright() as p:
             r8.locator('[data-rpick]').select_option('Ureq1'); r8.locator('[data-rlink]').click(); pg.wait_for_timeout(150)
             check(r8.locator('.att-chk.errtxt').count() == 1, 'roster: consent tick required when not recorded')
             r8.locator('[data-rcons]').check(); r8.locator('[data-rlink]').click(); pg.wait_for_timeout(1500)
-            check('6/10' in pg.inner_text('#grapeRoster'), 'roster: linked, count updated')
+            check('6/9' in pg.inner_text('#grapeRoster'), 'roster: linked, count updated')
             check('Ton' in pg.inner_text('#grapeRoster'), 'roster: shows the linked LINE name')
             shot(pg, 'roster_i14_02_linked')
     # ---- review queue (Phase 2) at small widths ----
@@ -224,6 +224,22 @@ with sync_playwright() as p:
     pg2.wait_for_selector('#tabsMob a[data-v=work]', timeout=8000); pg2.click('#tabsMob a[data-v=work]')
     pg2.wait_for_timeout(3000)
     check(pg2.locator('#tabsMob a[data-v=work].on').count() == 1 and pg2.locator('#map').count() == 0, 'tab tapped during loading stays (no jump back to the map)')
+    c.close()
+
+    # ---- supervisor (SUP row, no camera) ----
+    c = ctx(b, 390, 844)
+    pg, _ = open_(c, 'mock=1&as=dcsup&p=grape&tour=0&client=1'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(600)
+    pg.select_option('#attVenue', 'mv1'); pg.click('#attShoot'); pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(600)
+    pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000)
+    check(pg.eval_on_selector('#attKit', 'e => e.value') == 'NONE' and 'ไม่มีกล้อง' in pg.inner_text('#attKit'), 'supervisor: camera defaults to "no camera"')
+    shot(pg, 'sup_01_confirm'); pg.click('#attGo'); pg.wait_for_selector('#attEodBtn', timeout=10000); pg.wait_for_timeout(600)
+    posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
+    check(posted and 'ไม่มีกล้อง (หัวหน้างาน)' in posted[-1], 'supervisor: group post says no camera')
+    pg.click('#attEodBtn'); pg.wait_for_selector('#eGo', timeout=5000)
+    check(not pg.is_visible('#eSd') and not pg.is_visible('#eCond'), 'supervisor EOD: no hours / SD / camera questions')
+    shot(pg, 'sup_02_eod'); pg.click('#eGo'); pg.wait_for_timeout(2500)
+    posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
+    check(posted and 'เลิกงาน' in posted[-1] and 'ถ่ายได้' not in posted[-1] and 'ไม่มีกล้อง' in posted[-1], 'supervisor: EOD post has no filmed hours: ' + (posted[-1][:80] if posted else ''))
     c.close()
 
     # ---- Guava link: no attendance tab for plain staff ----

@@ -269,6 +269,7 @@ function attRecompute_() {
   });
   var sum = {};
   all.rows.forEach(function (x) {
+    if (attIsSup_(x.dc)) return;   // supervisors are not Adecco staff: Daily summary only
     var p = ATTC.period(x.date, cfg.periodStartDay), k = p + '|' + x.dc.employee_id, r = x.r;
     var s = sum[k] = sum[k] || { p: p, dc: x.dc, days: 0, normal: 0, ot15: 0, ot1: 0, ot3: 0, travel: 0, tpend: 0, hpend: 0, absent: 0, leave: 0 };
     if (r.status === 'worked') s.days++;

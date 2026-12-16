@@ -52,7 +52,7 @@
   ];
   const subs = {};
   let status = as === 'new' ? 'new' : 'active';
-  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], grape_dc: as === 'dc', projects: as === 'staff' || /^dc/.test(as) ? ['grape'] : ['guava', 'grape', 'rose'] });
+  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], grape_dc: as === 'dc' || as === 'dcsup', projects: as === 'staff' || /^dc/.test(as) ? ['grape'] : ['guava', 'grape', 'rose'] });
   const delay = ms => new Promise(r => setTimeout(r, ms));
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9฀-๿]/g, '');
   const out = v => Object.assign({}, v);
@@ -73,7 +73,9 @@
   const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
+  if (as === 'dcsup') Object.assign(attDcs[0], { project_id: 'SUP', kit: 'NONE', name: 'แบงค์' });
   attDcs.forEach((d, i) => { d.nickname = ['เดโม', 'บี', 'ซี', 'ดี', 'อี', 'เอฟ', 'ฝน', 'เอช', 'ไอ', 'เจ'][i]; d.line_name = d.linked ? 'LINE ' + d.nickname : ''; });
+  attDcs[9].name_th = attDcs[9].name = ''; attDcs[9].nickname = ''; attDcs[9].kit = '';   // a no-show with no name in HR (hidden in the roster)
   const attSess = JSON.parse(sessionStorage.getItem('mock_attSess') || '[]');   // survives the simulated app close (reload)
   const attSave = () => sessionStorage.setItem('mock_attSess', JSON.stringify(attSess));
   const attUsers = [{ line_user_id: 'Ureq1', nickname: 'ต้น', display_name: 'Ton 🌱', status: 'requested' }, { line_user_id: 'Ureq2', nickname: 'ฝน', display_name: 'Fon', status: 'requested' }];

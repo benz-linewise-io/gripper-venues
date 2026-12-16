@@ -511,6 +511,15 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   assert.strictEqual(new ctx.Tbl('ATT', 'Decisions').all().length, 4);
   // practice records never count
   assert.ok(!new ctx.Tbl('ATT', 'Daily summary').all().some(x => x.first_venue && /True Digital/.test(x.first_venue)));
+  // supervisor row (project_id SUP, no camera): may use kit NONE; shows in Daily summary, not in Adecco hours
+  const cfg = ctx.attCfg_();
+  assert.strictEqual(ctx.attKitOk_(cfg, { project_id: 'SUP' }, 'NONE'), true);
+  assert.strictEqual(ctx.attKitOk_(cfg, { project_id: 'GRA-TH-001' }, 'NONE'), false);
+  new ctx.Tbl('ATT', 'DCs').insert({ employee_id: 'VN-TH-020', project_id: 'SUP', name_th: 'สรธร', nickname: 'Bank', official_start: '2026-12-01', kit: 'NONE', consent_signed: 'TRUE' });
+  mk('VN-TH-020', '2026-12-10', '08:50', '17:00');
+  ctx.tblReset_(true); ctx.attRecompute_();
+  assert.ok(new ctx.Tbl('ATT', 'Daily summary').all().some(r => r.employee_id === 'VN-TH-020'), 'supervisor in Daily summary');
+  assert.ok(!new ctx.Tbl('ATT', 'Adecco hours').all().some(r => r.employee_id === 'VN-TH-020'), 'supervisor not in Adecco hours');
   // venues listing carries end / OT end for the app
   assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
 });

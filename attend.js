@@ -30,6 +30,7 @@
       rosTitle: 'DC โปรเจกต์ Grape', rosHint: 'แต่ละแถวคือรายชื่อจากชีต HR · กล้องผูกตามชีต HR · เลือกบัญชี LINE ที่ขอเข้ามาของคนนั้น แล้วกด เชื่อม (เป็นการอนุมัติด้วย)', rosPick: 'เลือกบัญชี LINE ที่ขอเข้า', rosLink: 'เชื่อม', rosNotYet: '⏳ ยังไม่ได้ขอสิทธิ์ในแอป', rosNoName: 'ไม่มีชื่อในชีต HR', rosCount: (a, b) => `เชื่อมแล้ว ${a}/${b}`, rosCam: 'กล้อง', rosNoCam: 'ยังไม่มีกล้องในชีต HR', rosOthers: 'พนักงานอื่น (ไม่ใช่ DC Grape)', leadLinkMoved: 'เชื่อมบัญชี DC: ไปที่แท็บ อนุมัติ → พนักงาน → DC โปรเจกต์ Grape', rosLinked: n => `✅ LINE: ${n}`,
       camSteps: '📱 iPhone: ตั้งค่า → LINE → กล้อง → เปิด\n🤖 Android: ตั้งค่า → แอป → LINE → สิทธิ์ → กล้อง → อนุญาต\nแล้วปิดแอป LINE ทั้งหมดแล้วเปิดใหม่', camLead: 'ถ้ายังไม่ได้ ให้หัวหน้า "บันทึกแทน" ให้ก่อน แล้วค่อยแก้กล้องทีหลัง',
       sentNoPost: 'บันทึกแล้ว ✓ แต่ยังไม่ได้โพสต์ในกลุ่ม · ครั้งหน้าให้เปิดแอปจากลิงก์ในกลุ่ม LINE',
+      noKit: 'ไม่มีกล้อง (หัวหน้างาน)',
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
       reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ',
       hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
@@ -59,6 +60,7 @@
       rosTitle: 'Grape DCs', rosHint: 'One row per person in the HR sheet · camera as in the HR sheet · pick the LINE request that belongs to that person, then Link (this also approves them)', rosPick: 'Pick their LINE request', rosLink: 'Link', rosNotYet: '⏳ Has not requested access yet', rosNoName: 'No name in the HR sheet', rosCount: (a, b) => `${a}/${b} linked`, rosCam: 'Camera', rosNoCam: 'No camera in the HR sheet yet', rosOthers: 'Other staff (not Grape DCs)', leadLinkMoved: 'Link DC accounts: Review → Staff → Grape DCs', rosLinked: n => `✅ LINE: ${n}`,
       camSteps: '📱 iPhone: Settings → LINE → Camera → on\n🤖 Android: Settings → Apps → LINE → Permissions → Camera → Allow\nThen fully close LINE and open it again', camLead: 'Still not working? Ask your lead to "enter it for you" now and fix the camera later',
       sentNoPost: 'Saved ✓ but not posted to the group · next time open the app from the link in the LINE group',
+      noKit: 'No camera (supervisor)',
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
       reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review',
       hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
@@ -124,7 +126,7 @@
   const thDist = m => m >= 1000 ? (Math.round(m / 100) / 10) + ' กม.' : Math.round(m) + ' ม.';
   const thHM = h => { const hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60); return mm ? `${hh} ชม. ${mm} นาที` : `${hh} ชม.`; };
   const thSpan = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} นาที` : thHM(m / 60); };
-  const dcLine = () => { const d = A.data.dc || {}; return `👤 ${d.name || ''}${d.project_id ? ` (${d.project_id})` : ''}`; };
+  const dcLine = () => { const d = A.data.dc || {}, pid = String(d.project_id || '').toUpperCase() === 'SUP' ? 'หัวหน้างาน' : d.project_id; return `👤 ${d.name || ''}${pid ? ` (${pid})` : ''}`; };
   const venueLine = v => `📍 ${v && v.id ? v.id + ' · ' : ''}${(v && v.name) || ''}`;
   function msgCheckIn(body, v, srv) {
     const radius = v.radiusM || A.data.cfg.gpsRadiusM || 200, dist = srv && srv.distance_m != null ? srv.distance_m : v.dist;
@@ -135,7 +137,7 @@
       tl += ` · เริ่มงาน ${v.start}` + (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) ? '' : ' ✓');
       if (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
     }
-    L.push(tl, `📷 กล้อง ${body.kit}`);
+    L.push(tl, body.kit === 'NONE' ? '📷 ไม่มีกล้อง (หัวหน้างาน)' : `📷 กล้อง ${body.kit}`);
     if (dist != null && dist > radius) warn.push(`ห่างร้าน ${thDist(dist)}`);
     if (practiceNow(v)) L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
     if (warn.length) L.push('⚠️ ต้องตรวจ', ...warn.map(w => '• ' + w));
@@ -148,14 +150,15 @@
     const onSite = Date.parse(body.submitTime) - Date.parse(op.photo_time), leeway = ((A.data.cfg.filmedLeewayMin == null) ? 15 : A.data.cfg.filmedLeewayMin) * 60000;
     const L = [`🏁 เลิกงาน · ${thDate(op.photo_time)}`, dcLine(), venueLine(v),
       `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} (อยู่หน้างาน ${thSpan(onSite)})`,
+    ].concat(op.kit === 'NONE' ? ['📷 ไม่มีกล้อง (หัวหน้างาน)'] : [
       `🎥 ถ่ายได้ ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`,
-      `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`];
+      `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`]);
     const tasks = (body.tasks || []).concat(body.tasksOther ? [body.tasksOther] : []);
     if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x));
     if (body.issues) L.push(`📝 หมายเหตุ: ${body.issues}`);
     if (op.mode === 'practice') L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
     const warn = [];
-    if (flags.includes('filmed_over_span') || (!e && body.filmedHours * 3600000 > onSite + leeway)) warn.push(`ชั่วโมงถ่าย (${thHM(body.filmedHours)}) มากกว่าเวลาที่อยู่หน้างาน (${thSpan(onSite)})`);
+    if (op.kit !== 'NONE' && (flags.includes('filmed_over_span') || (!e && body.filmedHours * 3600000 > onSite + leeway))) warn.push(`ชั่วโมงถ่าย (${thHM(body.filmedHours)}) มากกว่าเวลาที่อยู่หน้างาน (${thSpan(onSite)})`);
     const d = e && e.distance_m;
     if (flags.includes('far') && d != null) warn.push(`ส่ง EOD ห่างร้าน ${thDist(d)}`); else if (flags.includes('far')) warn.push('ส่ง EOD ห่างร้าน');
     if (body.kitCondition !== 'ok') warn.push('อุปกรณ์ชำรุด');
@@ -258,12 +261,12 @@
       return;
     }
     const op = openSession();
-    let html = `<div class="card att-hello"><div class="att-name">${esc(t('hello', d.dc.name))}</div><div class="small muted">${esc(dLabel(bkkDate(Date.now())))} · ${esc(d.dc.project_id || d.dc.employee_id)}${d.dc.kit ? ' · ' + esc(d.dc.kit) : ''}</div>${d.dc.consent ? '' : `<div class="badbox">${esc(t('noConsent'))}</div>`}</div>`;
+    let html = `<div class="card att-hello"><div class="att-name">${esc(t('hello', d.dc.name))}</div><div class="small muted">${esc(dLabel(bkkDate(Date.now())))} · ${esc(String(d.dc.project_id).toUpperCase() === 'SUP' ? d.dc.employee_id : (d.dc.project_id || d.dc.employee_id))}${d.dc.kit ? ' · ' + esc(d.dc.kit === 'NONE' ? t('noKit') : d.dc.kit) : ''}</div>${d.dc.consent ? '' : `<div class="badbox">${esc(t('noConsent'))}</div>`}</div>`;
     html += obNote();
     if (op) {
       html += `<div class="card att-open"><div class="small muted">${esc(t('working'))}</div><div class="att-venue">${esc(op.venue_name)}</div>
         ${(v => v && (v.start || v.end) ? `<div class="small muted">🕘 ${esc(t('hoursLine', v.start, v.end, v.otEnd))}</div>` : '')((d.venues || []).find(x => x.uuid === op.venue_uuid))}
-        <div class="att-time">${esc(t('since'))} <b>${esc(hm(op.photo_time))}</b> · ${esc(op.kit || '')}${op.mode === 'practice' ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>${stChip(op._ob)}
+        <div class="att-time">${esc(t('since'))} <b>${esc(hm(op.photo_time))}</b> · ${esc(op.kit === 'NONE' ? t('noKit') : (op.kit || ''))}${op.mode === 'practice' ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>${stChip(op._ob)}
         <button class="btn primary big att-big" id="attEodBtn">${esc(t('eodBtn'))}</button>
         <button class="linkbtn att-fix" id="attFix" type="button">${esc(t('fixBtn'))}</button></div>`;
     } else {
@@ -363,7 +366,7 @@
   function stamped(v) {
     const src = A.shot.canvas, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
     const x = c.getContext('2d'); x.drawImage(src, 0, 0);
-    const g = A.shot.gps, lines = [A.data.dc.name + ' · ' + (A.kit || ''), v.name, new Date(A.shot.at).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' }) + ' (BKK)', g ? `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ±${g.acc}m` : 'GPS: none'];
+    const g = A.shot.gps, lines = [A.data.dc.name + ' · ' + (A.kit === 'NONE' ? 'supervisor' : (A.kit || '')), v.name, new Date(A.shot.at).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' }) + ' (BKK)', g ? `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ±${g.acc}m` : 'GPS: none'];
     const fs = Math.max(14, Math.round(c.width / 36)), pad = Math.round(fs * 0.5), h = lines.length * (fs + 4) + pad * 2;
     x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, c.height - h, c.width, h);
     x.fillStyle = '#fff'; x.font = `600 ${fs}px -apple-system, system-ui, "Noto Sans Thai", sans-serif`;
@@ -378,14 +381,15 @@
   const closeSheet = () => { const s = $('attSheet'); if (s) s.remove(); };
   function openConfirm() {
     const v = chosenVenue(); if (!v || !A.shot) return;
-    const kits = (A.data.cfg.kits || []);
-    if (!A.kit) A.kit = A.data.dc.kit || '';
+    const sup = String(A.data.dc.project_id || '').toUpperCase() === 'SUP';
+    const kits = (sup ? ['NONE'] : []).concat(A.data.cfg.kits || []);
+    if (!A.kit) A.kit = A.data.dc.kit || (sup ? 'NONE' : '');
     const s = sheet(`<h3>${esc(A.fixing ? t('fixTitle') : t('confirmIn'))}</h3>${A.fixing ? `<div class="infobox">${esc(t('fixHint'))}</div>` : ''}
       <img class="att-prev" id="attPrev" alt="">
       <div class="att-kv"><span>${esc(t('venue'))}</span><b>${esc(v.name)}</b></div>
       <div class="att-kv"><span>🕘</span><b>${esc(hm(A.shot.at))}</b>${practiceNow(v) ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>
       ${v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}${!A.shot.gps ? `<div class="warnbox">${esc(t('gpsOff'))}</div>` : ''}
-      <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option ${k === A.kit ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option value="${esc(k)}" ${k === A.kit ? 'selected' : ''}>${esc(k === 'NONE' ? t('noKit') : k)}</option>`).join('')}</select>
       <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div><div class="badbox hide" id="attGoErr"></div>`);
     const prev = () => { $('attPrev').src = stamped(v); };
     prev();
@@ -415,13 +419,13 @@
   function openEod(op) {
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || {};
     const tasks = (APP().S.tasks || []).filter(tk => tk.venue_uuid === op.venue_uuid && (!tk.project || tk.project === 'grape')).map(tk => tk.name).filter((n, i, a) => n && a.indexOf(n) === i);
-    const E = { tasks: [], cond: 'ok', sd: 0 };
+    const E = { tasks: [], cond: 'ok', sd: 0 }, nk = op.kit === 'NONE';   // supervisor without a camera: no hours / SD / kit questions
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
-      <label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}
+      <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
       ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
-      <label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
-      <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div>
+      <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
+      <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><textarea class="in" id="eIssues" maxlength="800"></textarea>
       <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`);
@@ -433,7 +437,7 @@
     $('eX').onclick = closeSheet;
     $('eGo').onclick = () => {
       if ($('eGo').disabled) return;
-      const hrs = hmRead('eH'), badH = hrs == null;
+      const hrs = nk ? 0 : hmRead('eH'), badH = hrs == null;
       const note = $('eNote').value.trim(), badN = E.cond === 'damaged' && !note;
       $('eNote').classList.toggle('err', badN); $('eNoteErr').classList.toggle('hide', !badN);
       if (badH || badN) return;
@@ -517,7 +521,7 @@
       const st = op ? `<span class="stchip ok">${esc(op.venue_name)} · ${esc(hm(op.photo_time))}</span>` : last ? `<span class="stchip">${esc(t('done'))} ${esc(hm(last.eod && last.eod.submit_time))}</span>` : `<span class="stchip pend">${esc(t('notIn'))}</span>`;
       const fl = ss.some(s => s.flags.length || (s.eod && s.eod.flags.length)) ? ` <span class="stchip bad">${esc(t('flagsT'))}</span>` : '';
       const pr = ss.some(s => s.mode === 'practice') ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : '';
-      return `<div class="att-hrow"><div><b>${esc(d.name)}</b> <span class="small muted">${esc(d.kit || '')}</span><div>${st}${pr}${fl}</div></div>${op ? `<button class="btn att-sm" data-close="${esc(op.session_id)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>` : ''}</div>`;
+      return `<div class="att-hrow"><div><b>${esc(d.name)}</b> <span class="small muted">${esc(d.kit === 'NONE' ? t('noKit') : (d.kit || ''))}</span><div>${st}${pr}${fl}</div></div>${op ? `<button class="btn att-sm" data-close="${esc(op.session_id)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>` : ''}</div>`;
     }).join('');
     box.innerHTML = `<div id="attReview"></div><h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
       <div class="card small" id="attLinkMoved">👥 ${esc(t('leadLinkMoved'))}</div>
@@ -592,14 +596,14 @@
       if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
       A.lead = r;
     }
-    const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || 'zz' + a.employee_id).localeCompare(String(b.project_id || 'zz' + b.employee_id)));
+    const L = A.lead, dcs = L.dcs.filter(d => d.linked || d.name_th || d.name_en || d.nickname).sort((a, b) => String(a.project_id || 'zz' + a.employee_id).localeCompare(String(b.project_id || 'zz' + b.employee_id)));   // no-shows with no name in HR are hidden
     const reqs = L.users.slice();
     // suggest the request whose nickname matches the DC's nickname (only when exactly one matches)
     const guess = d => { const m = reqs.filter(u => d.nickname && String(u.nickname || '').trim() === String(d.nickname).trim()); return m.length === 1 ? m[0].line_user_id : ''; };
     const linked = dcs.filter(d => d.linked).length;
     const row = d => {
       const name = d.name_th || d.name || '', hasName = !!(d.name_th || d.nickname);
-      const cam = d.kit ? `📷 ${esc(d.kit)}` : `<span class="errtxt">📷 ${esc(t('rosNoCam'))}</span>`;
+      const cam = d.kit === 'NONE' ? `📷 ${esc(t('noKit'))}` : d.kit ? `📷 ${esc(d.kit)}` : `<span class="errtxt">📷 ${esc(t('rosNoCam'))}</span>`;
       let right;
       if (d.linked) right = `<span class="stchip ok">${esc(t('rosLinked', d.line_name || '—'))}</span> <button class="linkbtn att-unlink" data-runlink="${esc(d.employee_id)}" data-who="${esc(d.nickname || name)}">${esc(t('unlink'))}</button>`;
       else if (!hasName) right = `<span class="small errtxt">${esc(t('rosNoName'))}</span>`;

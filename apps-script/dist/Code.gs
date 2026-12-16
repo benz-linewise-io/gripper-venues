@@ -2042,6 +2042,10 @@ var ATT_DEFAULTS = {
   filmedLeewayMin: 15     // EOD: filmed hours more than (check-in → EOD) + this many minutes → flag 'filmed_over_span'
 };
 
+/** Supervisors (DCs tab rows with project_id SUP, added by hand) can check in without a camera: kit 'NONE'. */
+var ATT_NO_KIT = 'NONE';
+function attIsSup_(d) { return String(d && d.project_id || '').toUpperCase() === 'SUP'; }
+function attKitOk_(cfg, d, kit) { return cfg.kits.indexOf(kit) >= 0 || (kit === ATT_NO_KIT && attIsSup_(d)); }
 var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
 
 // ---------------- plumbing ----------------
@@ -2295,7 +2299,8 @@ function attCheckIn_(b) {
   var venues = attVenues_(), v = venues.filter(function (x) { return x.uuid === String(b.venueUuid || ''); })[0];
   if (!v) throw new AppError('invalid', 'Venue not found');
   var kit = CORE.clean(b.kit, 10).toUpperCase();
-  if (cfg.kits.indexOf(kit) < 0) throw new AppError('invalid', 'Unknown kit');
+  if (!kit && attIsSup_(d)) kit = ATT_NO_KIT;
+  if (!attKitOk_(cfg, d, kit)) throw new AppError('invalid', 'Unknown kit');
   var g = checkGps_(b), hasVG = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
   var dist = g.lat != null && hasVG ? Math.round(CORE.haversineM({ lat: g.lat, lng: g.lng }, { lat: v.lat, lng: v.lng })) : null;
   var f = ATT.flags(cfg, { photoMs: photoMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: v.radiusM });
@@ -2318,7 +2323,7 @@ function attCheckIn_(b) {
     }
     var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && wd_(s.work_date) === workDate && s.mode === mode && s.status !== 'replaced'; });
     var seq = replaces ? Number(replaces.seq) || 1 : sameDay.length + 1;
-    var kitShared = S.filter(function (s) { return s.status === 'open' && s.kit === kit && s.employee_id !== d.employee_id && s.mode === mode; }).length > 0;
+    var kitShared = kit !== ATT_NO_KIT && S.filter(function (s) { return s.status === 'open' && s.kit === kit && s.employee_id !== d.employee_id && s.mode === mode; }).length > 0;
     if (kitShared) f.flags.push('kit_shared');
     if (replaces) f.flags.push('replacement');
     var policy = { gpsRadiusM: v.radiusM || cfg.gpsRadiusM, gpsPoorAccM: cfg.gpsPoorAccM, clockSkewMin: cfg.clockSkewMin, offlineFlagMin: cfg.offlineFlagMin,
@@ -2452,7 +2457,7 @@ function attLinkDc_(b) {
     var before = dcOut_(d), patch = {}, now = CORE.nowIso();
     if (b.kit !== undefined) {
       var kit = CORE.clean(b.kit, 10).toUpperCase();
-      if (kit && cfg.kits.indexOf(kit) < 0) throw new AppError('invalid', 'Unknown kit');
+      if (kit && !attKitOk_(cfg, d, kit)) throw new AppError('invalid', 'Unknown kit');
       patch.kit = kit;
     }
     if (b.consent !== undefined) { patch.consent_signed = b.consent === true ? 'TRUE' : 'FALSE'; patch.consent_by = me.sub; patch.consent_at = now; }
@@ -2862,6 +2867,7 @@ function attRecompute_() {
   });
   var sum = {};
   all.rows.forEach(function (x) {
+    if (attIsSup_(x.dc)) return;   // supervisors are not Adecco staff: Daily summary only
     var p = ATTC.period(x.date, cfg.periodStartDay), k = p + '|' + x.dc.employee_id, r = x.r;
     var s = sum[k] = sum[k] || { p: p, dc: x.dc, days: 0, normal: 0, ot15: 0, ot1: 0, ot3: 0, travel: 0, tpend: 0, hpend: 0, absent: 0, leave: 0 };
     if (r.status === 'worked') s.days++;
