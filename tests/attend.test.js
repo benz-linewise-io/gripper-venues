@@ -19,6 +19,7 @@ const hrRows = [
   ['VN-TH-091', 'Project Grape', 'GRA-TH-001', 'ADECCO', 'Not started', '', '', '', 'ทดสอบ หนึ่ง', '', 'a@x', '', '', 'Adecco', '', '', '', '16 Dec 2026', '12/17/2026', ''],
   ['VN-TH-092', 'Project Grape', 'GRA-TH-002', 'ADECCO', 'Not started', '', 'Two', '', 'ทดสอบ สอง', 'Test Two', 'b@x', '', '', 'Adecco', '', '', '', '16 Dec 2026', '12/17/2026', ''],
   ['VN-TH-093', 'Project Grape', 'GRA-TH-003', 'ADECCO', 'Not started', '', '', '', 'ทดสอบ สาม', '', 'c@x', '', '', 'Adecco', '', '', '', '16 Dec 2026', '12/17/2026', ''],
+  ['VN-TH-068', 'Project Grape', '', 'Management', 'Active', '', 'Mind', '', 'Varisara', 'Varisara', 'm@x', '', '', '', 'Project Manager', '', '', '16 Nov 2026', '16 Nov 2026', ''],
   ['VN-TH-010', 'Project Guava', 'TH-007', 'BKK', 'Active', '', 'Nat', '', 'นัท', '', '', '', '', 'BKK', '', '', '', '', '6 Nov 2026', '']
 ];
 hrRows.forEach((r, k) => r.forEach((v, i) => hr._set(2 + k, i + 1, v)));
@@ -53,8 +54,15 @@ t('setup + attendance setup, DCs synced from HR (Grape only)', () => {
   const dcs = new ctx.Tbl('ATT', 'DCs').all();
   assert.strictEqual(JSON.stringify(dcs.map(d => d.employee_id).sort()), JSON.stringify(['VN-TH-091', 'VN-TH-092', 'VN-TH-093']));
   const d1 = dcs.find(d => d.employee_id === 'VN-TH-091');
-  assert.strictEqual(d1.official_start, '2026-12-17');
+  assert.strictEqual(String(d1.official_start).slice(0, 10), '2026-12-17');   // Sheets stores it as a date; code compares wd_()
   assert.strictEqual(d1.project_id, 'GRA-TH-001');
+  // managers (Team = Management) are not DCs (checked above)
+  // a row that leaves Grape and was never used is removed on the next sync
+  new ctx.Tbl('ATT', 'DCs').insert({ employee_id: 'VN-TH-999', name_th: 'ย้ายโปรเจกต์', synced_at: '2026-12-01T00:00:00+07:00' });
+  new ctx.Tbl('ATT', 'DCs').insert({ employee_id: 'TEST-001', project_id: 'TEST', name_th: 'ทดสอบ' });
+  ctx.tblReset_(true); ctx.attSyncDcs_(true);
+  const ids = new ctx.Tbl('ATT', 'DCs').all().map(d => d.employee_id).sort();
+  assert.strictEqual(JSON.stringify(ids), JSON.stringify(['TEST-001', 'VN-TH-091', 'VN-TH-092', 'VN-TH-093']), 'stale row removed, TEST kept');
   // venues: one Grape venue with GPS, one Grape venue without GPS, one Guava-only venue
   const V = new ctx.Tbl('DB', 'Venues');
   V.insert({ uuid: 'ven-1', master_id: 'BKK-20', name_th: 'ร่วมแสงศิลป์ 1', projects: 'grape', approval_status: 'approved', lat: VEN.lat, lng: VEN.lng, version: 1 });
