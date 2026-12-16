@@ -542,7 +542,9 @@
     });
     const rr = el.querySelector('#rosResync'); if (rr) rr.onclick = () => renderRoster(el, true);
   }
-  const rosterCandidates = () => (A.lead && A.lead.users || []).map(u => u.line_user_id);
+  // Requests that look like a Grape DC (same nickname as an unlinked DC) are handled in the roster only; everyone else also stays in the normal Waiting list.
+  const rosterCandidates = () => { const L = A.lead; if (!L) return []; const nicks = new Set(L.dcs.filter(d => !d.linked && d.nickname).map(d => String(d.nickname).trim()));
+    return (L.users || []).filter(u => nicks.has(String(u.nickname || '').trim())).map(u => u.line_user_id); };
 
   const localDt = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16);
   const fromLocal = s => s ? new Date(s + ':00+07:00').toISOString() : '';

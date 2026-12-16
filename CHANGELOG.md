@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.10 (app only)
+- Requests whose nickname doesn't match a Grape DC (e.g. Base, Bank) stay in the normal Waiting list too, so non-Grape staff can still be approved there.
+
 ## 0.5.9 — 2026-12-16 · one place to give access
 - Review → Staff now opens with **Grape DCs**: one row per person in the HR sheet (Project Grape, managers excluded), showing their camera. For each row the lead picks that person's LINE request and taps Link, which also approves them. The request whose nickname matches is pre-selected. Grape requests are no longer repeated in the other-staff list.
 - The assigned kit comes from the HR sheet's "Camera code" column (gr11 → GR11) on every HR sync. A DC can still pick another kit at check-in.

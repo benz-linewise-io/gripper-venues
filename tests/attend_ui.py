@@ -168,7 +168,7 @@ with sync_playwright() as p:
         if tag == 'i14':
             fon = pg.locator('.att-ros', has_text='(ฝน)')
             check(fon.locator('[data-rpick]').input_value() == 'Ureq2', 'roster: LINE request with the same nickname is suggested')
-            check('Ton' not in pg.inner_text('.ulist') and 'Fon' not in pg.inner_text('.ulist'), 'roster: Grape requests not repeated in the other-staff list')
+            check('Fon' not in pg.inner_text('.ulist'), 'roster: request matching a DC nickname is not repeated in the other-staff list')
             r8 = pg.locator('.att-ros').nth(7)
             r8.locator('[data-rlink]').click(); pg.wait_for_timeout(150)
             check(r8.locator('[data-rpick].err').count() == 1, 'roster: must pick a LINE request')
