@@ -137,7 +137,8 @@
   }
   const feat = k => !!(S.config && (S.config.features || []).includes(k));
   /** Grape attendance tab: linked Grape DCs and Grape leads. The Grape link opens on it. */
-  const attTab = () => !!(window.GV_ATTEND && feat('attend') && S.me && S.me.status === 'active' && (S.me.grape_dc || isRole('grape_lead') || window.GV_ATTEND.hasCache()));
+  const GRAPE_LINK = S.project === 'grape';   // opened from the Grape link: everyone gets the check-in tab (unlinked people see "ask your lead to link you")
+  const attTab = () => !!(window.GV_ATTEND && feat('attend') && S.me && S.me.status === 'active' && (GRAPE_LINK || S.me.grape_dc || isRole('grape_lead') || window.GV_ATTEND.hasCache()));
   const todayIso = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);   // Bangkok date
   const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const fmtDate = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(S.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '';

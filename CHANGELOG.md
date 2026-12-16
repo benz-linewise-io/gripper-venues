@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6 — 2026-12-16 hotfix
+- Every active user who opens the Grape link now gets the เข้างาน tab. Anyone not linked to a DC row yet sees "ask your lead to link you".
+- Fix: staff already approved in the user list (projects = all) were missing from the lead's link list, so they could never be linked.
+
 ## 0.5.5 (server) — 2026-12-15
 - Work schedule stays current on its own: the 15-minute `syncJob` adds new Grape venues, fills a missing venue_id and refreshes venue names. It writes cell by cell and never touches `work_start`. (Before: only when a lead opened the lead tab.)
 - `work_start` also accepts a Sheets time value, as a safety net. The sheet column is plain text with a 15-minute dropdown (05:00–22:00), strict.
