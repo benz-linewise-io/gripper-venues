@@ -21,7 +21,7 @@ var ATT_SCHEMA = {
   EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
     'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
     'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at'],
-  'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'updated_by', 'notes'],
+  'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes'],   // read by header name (attSchedMap_)
   Leave: ['employee_id', 'date', 'type', 'entered_by', 'entered_at', 'note'],
   Errors: ['ts', 'action', 'employee_id', 'line_user_id', 'code', 'message', 'client_version'],
   Audit: ['ts', 'actor', 'action', 'entity', 'entity_id', 'before_json', 'after_json', 'reason']
@@ -159,13 +159,13 @@ function attIsDc_(sub) {
 /** Grape venues the app knows (cached list) plus practice venues. */
 function attVenues_() {
   var cfg = attCfg_(), L = listCached_();
-  var sched = {}; attTbl_('Work schedule').all().forEach(function (r) { var t = ATT.normTime(r.work_start); if (!t) return; if (r.venue_uuid) sched[r.venue_uuid] = t; if (r.venue_id) sched['id:' + String(r.venue_id).trim().toUpperCase()] = t; });
+  var sm = attSchedMap_();
   var out = L.venues.filter(function (v) {
     return v.approval_status !== 'rejected' && String(v.projects || '').toLowerCase().split(',').indexOf('grape') >= 0;
   }).map(function (v) {
-    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: sched[v.uuid] || sched['id:' + String(v.master_id || '').trim().toUpperCase()] || '', practice: false };
+    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: attSchedFor_(sm, v.uuid, v.master_id).start, end: attSchedFor_(sm, v.uuid, v.master_id).end, otEnd: attSchedFor_(sm, v.uuid, v.master_id).ot, practice: false };
   });
-  (cfg.practiceVenues || []).forEach(function (p) { out.push({ uuid: p.id, id: p.id, name: p.name, lat: p.lat, lng: p.lng, start: ATT.normTime(p.start), practice: true, radiusM: p.radiusM }); });
+  (cfg.practiceVenues || []).forEach(function (p) { out.push({ uuid: p.id, id: p.id, name: p.name, lat: p.lat, lng: p.lng, start: ATT.normTime(p.start), end: ATT.normTime(p.end) || '18:00', otEnd: '', practice: true, radiusM: p.radiusM }); });
   return out;
 }
 
@@ -177,18 +177,27 @@ function attFillSchedule_(force) {
   if (!force && c.get('att_sched_fill')) return 0;
   var n = 0;
   withLock_(function () {
-    var W = attTbl_('Work schedule'), rows = W.all(), byU = {}, byId = {};
-    rows.forEach(function (r) { if (r.venue_uuid) byU[r.venue_uuid] = r; if (r.venue_id) byId[String(r.venue_id).trim().toUpperCase()] = r; });
+    var sh = ss_('ATT').getSheetByName('Work schedule'), vals = sh.getDataRange().getValues(), head = vals[0].map(function (h) { return String(h).trim(); });
+    var ix = function (h) { return head.indexOf(h); }, byU = {}, byId = {};
+    ['venue_uuid', 'venue_id', 'venue_name'].forEach(function (h) { if (ix(h) < 0) throw new AppError('schema', 'Work schedule is missing column ' + h); });
+    vals.slice(1).forEach(function (r, i) {
+      var o = { row: i + 2, uuid: String(r[ix('venue_uuid')] || ''), id: String(r[ix('venue_id')] || ''), name: String(r[ix('venue_name')] || '') };
+      if (o.uuid) byU[o.uuid] = o; if (o.id) byId[o.id.trim().toUpperCase()] = o;
+    });
     attVenues_().forEach(function (v) {
       if (v.practice) return;
       var r = byU[v.uuid] || (v.id && byId[v.id.toUpperCase()]);
-      if (!r) { W.insert({ venue_uuid: v.uuid, venue_id: v.id, venue_name: v.name, work_start: '', updated_by: '', notes: '' }); n++; return; }
+      if (!r) {
+        var row = head.map(function (h) { return h === 'venue_uuid' ? v.uuid : h === 'venue_id' ? v.id : h === 'venue_name' ? v.name : ''; });
+        sh.appendRow(row); n++; return;
+      }
       var patch = {};
-      if (!r.venue_uuid && v.uuid) patch.venue_uuid = v.uuid;
-      if (!r.venue_id && v.id) patch.venue_id = v.id;
-      if (v.name && String(r.venue_name) !== v.name) patch.venue_name = v.name;
+      if (!r.uuid && v.uuid) patch.venue_uuid = v.uuid;
+      if (!r.id && v.id) patch.venue_id = v.id;
+      if (v.name && r.name !== v.name) patch.venue_name = v.name;
       var ks = Object.keys(patch);
-      if (ks.length) { W._check(); W._dirty(); ks.forEach(function (k) { W.sh.getRange(r._row, W.cols.indexOf(k) + 1).setValue(patch[k]); }); W._rows = null; n++; } // cell-by-cell: never rewrites work_start
+      ks.forEach(function (k) { sh.getRange(r.row, ix(k) + 1).setValue(patch[k]); });   // cell by cell: never rewrites the times
+      if (ks.length) n++;
     });
   });
   c.put('att_sched_fill', '1', 600);
@@ -310,7 +319,8 @@ function attCheckIn_(b) {
       original_photo_time: replaces ? (replaces.original_photo_time || replaces.photo_time) : CORE.nowIso(new Date(photoMs)),
       lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
       kit: kit, photo_id: photoId, venue_start: v.start || '', policy_json: JSON.stringify(policy), flags: f.flags.join(','), status: 'open',
-      replaces_session_id: replaces ? replaces.session_id : '', replaced_by: '', eod_id: '', entered_by: '', entry_reason: '', created_at: CORE.nowIso()
+      replaces_session_id: replaces ? replaces.session_id : '', replaced_by: '', eod_id: '', entered_by: '', entry_reason: '', created_at: CORE.nowIso(),
+      venue_end: v.end || '', venue_ot_end: v.otEnd || ''
     };
     S.insert(rec);
     if (replaces) {
@@ -491,7 +501,7 @@ function attManual_(b) {
       photo_time: CORE.nowIso(new Date(startMs)), sent_time: '', server_time: CORE.nowIso(new Date(serverMs)), clock_skew_s: '', offline_delay_s: '',
       original_photo_time: CORE.nowIso(new Date(startMs)), lat: '', lng: '', gps_acc_m: '', distance_m: '', kit: kit, photo_id: '', venue_start: v.start || '',
       policy_json: JSON.stringify(policy), flags: 'manual' + (v.start ? '' : ',no_start_time'), status: 'open', replaces_session_id: '', replaced_by: '', eod_id: '',
-      entered_by: me.sub, entry_reason: reason, created_at: CORE.nowIso() };
+      entered_by: me.sub, entry_reason: reason, created_at: CORE.nowIso(), venue_end: v.end || '', venue_ot_end: v.otEnd || '' };
     S.insert(rec);
     var out = { ok: true, session: sessOut_(rec, null) };
     if (ev) out = writeEod_(rec, ev, { submitTime: CORE.nowIso(new Date(endMs)), submissionId: b.submissionId }, cfg, serverMs, me.sub, me.sub, reason);

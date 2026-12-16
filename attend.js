@@ -27,7 +27,11 @@
       board: 'สถานะวันนี้', notIn: 'ยังไม่เข้างาน', done: 'เลิกงานแล้ว', closeFor: 'ปิดงานแทน', requests: 'คำขอเชื่อมบัญชี', noReq: 'ไม่มีคำขอ',
       pickDc: 'เลือกชื่อพนักงาน', consent: 'ได้รับใบยินยอมแล้ว', link: 'เชื่อมบัญชี', dcs: 'รายชื่อ DC (Grape)', linked: 'เชื่อมแล้ว', unlinked: 'ยังไม่เชื่อม', unlink: 'ยกเลิกการเชื่อม',
       unlinkQ: n => `ยกเลิกการเชื่อมบัญชี LINE ของ ${n}?`, saved: 'บันทึกแล้ว', manual: 'บันทึกแทน (กล้อง/GPS/มือถือมีปัญหา)', start: 'เวลาเข้างาน', end: 'เวลาเลิกงาน (ถ้ามี)',
-      reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ'
+      reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ',
+      hoursLine: (a, b, o) => `เวลางาน ${a || '?'}–${b || '?'}${o ? ` · OT ถึง ${o}` : ''}`,
+      review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
+      fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
+      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่'
     },
     en: {
       tab: 'Check in', title: 'Check in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -48,7 +52,11 @@
       board: 'Today', notIn: 'Not checked in', done: 'Finished', closeFor: 'Close for them', requests: 'Link requests', noReq: 'No requests',
       pickDc: 'Pick the staff name', consent: 'Consent form received', link: 'Link account', dcs: 'Grape DCs', linked: 'linked', unlinked: 'not linked', unlink: 'Unlink',
       unlinkQ: n => `Unlink ${n}'s LINE account?`, saved: 'Saved', manual: 'Enter for a DC (camera / GPS / phone problem)', start: 'Start time', end: 'End time (optional)',
-      reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review'
+      reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review',
+      hoursLine: (a, b, o) => `Hours ${a || '?'}–${b || '?'}${o ? ` · OT until ${o}` : ''}`,
+      review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
+      fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
+      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -211,6 +219,7 @@
     html += obNote();
     if (op) {
       html += `<div class="card att-open"><div class="small muted">${esc(t('working'))}</div><div class="att-venue">${esc(op.venue_name)}</div>
+        ${(v => v && (v.start || v.end) ? `<div class="small muted">🕘 ${esc(t('hoursLine', v.start, v.end, v.otEnd))}</div>` : '')((d.venues || []).find(x => x.uuid === op.venue_uuid))}
         <div class="att-time">${esc(t('since'))} <b>${esc(hm(op.photo_time))}</b> · ${esc(op.kit || '')}${op.mode === 'practice' ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>${stChip(op._ob)}
         <button class="btn primary big att-big" id="attEodBtn">${esc(t('eodBtn'))}</button>
         <button class="linkbtn att-fix" id="attFix" type="button">${esc(t('fixBtn'))}</button></div>`;
@@ -233,6 +242,7 @@
     el.innerHTML = `${R.twin && !A.venuePick ? `<div class="warnbox">${esc(t('twoNear'))}</div>` : ''}
       <select class="in" id="attVenue"><option value="">${esc(t('pickVenue'))}</option>${opts}</select>
       <div class="small ${g ? 'muted' : (A.gpsErr ? 'errtxt' : 'muted')}" style="margin-top:4px">${esc(gtxt)}</div>
+      ${v && (v.start || v.end) ? `<div class="small muted">🕘 ${esc(t('hoursLine', v.start, v.end, v.otEnd))}</div>` : ''}
       ${v && v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}`;
     $('attVenue').onchange = e => { A.venuePick = e.target.value; drawLoc(); };
   }
@@ -442,7 +452,7 @@
 
   // ---------------- lead ----------------
   async function renderLead(resync) {
-    const box = $('attBody');
+    const box = $('attBody'), fetched = !A.lead || !!resync;
     if (!A.lead || resync) { box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`; const r = await APP().api('attLeadData', { resync: !!resync }); if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; } A.lead = r; }
     const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || a.employee_id).localeCompare(String(b.project_id || b.employee_id)));
     const kitSel = (id, cur) => `<select class="in att-kitsel" data-kit="${esc(id)}" aria-label="${esc(t('kit'))}"><option value="">${esc(t('kit'))}</option>${L.kits.map(k => `<option ${k === cur ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
@@ -460,11 +470,12 @@
       <button class="btn primary" data-link style="width:100%;margin-top:6px">${esc(t('link'))}</button></div>`).join('');
     const list = dcs.map(d => `<div class="att-hrow"><div><b>${esc(d.project_id || d.employee_id)}</b> ${esc(d.name_th || d.name)} <span class="small ${d.linked ? 'muted' : 'errtxt'}">· ${esc(d.linked ? t('linked') : t('unlinked'))}</span>
       <div class="row" style="margin-top:4px">${kitSel(d.employee_id, d.kit)}<label class="att-chk"><input type="checkbox" data-cons="${esc(d.employee_id)}" ${d.consent ? 'checked' : ''}> ${esc(t('consent'))}</label>${d.linked ? `<button class="linkbtn" data-unlink="${esc(d.employee_id)}" data-who="${esc(d.name)}">${esc(t('unlink'))}</button>` : ''}</div></div></div>`).join('');
-    box.innerHTML = `<h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
+    box.innerHTML = `<div id="attReview"></div><h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
       <h3 class="sec">${esc(t('requests'))}</h3><div class="card">${reqs || `<div class="muted small">${esc(t('noReq'))}</div>`}</div>
       <h3 class="sec">${esc(t('manual'))}</h3><div class="card" id="attManual"></div>
       <h3 class="sec">${esc(t('dcs'))}</h3><div class="card">${list}<button class="btn" id="attResync" style="width:100%;margin-top:8px">🔄 ${esc(t('resync'))}</button></div><div id="attLeadMsg"></div>`;
     drawManual();
+    drawReview(fetched);
     const save = async (body, done) => { const r = await APP().api('attLinkDc', Object.assign({ submissionId: APP().uuid() }, body)); if (!r.ok) { alert(APP().errText(r)); return false; } const i = L.dcs.findIndex(x => x.employee_id === r.dc.employee_id); if (i >= 0) L.dcs[i] = r.dc; APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1500); if (done) done(); return true; };
     box.querySelectorAll('.att-req').forEach(el => {
       el.querySelector('[data-link]').onclick = async e => {
@@ -479,7 +490,64 @@
     box.querySelectorAll('[data-cons]').forEach(c => c.onchange = () => save({ employeeId: c.dataset.cons, consent: c.checked }));
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => { if (!confirm(t('unlinkQ', b.dataset.who))) return; if (await save({ employeeId: b.dataset.unlink, unlink: true })) { A.lead = null; renderLead(); } });
     box.querySelectorAll('[data-close]').forEach(b => b.onclick = () => leadClose(b.dataset.close, b.dataset.who));
-    $('attResync').onclick = () => { A.lead = null; renderLead(true); };
+    $('attResync').onclick = () => { A.lead = null; A.review = null; renderLead(true); };
+  }
+  // ---------------- review queue (Phase 2) ----------------
+  async function drawReview(fresh) {
+    const el = $('attReview'); if (!el) return;
+    if (!A.review || fresh) {
+      if (!A.review) el.innerHTML = `<h3 class="sec">${esc(t('review', '…'))}</h3><div class="card center muted small">${esc(APP().t('loading'))}</div>`;
+      const r = await APP().api('attReview', {});
+      if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
+      A.review = r;
+    }
+    const R = A.review, days = R.days, max = A.reviewAll ? days.length : 15;
+    const trTxt = d => ({ Eligible: t('trE'), Ineligible: t('trI'), Pending: t('trP') }[d.travel] || t('trN'));
+    const trCls = d => ({ Eligible: 'ok', Ineligible: 'bad', Pending: 'pend' }[d.travel] || '');
+    const card = (d, i) => {
+      const hrs = d.status === 'worked' ? (d.hoursStatus === 'final' ? `${d.net} ${esc(t('net'))}${d.ot15 || d.ot3 ? ` · OT ${d.ot15 || d.ot3}` : ''}` : esc(t('hPend'))) : '';
+      const times = d.status === 'worked' ? `${esc(t('dayIn'))} ${esc(d.firstCheckin || '?')}${d.venueStart ? ` (${esc(d.venueStart)})` : ''} · ${esc(t('dayOut'))} ${esc(d.finalEod || '—')}${d.cap ? ` · ${esc(t('cap'))} ${esc(d.cap)}` : ''}` : '';
+      const items = d.items.map(it => {
+        let btns = '';
+        if (it.fix === 'ack') btns = `<button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="ack">${esc(t('ack'))}</button>`;
+        else if (it.fix === 'extra_ot') btns = `${R.approver ? `<button class="btn att-sm primary" data-dec="${i}" data-item="${esc(it.key)}" data-d="approve" data-why="1">${esc(t('approveOt'))}</button>` : ''}<button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="keep_cap">${esc(t('keepCap'))}</button>`;
+        else if (it.fix === 'eod') btns = `<button class="btn att-sm" data-closeq="${esc(it.session)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>`;
+        else if (it.fix === 'schedule') btns = `<span class="small muted">${esc(t('fixSched'))}</span>`;
+        return `<div class="att-item"><span>⚠️ ${esc(it.th)}</span><span class="att-btns">${btns}</span></div>`;
+      }).join('');
+      const tr = d.status === 'worked' || d.status === 'absent' ? (R.approver
+        ? `<div class="att-btns" style="margin-top:6px"><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="allow" data-why="1">✅ ${esc(t('travelAllow'))}</button><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="deny" data-why="1">✖ ${esc(t('travelDeny'))}</button></div>`
+        : (d.travel === 'Pending' ? `<div class="small muted" style="margin-top:4px">${esc(t('travel'))}: ${esc(t('onlyAppr'))}</div>` : '')) : '';
+      return `<div class="att-rcard"><div class="att-rhead"><b>${esc(d.name)}</b> <span class="small muted">${esc(dLabel(d.date))}</span>
+        <span class="stchip ${trCls(d)}">${esc(t('travel'))}: ${esc(trTxt(d))}</span></div>
+        ${times ? `<div class="small muted">${times}${hrs ? ' · ' + hrs : ''}</div>` : ''}
+        ${d.travelReason ? `<div class="small">${esc(d.travelReason)}</div>` : ''}${items}${tr}</div>`;
+    };
+    el.innerHTML = `<h3 class="sec">${esc(t('review', days.length))}</h3>` + (days.length
+      ? `<div class="card">${days.slice(0, max).map(card).join('')}${days.length > max ? `<button class="btn" id="attRevMore" style="width:100%;margin-top:6px">${esc(t('reviewMore', days.length - max))}</button>` : ''}</div>`
+      : `<div class="card center small">${esc(t('reviewNone'))}</div>`);
+    const more = $('attRevMore'); if (more) more.onclick = () => { A.reviewAll = true; drawReview(); };
+    el.querySelectorAll('[data-closeq]').forEach(b => b.onclick = () => leadClose(b.dataset.closeq, b.dataset.who));
+    el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
+      const d = days[+b.dataset.dec], body = { employeeId: d.employee_id, date: d.date, item: b.dataset.item, decision: b.dataset.d };
+      if (!b.dataset.why) return decide(body, b);
+      sheet(`<h3>${esc(t('decideTitle'))} · ${esc(d.name)}</h3><div class="small muted">${esc(dLabel(d.date))} · ${esc(b.textContent.trim())}</div>
+        <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
+        <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`);
+      $('decX').onclick = closeSheet;
+      $('decGo').onclick = async () => {
+        const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return;
+        if (await decide(Object.assign(body, { reason: why }), $('decGo'))) closeSheet();
+      };
+    });
+  }
+  async function decide(body, btn) {
+    busyBtn(btn, true);
+    const r = await APP().api('attDecide', Object.assign({ submissionId: APP().uuid() }, body));
+    if (!r.ok) { busyBtn(btn, false); alert(APP().errText(r)); return false; }
+    APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1200);
+    await drawReview(true);
+    return true;
   }
   const localDt = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16);
   const fromLocal = s => s ? new Date(s + ':00+07:00').toISOString() : '';
@@ -519,7 +587,7 @@
       busyBtn($('lcGo'), true);
       const r = await APP().api('attLeadEod', { submissionId: APP().uuid(), sessionId, end: fromLocal($('lcEnd').value), filmedHours: lh, sdCards: parseInt($('lcSd').value, 10) || 0, kitCondition: 'ok', reason: $('lcWhy').value.trim() });
       if (!r.ok) { busyBtn($('lcGo'), false); alert(APP().errText(r)); return; }
-      closeSheet(); A.lead = null; renderLead();
+      closeSheet(); A.lead = null; A.review = null; renderLead();
     };
   }
 

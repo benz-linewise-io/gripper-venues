@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — Phase 2: hours, OT, travel allowance, review queue
+- New `AttCalc.gs`. Every 15 minutes (syncJob) and after each lead decision, the server recalculates every official DC-day from projectStart and rewrites two tabs: **Daily summary** (one row per DC per day) and **Adecco hours** (per DC per Adecco period, 16th → 15th). Practice records never count.
+- Hours: from max(first check-in, first venue start) to the final EOD, capped at the last venue's OT end, or its end time if there's no OT end. Time past the cap counts only after an approver approves it. Break: 1 h if the span is over 5 h. Mon–Sat: first 8 h normal, the rest OT 1.5x. Sunday and holidays (Settings `holidays`: 31 Dec, 1 Jan): first 8 h at 1x, the rest 3x.
+- Travel allowance is judged on the first venue only. Lost when: late more than 1 min, any EOD missing, first check-in or first EOD over 200 m, first venue sent late offline or with a clock mismatch, or a missed workday. Pending when the first venue can't be checked (no start time, no GPS, manual entry). Leave and days off are N/A.
+- Review queue in the lead tab. Leads tap OK on info items. Approvers (new role `grape_approver`: Benz, Nene) can approve extra OT, and give or refuse the travel allowance; a reason is required for both. Every decision goes to the Decisions tab and the Audit tab.
+- Work schedule gets `work_end` and `ot_end` columns, read by header name, so column order doesn't matter. Each check-in now also records the venue's end and OT end times at that moment. DCs see the venue's hours on the check-in screen.
+- Loading: no unstyled flash before app.css arrives.
+
 ## 0.5.5 (server) — 2026-12-15
 - Work schedule stays current on its own: the 15-minute `syncJob` adds new Grape venues, fills a missing venue_id and refreshes venue names. It writes cell by cell and never touches `work_start`. (Before: only when a lead opened the lead tab.)
 - `work_start` also accepts a Sheets time value, as a safety net. The sheet column is plain text with a 15-minute dropdown (05:00–22:00), strict.

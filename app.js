@@ -1380,7 +1380,7 @@
   }
   const roleText = roles => String(roles || '').split(',').map(x => x.trim()).filter(Boolean).map(x => t('role_' + x)).join(', ');
   // ---------------- staff list: compact rows, edit many, save once ----------------
-  const ROLE_KEYS = ['venue_approver', 'user_approver', 'grape_lead', 'admin'];
+  const ROLE_KEYS = ['venue_approver', 'user_approver', 'grape_lead', 'grape_approver', 'admin'];
   const rolesOf = u => String(u.roles || '').split(',').map(x => x.trim()).filter(x => ROLE_KEYS.includes(x));
   function uDraft(u) { return (S.udraft || {})[u.line_user_id]; }
   function uRoles(u) { const d = uDraft(u); return d && d.roles ? d.roles : rolesOf(u); }

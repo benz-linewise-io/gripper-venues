@@ -7,9 +7,13 @@
 <title>Gripper Venues</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <!-- Fresh code on every open: LINE's in-app browser keeps old files for a while, so app files are loaded with the current version number. -->
+<!-- Until app.css arrives, show only a plain "loading" line (no unstyled header or tabs flashing). -->
+<style>html.gv-wait body > *:not(main){display:none!important} html.gv-wait main{display:block;font:15px system-ui,-apple-system,sans-serif;color:#8a8f98;text-align:center;padding-top:42vh}</style>
 <script>
+  document.documentElement.classList.add('gv-wait');
+  setTimeout(() => document.documentElement.classList.remove('gv-wait'), 5000);   // never stay hidden if the CSS is slow
   window.GV_VER = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => j.v).catch(() => String(Date.now()));
-  window.GV_VER.then(v => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'app.css?v=' + encodeURIComponent(v); document.head.appendChild(l); });
+  window.GV_VER.then(v => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'app.css?v=' + encodeURIComponent(v); const done = () => document.documentElement.classList.remove('gv-wait'); l.onload = done; l.onerror = done; document.head.appendChild(l); });
 </script>
 </head>
 <body>

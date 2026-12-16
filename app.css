@@ -277,3 +277,11 @@ table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.th
 .att-check { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: var(--g); color: #fff; font-size: 32px; line-height: 56px; animation: attpop .3s ease-out; }
 @keyframes attpop { from { transform: scale(.4); } to { transform: scale(1); } }
 @keyframes attfade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 0.6 review queue */
+.att-rcard { padding: 10px 0; border-bottom: 1px solid #eef0f2; } .att-rcard:last-child { border-bottom: 0; }
+.att-rhead { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .att-rhead .stchip { margin-left: auto; }
+.att-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.att-item > span:first-child { flex: 1 1 160px; min-width: 0; }
+.att-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.att-btns .btn.att-sm { min-height: 36px; }

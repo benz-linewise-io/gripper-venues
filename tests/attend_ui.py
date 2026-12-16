@@ -154,6 +154,31 @@ with sync_playwright() as p:
     full = os.path.join(OUT, 'lead_full.png'); pg.screenshot(path=full, full_page=True)
     c.close()
 
+    # ---- review queue (Phase 2) at small widths ----
+    for (W, H, tag) in [(320, 640, 'xs'), (375, 667, 'se')]:
+        c = ctx(b, W, H)
+        pg, _ = open_(c, 'mock=1&as=admin&p=grape&tour=0'); pg.wait_for_selector('#attBody')
+        pg.click('[data-at=lead]'); pg.wait_for_selector('.att-rcard', timeout=6000)
+        check(pg.locator('.att-rcard').count() == 2, f'{tag} review: two days listed')
+        check('ต้องตรวจ (2)' in pg.inner_text('#attReview'), f'{tag} review: count in heading')
+        overflow(pg, f'{tag} review queue'); shot(pg, f'review_{tag}_01')
+        if tag == 'se':
+            card = pg.locator('.att-rcard').first
+            card.locator('[data-d=ack]').click(); pg.wait_for_timeout(700)
+            check(pg.locator('.att-rcard').first.locator('[data-d=ack]').count() == 0, 'review: OK clears the item')
+            pg.locator('.att-rcard').first.locator('[data-d=approve]').click(); pg.wait_for_selector('#decWhy')
+            pg.click('#decGo'); pg.wait_for_timeout(150)
+            check(pg.locator('#decWhy.err').count() == 1, 'review: reason required for extra OT')
+            pg.fill('#decWhy', 'งานเสร็จช้า ร้านขอให้อยู่ต่อ'); pg.click('#decGo'); pg.wait_for_timeout(800)
+            check(pg.locator('#attSheet').count() == 0, 'review: decision saved, sheet closed')
+            card2 = pg.locator('.att-rcard').filter(has_text='สาม')
+            card2.locator('[data-item=travel][data-d=allow]').click(); pg.wait_for_selector('#decWhy')
+            pg.fill('#decWhy', 'ร้านแจ้งเวลาเริ่ม 09:00 แล้ว'); pg.click('#decGo'); pg.wait_for_timeout(800)
+            check('อนุมัติ' in pg.inner_text('#attReview'), 'review: travel allowed shows reason')
+            check(pg.locator('[data-closeq]').count() == 1, 'review: missing EOD offers close-for-them')
+            shot(pg, 'review_se_02_after')
+        c.close()
+
     # ---- tapping the check-in tab while the app is still loading: it must stay there ----
     c = ctx(b, 390, 844)
     pg, _ = open_(c, 'mock=1&as=admin&p=all&tour=0'); pg.wait_for_selector('#list', timeout=8000); pg.wait_for_timeout(1500)
