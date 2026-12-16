@@ -1275,8 +1275,11 @@
       html += shown.length ? shown.map(revCard).join('') : `<div class="card center muted">${esc(open.length ? t('revNoMatch') : t('revEmpty'))}</div>`;
       if (waiting.length) html += `<details class="card"><summary>📝 ${esc(t('revWaiting'))} (${waiting.length})</summary>${waiting.map(it => `<div class="mrow"><b>${esc(vName(it.venue || {}))}</b> <span class="small muted">${esc((it.contributors || []).join(', '))} · ${esc(fmtTime(it.infoAt))}</span><div class="small">${esc(t('infoAskedShort'))}: ${esc(it.infoNote)}</div>${contactBtns((it.proposed || {}).contact || (it.venue || {}).contact)}</div>`).join('')}</details>`;
     }
-    if (canU && S.rtab === 'u') html += staffSection(users);
+    const roster = canU && S.rtab === 'u' && window.GV_ATTEND && feat('attend') && isRole('grape_lead');
+    if (roster) html += '<div id="grapeRoster"></div>';
+    if (canU && S.rtab === 'u') html += staffSection(roster ? users.filter(u => !(u.status === 'requested' && window.GV_ATTEND.rosterCandidates().includes(u.line_user_id))) : users, roster);
     m.innerHTML = html + '</div>';
+    if (roster) { window.GV_ROSTER_DONE = () => { countReview().then(() => { const y = window.scrollY; drawReview(); window.scrollTo(0, y); }); }; window.GV_ATTEND.renderRoster($('grapeRoster')).then(() => { if (!S.rosterOnce) { S.rosterOnce = true; drawReview(); } }); }
     document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { S.rtab = b.dataset.rt; drawReview(); window.scrollTo(0, 0); });
     document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { S.rf.kind = b.dataset.rk; drawReview(); });
     document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { S.rf.proj = b.dataset.rp; drawReview(); });
@@ -1386,7 +1389,7 @@
   function uDraft(u) { return (S.udraft || {})[u.line_user_id]; }
   function uRoles(u) { const d = uDraft(u); return d && d.roles ? d.roles : rolesOf(u); }
   function uChanged(u) { const d = uDraft(u); return !!d && (!!d.action || (d.roles && d.roles.slice().sort().join() !== rolesOf(u).sort().join())); }
-  function staffSection(users) {
+  function staffSection(users, roster) {
     S.udraft = S.udraft || {};
     const amAdmin = S.me.roles.includes('admin');
     const n = st => users.filter(u => u.status === st).length;
@@ -1395,7 +1398,7 @@
     const list = users.filter(u => (S.ufilter === 'all' || u.status === S.ufilter) && (!q || (u.nickname + ' ' + u.display_name).toLowerCase().includes(q)));
     const chip = (k, label) => `<button type="button" class="pill ${S.ufilter === k ? 'on' : ''}" data-uf="${k}">${esc(label)}</button>`;
     const changed = users.filter(uChanged).length;
-    return `<h3 class="sec">${esc(t('staffTitle'))}</h3><div class="card ulist">
+    return `<h3 class="sec">${esc(roster ? (window.GV_ATTEND && S.lang === 'en' ? 'Other staff (not Grape DCs)' : 'พนักงานอื่น (ไม่ใช่ DC Grape)') : t('staffTitle'))}</h3><div class="card ulist">
       <div class="row" style="gap:6px;flex-wrap:wrap">${chip('requested', t('uPending') + ' (' + n('requested') + ')')}${chip('active', t('uActive') + ' (' + n('active') + ')')}${chip('disabled', t('uDisabled') + ' (' + n('disabled') + ')')}${chip('all', t('uAll'))}</div>
       ${users.length > 6 ? `<input class="in" id="uSearch" placeholder="${esc(t('uSearch'))}" value="${esc(S.uq || '')}" style="margin-top:8px">` : ''}
       ${S.ufilter === 'requested' && n('requested') > 1 ? `<button type="button" class="btn" id="uApproveAll" style="margin-top:8px;width:100%">✓ ${esc(t('approveAll', n('requested')))}</button>` : ''}

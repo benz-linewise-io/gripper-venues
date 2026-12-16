@@ -63,6 +63,11 @@ t('setup + attendance setup, DCs synced from HR (Grape only)', () => {
   ctx.tblReset_(true); ctx.attSyncDcs_(true);
   const ids = new ctx.Tbl('ATT', 'DCs').all().map(d => d.employee_id).sort();
   assert.strictEqual(JSON.stringify(ids), JSON.stringify(['TEST-001', 'VN-TH-091', 'VN-TH-092', 'VN-TH-093']), 'stale row removed, TEST kept');
+  // camera from the HR sheet: 'gr12' -> kit GR12; an unknown code leaves the kit alone
+  hr._set(3, 6, 'gr12'); hr._set(4, 6, 'camera?');
+  ctx.tblReset_(true); ctx.attSyncDcs_(true);
+  const byId = Object.fromEntries(new ctx.Tbl('ATT', 'DCs').all().map(d => [d.employee_id, d.kit]));
+  assert.strictEqual(byId['VN-TH-092'], 'GR12'); assert.strictEqual(byId['VN-TH-093'] || '', '');
   // venues: one Grape venue with GPS, one Grape venue without GPS, one Guava-only venue
   const V = new ctx.Tbl('DB', 'Venues');
   V.insert({ uuid: 'ven-1', master_id: 'BKK-20', name_th: 'ร่วมแสงศิลป์ 1', projects: 'grape', approval_status: 'approved', lat: VEN.lat, lng: VEN.lng, version: 1 });
