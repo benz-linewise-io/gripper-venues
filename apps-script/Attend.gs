@@ -21,7 +21,7 @@ var ATT_SCHEMA = {
   EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
     'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
     'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at'],
-  'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'updated_by', 'notes'],
+  'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes'],   // read by header name (attSchedMap_)
   Leave: ['employee_id', 'date', 'type', 'entered_by', 'entered_at', 'note'],
   Errors: ['ts', 'action', 'employee_id', 'line_user_id', 'code', 'message', 'client_version'],
   Audit: ['ts', 'actor', 'action', 'entity', 'entity_id', 'before_json', 'after_json', 'reason']
@@ -43,6 +43,10 @@ var ATT_DEFAULTS = {
   filmedLeewayMin: 15     // EOD: filmed hours more than (check-in → EOD) + this many minutes → flag 'filmed_over_span'
 };
 
+/** Supervisors (DCs tab rows with project_id SUP, added by hand) can check in without a camera: kit 'NONE'. */
+var ATT_NO_KIT = 'NONE';
+function attIsSup_(d) { return String(d && d.project_id || '').toUpperCase() === 'SUP'; }
+function attKitOk_(cfg, d, kit) { return cfg.kits.indexOf(kit) >= 0 || (kit === ATT_NO_KIT && attIsSup_(d)); }
 var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
 
 // ---------------- plumbing ----------------
@@ -172,13 +176,13 @@ function attIsDc_(sub) {
 /** Grape venues the app knows (cached list) plus practice venues. */
 function attVenues_() {
   var cfg = attCfg_(), L = listCached_();
-  var sched = {}; attTbl_('Work schedule').all().forEach(function (r) { var t = ATT.normTime(r.work_start); if (!t) return; if (r.venue_uuid) sched[r.venue_uuid] = t; if (r.venue_id) sched['id:' + String(r.venue_id).trim().toUpperCase()] = t; });
+  var sm = attSchedMap_();
   var out = L.venues.filter(function (v) {
-    return v.approval_status !== 'rejected' && String(v.projects || '').toLowerCase().split(',').indexOf('grape') >= 0;
+    return v.approval_status === 'approved' && String(v.projects || '').toLowerCase().split(',').indexOf('grape') >= 0;   // approved venues only (a pending lead can't be checked into)
   }).map(function (v) {
-    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: sched[v.uuid] || sched['id:' + String(v.master_id || '').trim().toUpperCase()] || '', practice: false };
+    return { uuid: v.uuid, id: v.master_id || '', name: v.name_th || v.name_en, lat: v.lat === '' ? null : Number(v.lat), lng: v.lng === '' ? null : Number(v.lng), start: attSchedFor_(sm, v.uuid, v.master_id).start, end: attSchedFor_(sm, v.uuid, v.master_id).end, otEnd: attSchedFor_(sm, v.uuid, v.master_id).ot, practice: false };
   });
-  (cfg.practiceVenues || []).forEach(function (p) { out.push({ uuid: p.id, id: p.id, name: p.name, lat: p.lat, lng: p.lng, start: ATT.normTime(p.start), practice: true, radiusM: p.radiusM }); });
+  (cfg.practiceVenues || []).forEach(function (p) { out.push({ uuid: p.id, id: p.id, name: p.name, lat: p.lat, lng: p.lng, start: ATT.normTime(p.start), end: ATT.normTime(p.end) || '18:00', otEnd: '', practice: true, radiusM: p.radiusM }); });
   return out;
 }
 
@@ -190,18 +194,27 @@ function attFillSchedule_(force) {
   if (!force && c.get('att_sched_fill')) return 0;
   var n = 0;
   withLock_(function () {
-    var W = attTbl_('Work schedule'), rows = W.all(), byU = {}, byId = {};
-    rows.forEach(function (r) { if (r.venue_uuid) byU[r.venue_uuid] = r; if (r.venue_id) byId[String(r.venue_id).trim().toUpperCase()] = r; });
+    var sh = ss_('ATT').getSheetByName('Work schedule'), vals = sh.getDataRange().getValues(), head = vals[0].map(function (h) { return String(h).trim(); });
+    var ix = function (h) { return head.indexOf(h); }, byU = {}, byId = {};
+    ['venue_uuid', 'venue_id', 'venue_name'].forEach(function (h) { if (ix(h) < 0) throw new AppError('schema', 'Work schedule is missing column ' + h); });
+    vals.slice(1).forEach(function (r, i) {
+      var o = { row: i + 2, uuid: String(r[ix('venue_uuid')] || ''), id: String(r[ix('venue_id')] || ''), name: String(r[ix('venue_name')] || '') };
+      if (o.uuid) byU[o.uuid] = o; if (o.id) byId[o.id.trim().toUpperCase()] = o;
+    });
     attVenues_().forEach(function (v) {
       if (v.practice) return;
       var r = byU[v.uuid] || (v.id && byId[v.id.toUpperCase()]);
-      if (!r) { W.insert({ venue_uuid: v.uuid, venue_id: v.id, venue_name: v.name, work_start: '', updated_by: '', notes: '' }); n++; return; }
+      if (!r) {
+        var row = head.map(function (h) { return h === 'venue_uuid' ? v.uuid : h === 'venue_id' ? v.id : h === 'venue_name' ? v.name : ''; });
+        sh.appendRow(row); n++; return;
+      }
       var patch = {};
-      if (!r.venue_uuid && v.uuid) patch.venue_uuid = v.uuid;
-      if (!r.venue_id && v.id) patch.venue_id = v.id;
-      if (v.name && String(r.venue_name) !== v.name) patch.venue_name = v.name;
+      if (!r.uuid && v.uuid) patch.venue_uuid = v.uuid;
+      if (!r.id && v.id) patch.venue_id = v.id;
+      if (v.name && r.name !== v.name) patch.venue_name = v.name;
       var ks = Object.keys(patch);
-      if (ks.length) { W._check(); W._dirty(); ks.forEach(function (k) { W.sh.getRange(r._row, W.cols.indexOf(k) + 1).setValue(patch[k]); }); W._rows = null; n++; } // cell-by-cell: never rewrites work_start
+      ks.forEach(function (k) { sh.getRange(r.row, ix(k) + 1).setValue(patch[k]); });   // cell by cell: never rewrites the times
+      if (ks.length) n++;
     });
   });
   c.put('att_sched_fill', '1', 600);
@@ -211,13 +224,13 @@ function attFillSchedule_(force) {
 // ---------------- API ----------------
 function attPublicCfg_(cfg) {
   return { gpsRadiusM: cfg.gpsRadiusM, branchPickM: cfg.branchPickM, gpsPoorAccM: cfg.gpsPoorAccM, kits: cfg.kits, maxFilmedHours: cfg.maxFilmedHours,
-    maxSdCards: cfg.maxSdCards, projectStart: cfg.projectStart, practiceDates: cfg.practiceDates, practiceForce: cfg.practiceForce === true || String(cfg.practiceForce) === 'true' };
+    maxSdCards: cfg.maxSdCards, lateAllowMin: cfg.lateAllowMin, filmedLeewayMin: cfg.filmedLeewayMin, projectStart: cfg.projectStart, practiceDates: cfg.practiceDates, practiceForce: cfg.practiceForce === true || String(cfg.practiceForce) === 'true' };
 }
 function sessOut_(s, eod) {
   return { session_id: s.session_id, work_date: wd_(s.work_date), mode: s.mode, seq: Number(s.seq) || 1, venue_uuid: s.venue_uuid, venue_name: s.venue_name,
     photo_time: s.photo_time, server_time: s.server_time, distance_m: s.distance_m === '' ? null : Number(s.distance_m), kit: s.kit, flags: String(s.flags || '').split(',').filter(Boolean),
     status: s.status, entered_by: s.entered_by ? 'lead' : '',
-    eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: Number(eod.filmed_hours), sd_cards: Number(eod.sd_cards), kit_condition: eod.kit_condition, flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
+    eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: Number(eod.filmed_hours), sd_cards: Number(eod.sd_cards), kit_condition: eod.kit_condition, distance_m: eod.distance_m === '' ? null : Number(eod.distance_m), flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
 }
 function mySessions_(empId, days) {
   var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5);
@@ -287,7 +300,8 @@ function attCheckIn_(b) {
   var venues = attVenues_(), v = venues.filter(function (x) { return x.uuid === String(b.venueUuid || ''); })[0];
   if (!v) throw new AppError('invalid', 'Venue not found');
   var kit = CORE.clean(b.kit, 10).toUpperCase();
-  if (cfg.kits.indexOf(kit) < 0) throw new AppError('invalid', 'Unknown kit');
+  if (!kit && attIsSup_(d)) kit = ATT_NO_KIT;
+  if (!attKitOk_(cfg, d, kit)) throw new AppError('invalid', 'Unknown kit');
   var g = checkGps_(b), hasVG = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
   var dist = g.lat != null && hasVG ? Math.round(CORE.haversineM({ lat: g.lat, lng: g.lng }, { lat: v.lat, lng: v.lng })) : null;
   var f = ATT.flags(cfg, { photoMs: photoMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: v.radiusM });
@@ -310,7 +324,7 @@ function attCheckIn_(b) {
     }
     var sameDay = S.filter(function (s) { return s.employee_id === d.employee_id && wd_(s.work_date) === workDate && s.mode === mode && s.status !== 'replaced'; });
     var seq = replaces ? Number(replaces.seq) || 1 : sameDay.length + 1;
-    var kitShared = S.filter(function (s) { return s.status === 'open' && s.kit === kit && s.employee_id !== d.employee_id && s.mode === mode; }).length > 0;
+    var kitShared = kit !== ATT_NO_KIT && S.filter(function (s) { return s.status === 'open' && s.kit === kit && s.employee_id !== d.employee_id && s.mode === mode; }).length > 0;
     if (kitShared) f.flags.push('kit_shared');
     if (replaces) f.flags.push('replacement');
     var policy = { gpsRadiusM: v.radiusM || cfg.gpsRadiusM, gpsPoorAccM: cfg.gpsPoorAccM, clockSkewMin: cfg.clockSkewMin, offlineFlagMin: cfg.offlineFlagMin,
@@ -323,7 +337,8 @@ function attCheckIn_(b) {
       original_photo_time: replaces ? (replaces.original_photo_time || replaces.photo_time) : CORE.nowIso(new Date(photoMs)),
       lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
       kit: kit, photo_id: photoId, venue_start: v.start || '', policy_json: JSON.stringify(policy), flags: f.flags.join(','), status: 'open',
-      replaces_session_id: replaces ? replaces.session_id : '', replaced_by: '', eod_id: '', entered_by: '', entry_reason: '', created_at: CORE.nowIso()
+      replaces_session_id: replaces ? replaces.session_id : '', replaced_by: '', eod_id: '', entered_by: '', entry_reason: '', created_at: CORE.nowIso(),
+      venue_end: v.end || '', venue_ot_end: v.otEnd || ''
     };
     S.insert(rec);
     if (replaces) {
@@ -413,7 +428,7 @@ function attLeadData_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
   try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
-  var dcs = attTbl_('DCs').all().filter(function (d) { return String(d.project_id).toUpperCase() !== 'TEST' || d.line_user_id; });   // TEST row hidden unless linked
+  var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
   // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
   var users = new Tbl('ADMIN', 'Users').filter(function (u) {
@@ -443,7 +458,7 @@ function attLinkDc_(b) {
     var before = dcOut_(d), patch = {}, now = CORE.nowIso();
     if (b.kit !== undefined) {
       var kit = CORE.clean(b.kit, 10).toUpperCase();
-      if (kit && cfg.kits.indexOf(kit) < 0) throw new AppError('invalid', 'Unknown kit');
+      if (kit && !attKitOk_(cfg, d, kit)) throw new AppError('invalid', 'Unknown kit');
       patch.kit = kit;
     }
     if (b.consent !== undefined) { patch.consent_signed = b.consent === true ? 'TRUE' : 'FALSE'; patch.consent_by = me.sub; patch.consent_at = now; }
@@ -508,7 +523,7 @@ function attManual_(b) {
       photo_time: CORE.nowIso(new Date(startMs)), sent_time: '', server_time: CORE.nowIso(new Date(serverMs)), clock_skew_s: '', offline_delay_s: '',
       original_photo_time: CORE.nowIso(new Date(startMs)), lat: '', lng: '', gps_acc_m: '', distance_m: '', kit: kit, photo_id: '', venue_start: v.start || '',
       policy_json: JSON.stringify(policy), flags: 'manual' + (v.start ? '' : ',no_start_time'), status: 'open', replaces_session_id: '', replaced_by: '', eod_id: '',
-      entered_by: me.sub, entry_reason: reason, created_at: CORE.nowIso() };
+      entered_by: me.sub, entry_reason: reason, created_at: CORE.nowIso(), venue_end: v.end || '', venue_ot_end: v.otEnd || '' };
     S.insert(rec);
     var out = { ok: true, session: sessOut_(rec, null) };
     if (ev) out = writeEod_(rec, ev, { submitTime: CORE.nowIso(new Date(endMs)), submissionId: b.submissionId }, cfg, serverMs, me.sub, me.sub, reason);

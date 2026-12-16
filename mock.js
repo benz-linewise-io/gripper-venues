@@ -52,7 +52,7 @@
   ];
   const subs = {};
   let status = as === 'new' ? 'new' : 'active';
-  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], grape_dc: as === 'dc', projects: as === 'staff' || /^dc/.test(as) ? ['grape'] : ['guava', 'grape', 'rose'] });
+  const me = () => ({ line_user_id: 'UME', status, nickname: 'Demo', display_name: 'Demo user', roles: as === 'admin' ? ['admin', 'staff'] : ['staff'], grape_dc: as === 'dc' || as === 'dcsup', projects: as === 'staff' || /^dc/.test(as) ? ['grape'] : ['guava', 'grape', 'rose'] });
   const delay = ms => new Promise(r => setTimeout(r, ms));
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9฀-๿]/g, '');
   const out = v => Object.assign({}, v);
@@ -64,10 +64,18 @@
     { uuid: 'mv2', id: 'BKK-21', name: 'ร่วมแสงศิลป์ 2 (ตัวอย่าง)', lat: 13.7466, lng: 100.5350, start: '', practice: false },
     { uuid: 'mv3', id: 'BKK-22', name: 'NSP (ตัวอย่าง)', lat: 13.80, lng: 100.60, start: '08:30', practice: false },
     { uuid: 'PRAC-TDP', id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', practice: true, radiusM: 400 }];
+  const attReview = [
+    { employee_id: 'VN-TH-92', name: 'สอง', date: '2026-12-18', type: 'work', status: 'worked', firstVenue: 'ร่วมแสงศิลป์ 1', venueStart: '09:00', firstCheckin: '09:12', finalEod: '17:40', cap: '17:00', net: 6.8, normal: 6.8, ot15: 0, ot1: 0, ot3: 0, hoursStatus: 'final', travel: 'Ineligible', travelReason: 'สาย 12 นาที',
+      items: [{ key: 'late:x1', type: 'late', th: 'เข้างานสาย', fix: 'ack', blocks: '', session: 'x1' }, { key: 'over_end:x1', type: 'over_end', th: 'ส่ง EOD หลังเวลาเลิกงาน (ชั่วโมงถูกตัดที่เวลาเลิก)', fix: 'extra_ot', blocks: '', session: 'x1' }] },
+    { employee_id: 'VN-TH-93', name: 'สาม', date: '2026-12-18', type: 'work', status: 'worked', firstVenue: 'NSP', venueStart: '', firstCheckin: '08:50', finalEod: '', cap: '21:00', net: 0, normal: 0, ot15: 0, ot1: 0, ot3: 0, hoursStatus: 'pending', travel: 'Pending', travelReason: 'ร้านแรกไม่มีเวลาเริ่ม',
+      items: [{ key: 'no_start_time:x2', type: 'no_start_time', th: 'ร้านยังไม่มีเวลาเริ่มงาน', fix: 'schedule', blocks: 'travel', session: 'x2' }, { key: 'missing_eod:x2', type: 'missing_eod', th: 'ไม่มี EOD', fix: 'eod', blocks: 'hours', session: 'x2' }] }
+  ];
   const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
+  if (as === 'dcsup') Object.assign(attDcs[0], { project_id: 'SUP', kit: 'NONE', name: 'แบงค์' });
   attDcs.forEach((d, i) => { d.nickname = ['เดโม', 'บี', 'ซี', 'ดี', 'อี', 'เอฟ', 'ฝน', 'เอช', 'ไอ', 'เจ'][i]; d.line_name = d.linked ? 'LINE ' + d.nickname : ''; });
+  attDcs[9].name_th = attDcs[9].name = ''; attDcs[9].nickname = ''; attDcs[9].kit = '';   // a no-show with no name in HR (hidden in the roster)
   const attSess = JSON.parse(sessionStorage.getItem('mock_attSess') || '[]');   // survives the simulated app close (reload)
   const attSave = () => sessionStorage.setItem('mock_attSess', JSON.stringify(attSess));
   const attUsers = [{ line_user_id: 'Ureq1', nickname: 'ต้น', display_name: 'Ton 🌱', status: 'requested' }, { line_user_id: 'Ureq2', nickname: 'ฝน', display_name: 'Fon', status: 'requested' }];
@@ -84,7 +92,7 @@
         const s = { session_id: b.sessionId, employee_id: 'VN-TH-91', work_date: today, mode: attPractice || v.practice ? 'practice' : 'official', seq: 1, venue_uuid: v.uuid, venue_name: v.name, photo_time: b.photoTime, kit: b.kit, flags: [], status: 'open', eod: null };
         attSess.unshift(s); attSave(); return { ok: true, session: Object.assign(attOut(s), { photo_url: 'https://lh3.googleusercontent.com/d/demo-photo' }) };
       }
-      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, flags: [] }; attSave(); return { ok: true, session: attOut(s) }; }
+      case 'attEod': { const s = attSess.find(x => x.session_id === b.sessionId); if (!s) return { ok: false, code: 'not_found', message: 'not found' }; s.status = 'closed'; s.eod = { submit_time: b.submitTime, filmed_hours: b.filmedHours, sd_cards: b.sdCards, kit_condition: b.kitCondition, distance_m: 40, flags: b.filmedHours * 3600e3 > Date.parse(b.submitTime) - Date.parse(s.photo_time) + 900e3 ? ['filmed_over_span'] : [] }; attSave(); return { ok: true, session: attOut(s) }; }
       case 'attLogError': return { ok: true };
       case 'attHistory': return { ok: true, sessions: attSess.map(attOut) };
       case 'attLeadData': {
@@ -94,6 +102,13 @@
       }
       case 'attLinkDc': { const d = attDcs.find(x => x.employee_id === b.employeeId); if (b.lineUserId && !(b.consent || d.consent)) return { ok: false, code: 'no_consent', message: 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี' }; if (b.kit !== undefined) d.kit = b.kit; if (b.consent !== undefined) d.consent = b.consent; if (b.lineUserId) { d.linked = true; d.line_user_id = b.lineUserId; const i = attUsers.findIndex(u => u.line_user_id === b.lineUserId); if (i >= 0) { d.line_name = attUsers[i].display_name; attUsers.splice(i, 1); } } if (b.unlink) { d.linked = false; d.line_user_id = ''; } return { ok: true, dc: attOut(d) }; }
       case 'attManual': case 'attLeadEod': return { ok: true, session: {} };
+      case 'attReview': return { ok: true, approver: true, today, period: '2026-12-16..2027-01-15', days: attReview.filter(d => d.items.length || d.travel === 'Pending') };
+      case 'attDecide': {
+        const d = attReview.find(x => x.employee_id === b.employeeId && x.date === b.date); if (!d) return { ok: false, code: 'not_found', message: 'not found' };
+        if (b.item === 'travel') { d.travel = b.decision === 'allow' ? 'Eligible' : 'Ineligible'; d.travelReason = (b.decision === 'allow' ? 'อนุมัติ: ' : 'ไม่อนุมัติ: ') + b.reason; d.items = d.items.filter(i => i.blocks !== 'travel' && !['late', 'far_first', 'absent'].includes(i.type)); }
+        else d.items = d.items.filter(i => i.key !== b.item);
+        return { ok: true, day: { travel: d.travel, items: d.items } };
+      }
       default: return { ok: false, code: 'bad_request' };
     }
   }

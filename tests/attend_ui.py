@@ -91,6 +91,11 @@ with sync_playwright() as p:
         pg.click('#eGo'); pg.wait_for_selector('#attDone', timeout=8000); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
         posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
         check(len(posted) >= 2 and 'เลิกงาน' in posted[-1] and '6 ชม. 30 นาที' in posted[-1] and 'สายกล้องหลวม' in posted[-1], f'{tag}: EOD posted to the group')
+        last = posted[-1] if posted else ''
+        check('ธ.ค.' in last or '256' in last, f'{tag}: EOD message has the date')
+        check('GRA-TH' in last and 'Ref:' in last, f'{tag}: EOD message has DC ID and Ref')
+        check('⚠️ ต้องตรวจ' in last and 'มากกว่าเวลาที่อยู่หน้างาน' in last, f'{tag}: EOD message warns filmed hours > time on site')
+        check('อุปกรณ์ชำรุด' in last, f'{tag}: EOD message warns kit damaged')
         check(pg.locator('#attShoot').count() == 1, f'{tag}: after EOD, ready for the next venue')
         pg.click('#attShoot'); pg.wait_for_selector('#agGo', timeout=3000)
         check('เลิกงานที่' in pg.inner_text('#attSheet'), f'{tag}: second check-in asks first (already finished a venue today)')
@@ -135,6 +140,15 @@ with sync_playwright() as p:
     check(pg.locator('.att-camerr').count() == 1, 'camera denied: help screen, no gallery fallback')
     shot(pg, 'camera_denied'); overflow(pg, 'camera denied'); c.close()
 
+    # ---- opened outside the group chat (no client=1): saved, and the DC is told it was not posted ----
+    c = ctx(b, 375, 667)
+    pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(600)
+    pg.select_option('#attVenue', 'mv1'); pg.click('#attShoot'); pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(500)
+    pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000); pg.click('#attGo')
+    pg.wait_for_selector('#attDone', timeout=8000)
+    check('ยังไม่ได้โพสต์ในกลุ่ม' in pg.inner_text('#attDone'), 'outside the chat: told it was saved but not posted')
+    shot(pg, 'nopost_01'); c.close()
+
     # ---- active staff who is not linked yet, on the Grape link: check-in tab shows "ask your lead to link you" ----
     c = ctx(b, 375, 667)
     pg, _ = open_(c, 'mock=1&as=dcnew&p=grape&tour=0'); pg.wait_for_selector('#attAgain', timeout=8000)
@@ -161,23 +175,46 @@ with sync_playwright() as p:
         pg.click('#tabsMob a[data-v=review]'); pg.wait_for_timeout(800)
         if pg.locator('[data-rt=u]').count(): pg.click('[data-rt=u]')
         pg.wait_for_selector('.att-ros', timeout=8000); pg.wait_for_timeout(600)
-        check(pg.locator('.att-ros').count() == 10, f'{tag} roster: one row per HR name')
-        check('5/10' in pg.inner_text('#grapeRoster'), f'{tag} roster: linked count')
+        check(pg.locator('.att-ros').count() == 9, f'{tag} roster: one row per HR name (no-show without a name hidden)')
+        check('5/9' in pg.inner_text('#grapeRoster'), f'{tag} roster: linked count')
         check('GR11' in pg.inner_text('#grapeRoster'), f'{tag} roster: camera from HR shown')
         overflow(pg, f'{tag} roster'); shot(pg, f'roster_{tag}_01')
         if tag == 'i14':
             fon = pg.locator('.att-ros', has_text='(ฝน)')
             check(fon.locator('[data-rpick]').input_value() == 'Ureq2', 'roster: LINE request with the same nickname is suggested')
-            check('Ton' not in pg.inner_text('.ulist') and 'Fon' not in pg.inner_text('.ulist'), 'roster: Grape requests not repeated in the other-staff list')
+            check('Fon' not in pg.inner_text('.ulist'), 'roster: request matching a DC nickname is not repeated in the other-staff list')
             r8 = pg.locator('.att-ros').nth(7)
             r8.locator('[data-rlink]').click(); pg.wait_for_timeout(150)
             check(r8.locator('[data-rpick].err').count() == 1, 'roster: must pick a LINE request')
             r8.locator('[data-rpick]').select_option('Ureq1'); r8.locator('[data-rlink]').click(); pg.wait_for_timeout(150)
             check(r8.locator('.att-chk.errtxt').count() == 1, 'roster: consent tick required when not recorded')
             r8.locator('[data-rcons]').check(); r8.locator('[data-rlink]').click(); pg.wait_for_timeout(1500)
-            check('6/10' in pg.inner_text('#grapeRoster'), 'roster: linked, count updated')
+            check('6/9' in pg.inner_text('#grapeRoster'), 'roster: linked, count updated')
             check('Ton' in pg.inner_text('#grapeRoster'), 'roster: shows the linked LINE name')
             shot(pg, 'roster_i14_02_linked')
+    # ---- review queue (Phase 2) at small widths ----
+    for (W, H, tag) in [(320, 640, 'xs'), (375, 667, 'se')]:
+        c = ctx(b, W, H)
+        pg, _ = open_(c, 'mock=1&as=admin&p=grape&tour=0'); pg.wait_for_selector('#attBody')
+        pg.click('[data-at=lead]'); pg.wait_for_selector('.att-rcard', timeout=6000)
+        check(pg.locator('.att-rcard').count() == 2, f'{tag} review: two days listed')
+        check('ต้องตรวจ (2)' in pg.inner_text('#attReview'), f'{tag} review: count in heading')
+        overflow(pg, f'{tag} review queue'); shot(pg, f'review_{tag}_01')
+        if tag == 'se':
+            card = pg.locator('.att-rcard').first
+            card.locator('[data-d=ack]').click(); pg.wait_for_timeout(700)
+            check(pg.locator('.att-rcard').first.locator('[data-d=ack]').count() == 0, 'review: OK clears the item')
+            pg.locator('.att-rcard').first.locator('[data-d=approve]').click(); pg.wait_for_selector('#decWhy')
+            pg.click('#decGo'); pg.wait_for_timeout(150)
+            check(pg.locator('#decWhy.err').count() == 1, 'review: reason required for extra OT')
+            pg.fill('#decWhy', 'งานเสร็จช้า ร้านขอให้อยู่ต่อ'); pg.click('#decGo'); pg.wait_for_timeout(800)
+            check(pg.locator('#attSheet').count() == 0, 'review: decision saved, sheet closed')
+            card2 = pg.locator('.att-rcard').filter(has_text='สาม')
+            card2.locator('[data-item=travel][data-d=allow]').click(); pg.wait_for_selector('#decWhy')
+            pg.fill('#decWhy', 'ร้านแจ้งเวลาเริ่ม 09:00 แล้ว'); pg.click('#decGo'); pg.wait_for_timeout(800)
+            check('อนุมัติ' in pg.inner_text('#attReview'), 'review: travel allowed shows reason')
+            check(pg.locator('[data-closeq]').count() == 1, 'review: missing EOD offers close-for-them')
+            shot(pg, 'review_se_02_after')
         c.close()
 
     # ---- tapping the check-in tab while the app is still loading: it must stay there ----
@@ -187,6 +224,22 @@ with sync_playwright() as p:
     pg2.wait_for_selector('#tabsMob a[data-v=work]', timeout=8000); pg2.click('#tabsMob a[data-v=work]')
     pg2.wait_for_timeout(3000)
     check(pg2.locator('#tabsMob a[data-v=work].on').count() == 1 and pg2.locator('#map').count() == 0, 'tab tapped during loading stays (no jump back to the map)')
+    c.close()
+
+    # ---- supervisor (SUP row, no camera) ----
+    c = ctx(b, 390, 844)
+    pg, _ = open_(c, 'mock=1&as=dcsup&p=grape&tour=0&client=1'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(600)
+    pg.select_option('#attVenue', 'mv1'); pg.click('#attShoot'); pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(600)
+    pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000)
+    check(pg.eval_on_selector('#attKit', 'e => e.value') == 'NONE' and 'ไม่มีกล้อง' in pg.inner_text('#attKit'), 'supervisor: camera defaults to "no camera"')
+    shot(pg, 'sup_01_confirm'); pg.click('#attGo'); pg.wait_for_selector('#attEodBtn', timeout=10000); pg.wait_for_timeout(600)
+    posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
+    check(posted and 'ไม่มีกล้อง (หัวหน้างาน)' in posted[-1], 'supervisor: group post says no camera')
+    pg.click('#attEodBtn'); pg.wait_for_selector('#eGo', timeout=5000)
+    check(not pg.is_visible('#eSd') and not pg.is_visible('#eCond'), 'supervisor EOD: no hours / SD / camera questions')
+    shot(pg, 'sup_02_eod'); pg.click('#eGo'); pg.wait_for_timeout(2500)
+    posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
+    check(posted and 'เลิกงาน' in posted[-1] and 'ถ่ายได้' not in posted[-1] and 'ไม่มีกล้อง' in posted[-1], 'supervisor: EOD post has no filmed hours: ' + (posted[-1][:80] if posted else ''))
     c.close()
 
     # ---- Guava link: no attendance tab for plain staff ----

@@ -28,8 +28,15 @@
       pickDc: 'เลือกชื่อพนักงาน', consent: 'ได้รับใบยินยอมแล้ว', link: 'เชื่อมบัญชี', dcs: 'รายชื่อ DC (Grape)', linked: 'เชื่อมแล้ว', unlinked: 'ยังไม่เชื่อม', unlink: 'ยกเลิกการเชื่อม',
       unlinkQ: n => `ยกเลิกการเชื่อมบัญชี LINE ของ ${n}?`, saved: 'บันทึกแล้ว', manual: 'บันทึกแทน (กล้อง/GPS/มือถือมีปัญหา)', start: 'เวลาเข้างาน', end: 'เวลาเลิกงาน (ถ้ามี)',
       rosTitle: 'DC โปรเจกต์ Grape', rosHint: 'แต่ละแถวคือรายชื่อจากชีต HR · กล้องผูกตามชีต HR · เลือกบัญชี LINE ที่ขอเข้ามาของคนนั้น แล้วกด เชื่อม (เป็นการอนุมัติด้วย)', rosPick: 'เลือกบัญชี LINE ที่ขอเข้า', rosLink: 'เชื่อม', rosNotYet: '⏳ ยังไม่ได้ขอสิทธิ์ในแอป', rosNoName: 'ไม่มีชื่อในชีต HR', rosCount: (a, b) => `เชื่อมแล้ว ${a}/${b}`, rosCam: 'กล้อง', rosNoCam: 'ยังไม่มีกล้องในชีต HR', rosOthers: 'พนักงานอื่น (ไม่ใช่ DC Grape)', leadLinkMoved: 'เชื่อมบัญชี DC: ไปที่แท็บ อนุมัติ → พนักงาน → DC โปรเจกต์ Grape', rosLinked: n => `✅ LINE: ${n}`,
+      camSteps: '📱 iPhone: ตั้งค่า → LINE → กล้อง → เปิด\n🤖 Android: ตั้งค่า → แอป → LINE → สิทธิ์ → กล้อง → อนุญาต\nแล้วปิดแอป LINE ทั้งหมดแล้วเปิดใหม่', camLead: 'ถ้ายังไม่ได้ ให้หัวหน้า "บันทึกแทน" ให้ก่อน แล้วค่อยแก้กล้องทีหลัง',
+      sentNoPost: 'บันทึกแล้ว ✓ แต่ยังไม่ได้โพสต์ในกลุ่ม · ครั้งหน้าให้เปิดแอปจากลิงก์ในกลุ่ม LINE',
+      noKit: 'ไม่มีกล้อง (หัวหน้างาน)',
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
-      reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ'
+      reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ',
+      hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
+      review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
+      fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
+      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่'
     },
     en: {
       tab: 'Check in', title: 'Check in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -51,8 +58,15 @@
       pickDc: 'Pick the staff name', consent: 'Consent form received', link: 'Link account', dcs: 'Grape DCs', linked: 'linked', unlinked: 'not linked', unlink: 'Unlink',
       unlinkQ: n => `Unlink ${n}'s LINE account?`, saved: 'Saved', manual: 'Enter for a DC (camera / GPS / phone problem)', start: 'Start time', end: 'End time (optional)',
       rosTitle: 'Grape DCs', rosHint: 'One row per person in the HR sheet · camera as in the HR sheet · pick the LINE request that belongs to that person, then Link (this also approves them)', rosPick: 'Pick their LINE request', rosLink: 'Link', rosNotYet: '⏳ Has not requested access yet', rosNoName: 'No name in the HR sheet', rosCount: (a, b) => `${a}/${b} linked`, rosCam: 'Camera', rosNoCam: 'No camera in the HR sheet yet', rosOthers: 'Other staff (not Grape DCs)', leadLinkMoved: 'Link DC accounts: Review → Staff → Grape DCs', rosLinked: n => `✅ LINE: ${n}`,
+      camSteps: '📱 iPhone: Settings → LINE → Camera → on\n🤖 Android: Settings → Apps → LINE → Permissions → Camera → Allow\nThen fully close LINE and open it again', camLead: 'Still not working? Ask your lead to "enter it for you" now and fix the camera later',
+      sentNoPost: 'Saved ✓ but not posted to the group · next time open the app from the link in the LINE group',
+      noKit: 'No camera (supervisor)',
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
-      reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review'
+      reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review',
+      hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
+      review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
+      fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
+      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -97,33 +111,69 @@
     if (photoUrl) msgs.push({ type: 'image', originalContentUrl: photoUrl, previewImageUrl: photoUrl + '=w480' });
     if (!APP().canPost()) { let ty = ''; try { const c = APP().liff().getContext(); ty = c && c.type; } catch (e) { } logErr('post_skip', 'context:' + ty, 'not opened from a chat'); }
     if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages(msgs).catch(e => photoUrl ? APP().liff().sendMessages(msgs.slice(0, 1)) : Promise.reject(e)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
+    // Not opened from the group chat: let the DC pick the group (share target picker) instead of silently not posting.
+    if (!posted) { try { const lf = APP().liff(); if (lf.isApiAvailable && lf.isApiAvailable('shareTargetPicker')) { const r = await lf.shareTargetPicker(msgs, { isMultiple: false }); posted = !!(r && r.status === 'success'); } } catch (e) { logErr('share', e && e.name, e && e.message); } }
     let inClient = false; try { inClient = APP().liff().isInClient(); } catch (e) { }
+    if (!posted) { showDone(t('sentNoPost'), true); setTimeout(() => { const d = $('attDone'); if (d) d.remove(); render(); }, 3200); return posted; }
     showDone(inClient ? t('sentClose') : t('sentOk'));
     if (inClient) setTimeout(() => { try { APP().liff().closeWindow(); } catch (e) { render(); } }, 1100);
     else setTimeout(() => { const d = $('attDone'); if (d) d.remove(); render(); }, 1300);
     return posted;
   }
-  function showDone(msg) { const d = document.createElement('div'); d.id = 'attDone'; d.className = 'att-done'; d.innerHTML = `<div class="att-donebox"><div class="att-check">✓</div><div>${esc(msg)}</div></div>`; document.body.appendChild(d); }
-  function msgCheckIn(body, v) {
-    const L = [`🟢 ${t('msgIn')} · ${A.data.dc.name}`, `📍 ${v.name}`, `🕘 ${hm(body.photoTime)} · ${body.kit}`];
-    if (v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200)) L.push('⚠️ ' + t('msgFar', v.dist));
-    if (practiceNow(v)) L.push('🧪 ' + t('msgPractice'));
+  function showDone(msg, warn) { const d = document.createElement('div'); d.id = 'attDone'; d.className = 'att-done'; d.innerHTML = `<div class="att-donebox"><div class="att-check${warn ? ' warn' : ''}">${warn ? '!' : '✓'}</div><div>${esc(msg)}</div></div>`; document.body.appendChild(d); }
+  // ---------------- group messages (always Thai; same structure as Orange). srv = the server's saved record (null while queued offline) ----------------
+  const thDate = iso => new Date(iso).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Bangkok' });
+  const thDist = m => m >= 1000 ? (Math.round(m / 100) / 10) + ' กม.' : Math.round(m) + ' ม.';
+  const thHM = h => { const hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60); return mm ? `${hh} ชม. ${mm} นาที` : `${hh} ชม.`; };
+  const thSpan = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} นาที` : thHM(m / 60); };
+  const dcLine = () => { const d = A.data.dc || {}, pid = String(d.project_id || '').toUpperCase() === 'SUP' ? 'หัวหน้างาน' : d.project_id; return `👤 ${d.name || ''}${pid ? ` (${pid})` : ''}`; };
+  const venueLine = v => `📍 ${v && v.id ? v.id + ' · ' : ''}${(v && v.name) || ''}`;
+  function msgCheckIn(body, v, srv) {
+    const radius = v.radiusM || A.data.cfg.gpsRadiusM || 200, dist = srv && srv.distance_m != null ? srv.distance_m : v.dist;
+    const L = [`🟢 เข้างาน · ${thDate(body.photoTime)}`, dcLine(), venueLine(v)], warn = [];
+    let tl = `🕘 เข้า ${hm(body.photoTime)}`;
+    if (v.start) {
+      const late = Math.floor((Date.parse(body.photoTime) - Date.parse(bkkDate(Date.parse(body.photoTime)) + 'T' + v.start + ':00+07:00')) / 60000);
+      tl += ` · เริ่มงาน ${v.start}` + (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) ? '' : ' ✓');
+      if (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
+    }
+    L.push(tl, body.kit === 'NONE' ? '📷 ไม่มีกล้อง (หัวหน้างาน)' : `📷 กล้อง ${body.kit}`);
+    if (dist != null && dist > radius) warn.push(`ห่างร้าน ${thDist(dist)}`);
+    if (practiceNow(v)) L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
+    if (warn.length) L.push('⚠️ ต้องตรวจ', ...warn.map(w => '• ' + w));
+    L.push(`Ref: ${String((srv && srv.session_id) || body.sessionId).slice(0, 8)}`);
     return L.join('\n');
   }
-  function msgEod(body, op) {
-    const L = [`🏁 ${t('msgOut')} · ${A.data.dc.name}`, `📍 ${op.venue_name}`, `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} · ${op.kit || ''}`,
-      `🎥 ${t('msgFilmed')} ${fmtHM(body.filmedHours)} · ${t('msgSd')} ${body.sdCards}`, `🔧 ${t('msgKit')}: ${body.kitCondition === 'ok' ? t('kitOk') : t('kitBad') + ' – ' + body.kitNote}`];
-    if (body.issues) L.push(`📝 ${t('msgNote')}: ${body.issues}`);
-    if (op.mode === 'practice') L.push('🧪 ' + t('msgPractice'));
+  function msgEod(body, op, srv) {
+    const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || { name: op.venue_name };
+    const e = srv && srv.eod, flags = (e && e.flags) || [], radius = v.radiusM || A.data.cfg.gpsRadiusM || 200;
+    const onSite = Date.parse(body.submitTime) - Date.parse(op.photo_time), leeway = ((A.data.cfg.filmedLeewayMin == null) ? 15 : A.data.cfg.filmedLeewayMin) * 60000;
+    const L = [`🏁 เลิกงาน · ${thDate(op.photo_time)}`, dcLine(), venueLine(v),
+      `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} (อยู่หน้างาน ${thSpan(onSite)})`,
+    ].concat(op.kit === 'NONE' ? ['📷 ไม่มีกล้อง (หัวหน้างาน)'] : [
+      `🎥 ถ่ายได้ ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`,
+      `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`]);
+    const tasks = (body.tasks || []).concat(body.tasksOther ? [body.tasksOther] : []);
+    if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x));
+    if (body.issues) L.push(`📝 หมายเหตุ: ${body.issues}`);
+    if (op.mode === 'practice') L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
+    const warn = [];
+    if (op.kit !== 'NONE' && (flags.includes('filmed_over_span') || (!e && body.filmedHours * 3600000 > onSite + leeway))) warn.push(`ชั่วโมงถ่าย (${thHM(body.filmedHours)}) มากกว่าเวลาที่อยู่หน้างาน (${thSpan(onSite)})`);
+    const d = e && e.distance_m;
+    if (flags.includes('far') && d != null) warn.push(`ส่ง EOD ห่างร้าน ${thDist(d)}`); else if (flags.includes('far')) warn.push('ส่ง EOD ห่างร้าน');
+    if (body.kitCondition !== 'ok') warn.push('อุปกรณ์ชำรุด');
+    if (warn.length) L.push('⚠️ ต้องตรวจ', ...warn.map(w => '• ' + w));
+    L.push(`Ref: ${String(op.session_id).slice(0, 8)}`);
     return L.join('\n');
   }
   /** Save on phone → send → wait for the server → post to the group and close. No signal: keep it queued and say so. */
   async function submit(kind, body, btn, sheetErr, msg) {
     busyBtn(btn, true);
     const res = await Promise.race([enqueue(kind, body, msg), new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
-    if (res.ok) { closeSheet(); await postAndClose(msg, kind === 'checkin' && res.session && res.session.photo_url); return; }
+    const text = typeof msg === 'function' ? msg(res.ok ? res.session : null) : msg;
+    if (res.ok) { closeSheet(); await postAndClose(text, kind === 'checkin' && res.session && res.session.photo_url); return; }
     if (res.final) { busyBtn(btn, false); if (sheetErr) { sheetErr.textContent = res.err || t('stFailed'); sheetErr.classList.remove('hide'); } return; }
-    setState(body.submissionId, { post: msg });   // posts to the group when it finally sends (app open)
+    setState(body.submissionId, { post: text });   // posts to the group when it finally sends (app open)
     closeSheet(); render(); APP().banner('💾 ' + t('pendingSaved'), 'warn');
   }
 
@@ -211,11 +261,12 @@
       return;
     }
     const op = openSession();
-    let html = `<div class="card att-hello"><div class="att-name">${esc(t('hello', d.dc.name))}</div><div class="small muted">${esc(dLabel(bkkDate(Date.now())))} · ${esc(d.dc.project_id || d.dc.employee_id)}${d.dc.kit ? ' · ' + esc(d.dc.kit) : ''}</div>${d.dc.consent ? '' : `<div class="badbox">${esc(t('noConsent'))}</div>`}</div>`;
+    let html = `<div class="card att-hello"><div class="att-name">${esc(t('hello', d.dc.name))}</div><div class="small muted">${esc(dLabel(bkkDate(Date.now())))} · ${esc(String(d.dc.project_id).toUpperCase() === 'SUP' ? d.dc.employee_id : (d.dc.project_id || d.dc.employee_id))}${d.dc.kit ? ' · ' + esc(d.dc.kit === 'NONE' ? t('noKit') : d.dc.kit) : ''}</div>${d.dc.consent ? '' : `<div class="badbox">${esc(t('noConsent'))}</div>`}</div>`;
     html += obNote();
     if (op) {
       html += `<div class="card att-open"><div class="small muted">${esc(t('working'))}</div><div class="att-venue">${esc(op.venue_name)}</div>
-        <div class="att-time">${esc(t('since'))} <b>${esc(hm(op.photo_time))}</b> · ${esc(op.kit || '')}${op.mode === 'practice' ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>${stChip(op._ob)}
+        ${(v => v && (v.start || v.end) ? `<div class="small muted">🕘 ${esc(t('hoursLine', v.start, v.end, v.otEnd))}</div>` : '')((d.venues || []).find(x => x.uuid === op.venue_uuid))}
+        <div class="att-time">${esc(t('since'))} <b>${esc(hm(op.photo_time))}</b> · ${esc(op.kit === 'NONE' ? t('noKit') : (op.kit || ''))}${op.mode === 'practice' ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>${stChip(op._ob)}
         <button class="btn primary big att-big" id="attEodBtn">${esc(t('eodBtn'))}</button>
         <button class="linkbtn att-fix" id="attFix" type="button">${esc(t('fixBtn'))}</button></div>`;
     } else {
@@ -249,6 +300,7 @@
     el.innerHTML = `${R.twin && !A.venuePick ? `<div class="warnbox">${esc(t('twoNear'))}</div>` : ''}
       <select class="in" id="attVenue"><option value="">${esc(t('pickVenue'))}</option>${opts}</select>
       <div class="small ${g ? 'muted' : (A.gpsErr ? 'errtxt' : 'muted')}" style="margin-top:4px">${esc(gtxt)}</div>
+      ${v && (v.start || v.end) ? `<div class="small muted">🕘 ${esc(t('hoursLine', v.start, v.end, v.otEnd))}</div>` : ''}
       ${v && v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}`;
     $('attVenue').onchange = e => { A.venuePick = e.target.value; drawLoc(); };
   }
@@ -295,7 +347,9 @@
       $('attSnap').onclick = () => snap(v);
     } catch (e) {
       logErr('camera', e && e.name, e && e.message);
-      wrap.innerHTML = `<div class="att-camerr"><h3>${esc(t('camDenied'))}</h3><p>${esc(t('camHelp'))}</p><div class="row"><button class="btn" id="attCamX2">${esc(t('cancel'))}</button><button class="btn primary" id="attCamRe">${esc(t('camTry'))}</button></div></div>`;
+      A.camFails = (A.camFails || 0) + 1;
+      const steps = A.camFails >= 2 ? `<p class="att-steps">${esc(t('camSteps'))}</p><p class="warnbox">${esc(t('camLead'))}</p>` : `<p>${esc(t('camHelp'))}</p>`;
+      wrap.innerHTML = `<div class="att-camerr"><h3>${esc(t('camDenied'))}</h3>${steps}<div class="row"><button class="btn" id="attCamX2">${esc(t('cancel'))}</button><button class="btn primary" id="attCamRe">${esc(t('camTry'))}</button></div></div>`;
       $('attCamX2').onclick = closeCamera; $('attCamRe').onclick = () => { closeCamera(); startCamera(); };
     }
   }
@@ -312,7 +366,7 @@
   function stamped(v) {
     const src = A.shot.canvas, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
     const x = c.getContext('2d'); x.drawImage(src, 0, 0);
-    const g = A.shot.gps, lines = [A.data.dc.name + ' · ' + (A.kit || ''), v.name, new Date(A.shot.at).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' }) + ' (BKK)', g ? `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ±${g.acc}m` : 'GPS: none'];
+    const g = A.shot.gps, lines = [A.data.dc.name + ' · ' + (A.kit === 'NONE' ? 'supervisor' : (A.kit || '')), v.name, new Date(A.shot.at).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' }) + ' (BKK)', g ? `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ±${g.acc}m` : 'GPS: none'];
     const fs = Math.max(14, Math.round(c.width / 36)), pad = Math.round(fs * 0.5), h = lines.length * (fs + 4) + pad * 2;
     x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, c.height - h, c.width, h);
     x.fillStyle = '#fff'; x.font = `600 ${fs}px -apple-system, system-ui, "Noto Sans Thai", sans-serif`;
@@ -327,14 +381,15 @@
   const closeSheet = () => { const s = $('attSheet'); if (s) s.remove(); };
   function openConfirm() {
     const v = chosenVenue(); if (!v || !A.shot) return;
-    const kits = (A.data.cfg.kits || []);
-    if (!A.kit) A.kit = A.data.dc.kit || '';
+    const sup = String(A.data.dc.project_id || '').toUpperCase() === 'SUP';
+    const kits = (sup ? ['NONE'] : []).concat(A.data.cfg.kits || []);
+    if (!A.kit) A.kit = A.data.dc.kit || (sup ? 'NONE' : '');
     const s = sheet(`<h3>${esc(A.fixing ? t('fixTitle') : t('confirmIn'))}</h3>${A.fixing ? `<div class="infobox">${esc(t('fixHint'))}</div>` : ''}
       <img class="att-prev" id="attPrev" alt="">
       <div class="att-kv"><span>${esc(t('venue'))}</span><b>${esc(v.name)}</b></div>
       <div class="att-kv"><span>🕘</span><b>${esc(hm(A.shot.at))}</b>${practiceNow(v) ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>
       ${v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}${!A.shot.gps ? `<div class="warnbox">${esc(t('gpsOff'))}</div>` : ''}
-      <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option ${k === A.kit ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option value="${esc(k)}" ${k === A.kit ? 'selected' : ''}>${esc(k === 'NONE' ? t('noKit') : k)}</option>`).join('')}</select>
       <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div><div class="badbox hide" id="attGoErr"></div>`);
     const prev = () => { $('attPrev').src = stamped(v); };
     prev();
@@ -344,7 +399,7 @@
       if ($('attGo').disabled) return;
       const g = A.shot.gps, body = { submissionId: APP().uuid(), sessionId: APP().uuid(), venueUuid: v.uuid, photoTime: A.shot.at, lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null, kit: A.kit, photo: $('attPrev').src };
       if (A.fixing) body.replaceSessionId = A.fixing.session_id;
-      const msg = msgCheckIn(body, v);
+      const msg = srv => msgCheckIn(body, v, srv);
       $('attRetake').disabled = true;
       A.shot = null; A.fixing = null; A.venuePick = '';
       submit('checkin', body, $('attGo'), $('attGoErr'), msg);
@@ -364,13 +419,13 @@
   function openEod(op) {
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || {};
     const tasks = (APP().S.tasks || []).filter(tk => tk.venue_uuid === op.venue_uuid && (!tk.project || tk.project === 'grape')).map(tk => tk.name).filter((n, i, a) => n && a.indexOf(n) === i);
-    const E = { tasks: [], cond: 'ok', sd: 0 };
+    const E = { tasks: [], cond: 'ok', sd: 0 }, nk = op.kit === 'NONE';   // supervisor without a camera: no hours / SD / kit questions
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
-      <label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}
+      <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
       ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
-      <label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
-      <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div>
+      <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
+      <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><textarea class="in" id="eIssues" maxlength="800"></textarea>
       <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`);
@@ -382,7 +437,7 @@
     $('eX').onclick = closeSheet;
     $('eGo').onclick = () => {
       if ($('eGo').disabled) return;
-      const hrs = hmRead('eH'), badH = hrs == null;
+      const hrs = nk ? 0 : hmRead('eH'), badH = hrs == null;
       const note = $('eNote').value.trim(), badN = E.cond === 'damaged' && !note;
       $('eNote').classList.toggle('err', badN); $('eNoteErr').classList.toggle('hide', !badN);
       if (badH || badN) return;
@@ -390,7 +445,7 @@
       const body = { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
         filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: $('eIssues').value.trim() };
       $('eX').disabled = true;
-      submit('eod', body, $('eGo'), $('eErr'), msgEod(body, op));
+      submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv));
     };
   }
 
@@ -454,46 +509,83 @@
   function setState(id, patch) { obSet(outbox().map(x => x.id === id ? Object.assign(x, patch) : x)); }
   /** Redraw without losing an open sheet or the camera. */
   function renderSoft() { if (!$('attSheet') && !$('attCam') && !$('attDone')) render(); }
-  function logErr(where, code, message) { try { APP().api('attLogError', { where, code: String(code || ''), message: String(message || '').slice(0, 280), clientVersion: APP().version }); } catch (e) { } }
+  function logErr(where, code, message) { const k = where + '|' + code; A.logged = A.logged || {}; if (A.logged[k]) return; A.logged[k] = 1; try { APP().api('attLogError', { where, code: String(code || ''), message: String(message || '').slice(0, 280), clientVersion: APP().version }); } catch (e) { } }
 
   // ---------------- lead ----------------
   async function renderLead(resync) {
-    const box = $('attBody');
+    const box = $('attBody'), fetched = !A.lead || !!resync;
     if (!A.lead || resync) { box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`; const r = await APP().api('attLeadData', { resync: !!resync }); if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; } A.lead = r; }
     const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || a.employee_id).localeCompare(String(b.project_id || b.employee_id)));
-    const kitSel = (id, cur) => `<select class="in att-kitsel" data-kit="${esc(id)}" aria-label="${esc(t('kit'))}"><option value="">${esc(t('kit'))}</option>${L.kits.map(k => `<option ${k === cur ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
     const board = dcs.filter(d => d.linked).map(d => {
       const ss = L.board[d.employee_id] || [], op = ss.find(s => s.status === 'open'), last = ss[ss.length - 1];
       const st = op ? `<span class="stchip ok">${esc(op.venue_name)} · ${esc(hm(op.photo_time))}</span>` : last ? `<span class="stchip">${esc(t('done'))} ${esc(hm(last.eod && last.eod.submit_time))}</span>` : `<span class="stchip pend">${esc(t('notIn'))}</span>`;
       const fl = ss.some(s => s.flags.length || (s.eod && s.eod.flags.length)) ? ` <span class="stchip bad">${esc(t('flagsT'))}</span>` : '';
       const pr = ss.some(s => s.mode === 'practice') ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : '';
-      return `<div class="att-hrow"><div><b>${esc(d.name)}</b> <span class="small muted">${esc(d.kit || '')}</span><div>${st}${pr}${fl}</div></div>${op ? `<button class="btn att-sm" data-close="${esc(op.session_id)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>` : ''}</div>`;
+      return `<div class="att-hrow"><div><b>${esc(d.name)}</b> <span class="small muted">${esc(d.kit === 'NONE' ? t('noKit') : (d.kit || ''))}</span><div>${st}${pr}${fl}</div></div>${op ? `<button class="btn att-sm" data-close="${esc(op.session_id)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>` : ''}</div>`;
     }).join('');
-    const unl = dcs.filter(d => !d.linked);
-    const reqs = L.users.map(u => `<div class="att-req" data-u="${esc(u.line_user_id)}"><div><b>${esc(u.nickname || u.display_name)}</b> <span class="small muted">LINE: ${esc(u.display_name)}</span></div>
-      <select class="in" data-pick><option value="">${esc(t('pickDc'))}</option>${unl.map(d => `<option value="${esc(d.employee_id)}">${esc(d.project_id || d.employee_id)} · ${esc(d.name_th || d.name)}</option>`).join('')}</select>
-      <div class="row" style="margin-top:6px">${kitSel('', '')}<label class="att-chk"><input type="checkbox" data-consent> ${esc(t('consent'))}</label></div>
-      <button class="btn primary" data-link style="width:100%;margin-top:6px">${esc(t('link'))}</button></div>`).join('');
-    const list = dcs.map(d => `<div class="att-hrow"><div><b>${esc(d.project_id || d.employee_id)}</b> ${esc(d.name_th || d.name)} <span class="small ${d.linked ? 'muted' : 'errtxt'}">· ${esc(d.linked ? t('linked') : t('unlinked'))}</span>
-      <div class="row" style="margin-top:4px">${kitSel(d.employee_id, d.kit)}<label class="att-chk"><input type="checkbox" data-cons="${esc(d.employee_id)}" ${d.consent ? 'checked' : ''}> ${esc(t('consent'))}</label>${d.linked ? `<button class="linkbtn" data-unlink="${esc(d.employee_id)}" data-who="${esc(d.name)}">${esc(t('unlink'))}</button>` : ''}</div></div></div>`).join('');
-    box.innerHTML = `<h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
+    box.innerHTML = `<div id="attReview"></div><h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
       <div class="card small" id="attLinkMoved">👥 ${esc(t('leadLinkMoved'))}</div>
       <h3 class="sec">${esc(t('manual'))}</h3><div class="card" id="attManual"></div><div id="attLeadMsg"></div>`;
     drawManual();
-    const save = async (body, done) => { const r = await APP().api('attLinkDc', Object.assign({ submissionId: APP().uuid() }, body)); if (!r.ok) { alert(APP().errText(r)); return false; } const i = L.dcs.findIndex(x => x.employee_id === r.dc.employee_id); if (i >= 0) L.dcs[i] = r.dc; APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1500); if (done) done(); return true; };
-    box.querySelectorAll('.att-req').forEach(el => {
-      el.querySelector('[data-link]').onclick = async e => {
-        const emp = el.querySelector('[data-pick]').value, kit = el.querySelector('[data-kit]').value, ok = el.querySelector('[data-consent]').checked;
-        el.querySelector('[data-pick]').classList.toggle('err', !emp); el.querySelector('.att-chk').classList.toggle('errtxt', !ok);
-        if (!emp || !ok) return;
-        const btn = e.currentTarget; busyBtn(btn, true, t('saved').replace(/.*/, APP().S.lang === 'th' ? 'กำลังบันทึก…' : 'Saving…'));
-        if (await save({ employeeId: emp, lineUserId: el.dataset.u, kit, consent: true })) { A.lead = null; renderLead(); } else busyBtn(btn, false);
+    drawReview(fetched);
+    box.querySelectorAll('[data-close]').forEach(b => b.onclick = () => leadClose(b.dataset.close, b.dataset.who));
+  }
+  // ---------------- review queue (Phase 2) ----------------
+  async function drawReview(fresh) {
+    const el = $('attReview'); if (!el) return;
+    if (!A.review || fresh) {
+      if (!A.review) el.innerHTML = `<h3 class="sec">${esc(t('review', '…'))}</h3><div class="card center muted small">${esc(APP().t('loading'))}</div>`;
+      const r = await APP().api('attReview', {});
+      if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
+      A.review = r;
+    }
+    const R = A.review, days = R.days, max = A.reviewAll ? days.length : 15;
+    const trTxt = d => ({ Eligible: t('trE'), Ineligible: t('trI'), Pending: t('trP') }[d.travel] || t('trN'));
+    const trCls = d => ({ Eligible: 'ok', Ineligible: 'bad', Pending: 'pend' }[d.travel] || '');
+    const card = (d, i) => {
+      const hrs = d.status === 'worked' ? (d.hoursStatus === 'final' ? `${d.net} ${esc(t('net'))}${d.ot15 || d.ot3 ? ` · OT ${d.ot15 || d.ot3}` : ''}` : esc(t('hPend'))) : '';
+      const times = d.status === 'worked' ? `${esc(t('dayIn'))} ${esc(d.firstCheckin || '?')}${d.venueStart ? ` (${esc(d.venueStart)})` : ''} · ${esc(t('dayOut'))} ${esc(d.finalEod || '—')}${d.cap ? ` · ${esc(t('cap'))} ${esc(d.cap)}` : ''}` : '';
+      const items = d.items.map(it => {
+        let btns = '';
+        if (it.fix === 'ack') btns = `<button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="ack">${esc(t('ack'))}</button>`;
+        else if (it.fix === 'extra_ot') btns = `${R.approver ? `<button class="btn att-sm primary" data-dec="${i}" data-item="${esc(it.key)}" data-d="approve" data-why="1">${esc(t('approveOt'))}</button>` : ''}<button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="keep_cap">${esc(t('keepCap'))}</button>`;
+        else if (it.fix === 'eod') btns = `<button class="btn att-sm" data-closeq="${esc(it.session)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>`;
+        else if (it.fix === 'schedule') btns = `<span class="small muted">${esc(t('fixSched'))}</span>`;
+        return `<div class="att-item"><span>⚠️ ${esc(it.th)}</span><span class="att-btns">${btns}</span></div>`;
+      }).join('');
+      const tr = d.status === 'worked' || d.status === 'absent' ? (R.approver
+        ? `<div class="att-btns" style="margin-top:6px"><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="allow" data-why="1">✅ ${esc(t('travelAllow'))}</button><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="deny" data-why="1">✖ ${esc(t('travelDeny'))}</button></div>`
+        : (d.travel === 'Pending' ? `<div class="small muted" style="margin-top:4px">${esc(t('travel'))}: ${esc(t('onlyAppr'))}</div>` : '')) : '';
+      return `<div class="att-rcard"><div class="att-rhead"><b>${esc(d.name)}</b> <span class="small muted">${esc(dLabel(d.date))}</span>
+        <span class="stchip ${trCls(d)}">${esc(t('travel'))}: ${esc(trTxt(d))}</span></div>
+        ${times ? `<div class="small muted">${times}${hrs ? ' · ' + hrs : ''}</div>` : ''}
+        ${d.travelReason ? `<div class="small">${esc(d.travelReason)}</div>` : ''}${items}${tr}</div>`;
+    };
+    el.innerHTML = `<h3 class="sec">${esc(t('review', days.length))}</h3>` + (days.length
+      ? `<div class="card">${days.slice(0, max).map(card).join('')}${days.length > max ? `<button class="btn" id="attRevMore" style="width:100%;margin-top:6px">${esc(t('reviewMore', days.length - max))}</button>` : ''}</div>`
+      : `<div class="card center small">${esc(t('reviewNone'))}</div>`);
+    const more = $('attRevMore'); if (more) more.onclick = () => { A.reviewAll = true; drawReview(); };
+    el.querySelectorAll('[data-closeq]').forEach(b => b.onclick = () => leadClose(b.dataset.closeq, b.dataset.who));
+    el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
+      const d = days[+b.dataset.dec], body = { employeeId: d.employee_id, date: d.date, item: b.dataset.item, decision: b.dataset.d };
+      if (!b.dataset.why) return decide(body, b);
+      sheet(`<h3>${esc(t('decideTitle'))} · ${esc(d.name)}</h3><div class="small muted">${esc(dLabel(d.date))} · ${esc(b.textContent.trim())}</div>
+        <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
+        <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`);
+      $('decX').onclick = closeSheet;
+      $('decGo').onclick = async () => {
+        const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return;
+        if (await decide(Object.assign(body, { reason: why }), $('decGo'))) closeSheet();
       };
     });
-    box.querySelectorAll('[data-kit]').forEach(s => { if (s.dataset.kit) s.onchange = () => save({ employeeId: s.dataset.kit, kit: s.value }); });
-    box.querySelectorAll('[data-cons]').forEach(c => c.onchange = () => save({ employeeId: c.dataset.cons, consent: c.checked }));
-    box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => { if (!confirm(t('unlinkQ', b.dataset.who))) return; if (await save({ employeeId: b.dataset.unlink, unlink: true })) { A.lead = null; renderLead(); } });
-    box.querySelectorAll('[data-close]').forEach(b => b.onclick = () => leadClose(b.dataset.close, b.dataset.who));
+  }
+  async function decide(body, btn) {
+    busyBtn(btn, true);
+    const r = await APP().api('attDecide', Object.assign({ submissionId: APP().uuid() }, body));
+    if (!r.ok) { busyBtn(btn, false); alert(APP().errText(r)); return false; }
+    APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1200);
+    await drawReview(true);
+    return true;
   }
   // ---------------- Grape DC roster (Review → Staff): one row per HR name, link the LINE request here ----------------
   async function renderRoster(el, resync) {
@@ -504,16 +596,16 @@
       if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
       A.lead = r;
     }
-    const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || 'zz' + a.employee_id).localeCompare(String(b.project_id || 'zz' + b.employee_id)));
+    const L = A.lead, dcs = L.dcs.filter(d => d.linked || d.name_th || d.name_en || d.nickname).sort((a, b) => String(a.project_id || 'zz' + a.employee_id).localeCompare(String(b.project_id || 'zz' + b.employee_id)));   // no-shows with no name in HR are hidden
     const reqs = L.users.slice();
     // suggest the request whose nickname matches the DC's nickname (only when exactly one matches)
     const guess = d => { const m = reqs.filter(u => d.nickname && String(u.nickname || '').trim() === String(d.nickname).trim()); return m.length === 1 ? m[0].line_user_id : ''; };
     const linked = dcs.filter(d => d.linked).length;
     const row = d => {
       const name = d.name_th || d.name || '', hasName = !!(d.name_th || d.nickname);
-      const cam = d.kit ? `📷 ${esc(d.kit)}` : `<span class="errtxt">📷 ${esc(t('rosNoCam'))}</span>`;
+      const cam = d.kit === 'NONE' ? `📷 ${esc(t('noKit'))}` : d.kit ? `📷 ${esc(d.kit)}` : `<span class="errtxt">📷 ${esc(t('rosNoCam'))}</span>`;
       let right;
-      if (d.linked) right = `<span class="stchip ok">${esc(t('rosLinked', d.line_name || '—'))}</span> <button class="linkbtn" data-runlink="${esc(d.employee_id)}" data-who="${esc(d.nickname || name)}">${esc(t('unlink'))}</button>`;
+      if (d.linked) right = `<span class="stchip ok">${esc(t('rosLinked', d.line_name || '—'))}</span> <button class="linkbtn att-unlink" data-runlink="${esc(d.employee_id)}" data-who="${esc(d.nickname || name)}">${esc(t('unlink'))}</button>`;
       else if (!hasName) right = `<span class="small errtxt">${esc(t('rosNoName'))}</span>`;
       else if (!reqs.length) right = `<span class="stchip pend">${esc(t('rosNotYet'))}</span>`;
       else { const g = guess(d); right = `<div class="att-rlink"><select class="in" data-rpick><option value="">${esc(t('rosPick'))}</option>${reqs.map(u => `<option value="${esc(u.line_user_id)}" ${u.line_user_id === g ? 'selected' : ''}>${esc(u.nickname || '')} · LINE: ${esc(u.display_name || '')}</option>`).join('')}</select>
@@ -542,7 +634,9 @@
     });
     const rr = el.querySelector('#rosResync'); if (rr) rr.onclick = () => renderRoster(el, true);
   }
-  const rosterCandidates = () => (A.lead && A.lead.users || []).map(u => u.line_user_id);
+  // Requests that look like a Grape DC (same nickname as an unlinked DC) are handled in the roster only; everyone else also stays in the normal Waiting list.
+  const rosterCandidates = () => { const L = A.lead; if (!L) return []; const nicks = new Set(L.dcs.filter(d => !d.linked && d.nickname).map(d => String(d.nickname).trim()));
+    return (L.users || []).filter(u => nicks.has(String(u.nickname || '').trim())).map(u => u.line_user_id); };
 
   const localDt = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16);
   const fromLocal = s => s ? new Date(s + ':00+07:00').toISOString() : '';
@@ -582,7 +676,7 @@
       busyBtn($('lcGo'), true);
       const r = await APP().api('attLeadEod', { submissionId: APP().uuid(), sessionId, end: fromLocal($('lcEnd').value), filmedHours: lh, sdCards: parseInt($('lcSd').value, 10) || 0, kitCondition: 'ok', reason: $('lcWhy').value.trim() });
       if (!r.ok) { busyBtn($('lcGo'), false); alert(APP().errText(r)); return; }
-      closeSheet(); A.lead = null; renderLead();
+      closeSheet(); A.lead = null; A.review = null; renderLead();
     };
   }
 
