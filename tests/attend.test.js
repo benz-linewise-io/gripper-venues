@@ -94,7 +94,7 @@ t('roles: only grape_lead/admin get lead data; requested DC cannot call attendan
   assert.strictEqual(call({ action: 'attBootstrap', idToken: DC1 }).code, 'forbidden');
   const L = call({ action: 'attLeadData', idToken: LEAD });
   assert.ok(L.ok);
-  assert.strictEqual(L.dcs.length, 3);
+  assert.strictEqual(L.dcs.length, 4);   // 3 DCs + the TEST row (listed for trying the app)
   assert.ok(L.users.some(u => u.line_user_id === 'Udc1' && u.status === 'requested'));
   assert.ok(!L.users.some(u => u.line_user_id === 'Ulead' || u.line_user_id === 'Uadmin'), 'approvers/admins are not link candidates');
   // approved in the user list first (projects default to 'all'): still offered for linking
