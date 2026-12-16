@@ -27,7 +27,7 @@ env.props.EMP_ID = emp.id;
 
 const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
 ctx.Buffer = Buffer;
-for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs']) {
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
 }
 const call = body => { const s = JSON.stringify(body); return JSON.parse(ctx.doPost({ postData: { contents: s, length: s.length } }).s); };
@@ -365,6 +365,154 @@ t('pure helpers: dates, times, practice rules', () => {
   assert.strictEqual(A.isPractice(cfg, '2026-12-17', 'BKK-1'), false);
   assert.strictEqual(A.isPractice(cfg, '2026-12-18', 'PRAC-TDP'), true);
   assert.strictEqual(A.bkkDate(Date.parse('2026-12-16T17:30:00Z')), '2026-12-17', 'after midnight Bangkok');
+});
+
+// ---------------- Phase 2: hours, OT, travel, review ----------------
+t('calc: hours, OT, travel rules (pure)', () => {
+  const C = ctx.ATTC;
+  const cfg = { normalH: 8, lateAllowMin: 1, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: ['2026-12-31'], restDays: [0] };
+  const ms = (d, hm) => Date.parse(d + 'T' + hm + ':00+07:00');
+  const S1 = (d, o) => Object.assign({ id: 's1', venue: 'A', start: '09:00', end: '17:00', otEnd: '', checkinMs: ms(d, '08:55'), flags: [], manual: false, eod: { ms: ms(d, '17:00'), flags: [] } }, o || {});
+  const day = (d, sessions, extra) => C.day(cfg, Object.assign({ date: d, type: C.dayType(cfg, d), leave: false, closed: true, sessions, decisions: { acks: {} } }, extra || {}));
+  const open = r => JSON.parse(JSON.stringify(r.items.filter(i => i.open).map(i => i.type).sort()));
+  // on time, 09:00 (not 08:55) → 17:00: span 8, break 1, net 7
+  let r = day('2026-12-18', [S1('2026-12-18')]);
+  assert.strictEqual(r.countedStart, '09:00'); assert.strictEqual(r.net, 7); assert.strictEqual(r.normal, 7); assert.strictEqual(r.ot15, 0);
+  assert.strictEqual(r.travel, 'Eligible'); assert.strictEqual(r.hoursStatus, 'final'); assert.deepStrictEqual(open(r), []);
+  // EOD 17:05 → capped at 17:00, review item; approver approves extra → counts to 17:05
+  r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '17:05'), flags: [] } })]);
+  assert.strictEqual(r.countedEnd, '17:00'); assert.deepStrictEqual(open(r), ['over_end']);
+  r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '17:30'), flags: [] } })], { decisions: { extraOt: true, acks: {} } });
+  assert.strictEqual(r.countedEnd, '17:30'); assert.strictEqual(r.net, 7.5); assert.deepStrictEqual(open(r), []);
+  // 1 minute late = still OK; 2 minutes = allowance lost, hours from check-in
+  assert.strictEqual(day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:01') })]).travel, 'Eligible');
+  r = day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:02') })]);
+  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 2/.test(r.travelReason)); assert.strictEqual(r.countedStart, '09:02');
+  // OT end 20:00: EOD 20:30 capped at 20:00 → net 10 = 8 normal + 2 OT 1.5x
+  r = day('2026-12-18', [S1('2026-12-18', { otEnd: '20:00', eod: { ms: ms('2026-12-18', '20:30'), flags: [] } })]);
+  assert.strictEqual(r.cap, '20:00'); assert.strictEqual(r.normal, 8); assert.strictEqual(r.ot15, 2); assert.deepStrictEqual(open(r), ['over_end']);
+  // Sunday and holiday: 1x first 8, 3x after
+  r = day('2026-12-20', [S1('2026-12-20', { otEnd: '19:00', eod: { ms: ms('2026-12-20', '19:00'), flags: [] } })]);
+  assert.strictEqual(r.ot1, 8); assert.strictEqual(r.ot3, 1); assert.strictEqual(r.normal, 0); assert.strictEqual(r.travel, 'Eligible');
+  r = day('2026-12-31', [S1('2026-12-31')]); assert.strictEqual(r.ot1, 7); assert.strictEqual(r.normal, 0);
+  // short day: no break when span ≤ 5 h
+  r = day('2026-12-18', [S1('2026-12-18', { end: '14:00', eod: { ms: ms('2026-12-18', '14:00'), flags: [] } })]); assert.strictEqual(r.net, 5); assert.strictEqual(r.brk, 0);
+  // missing EOD (day closed): hours pending, allowance lost; still working today: no item yet
+  r = day('2026-12-18', [S1('2026-12-18', { eod: null })]);
+  assert.strictEqual(r.hoursStatus, 'pending'); assert.strictEqual(r.travel, 'Ineligible'); assert.deepStrictEqual(open(r), ['missing_eod']);
+  r = day('2026-12-18', [S1('2026-12-18', { eod: null })], { closed: false }); assert.deepStrictEqual(open(r), []); assert.strictEqual(r.hoursStatus, 'in_progress');
+  // two venues: travel between counts; first far = lost; second far = review only; cap = LAST venue end
+  const two = (f1, f2) => [S1('2026-12-18', { flags: f1, end: '12:00', eod: { ms: ms('2026-12-18', '12:00'), flags: [] } }),
+    { id: 's2', venue: 'B', start: '13:00', end: '18:00', otEnd: '', checkinMs: ms('2026-12-18', '12:40'), flags: f2, manual: false, eod: { ms: ms('2026-12-18', '18:10'), flags: [] } }];
+  r = day('2026-12-18', two([], ['far']));
+  assert.strictEqual(r.travel, 'Eligible'); assert.strictEqual(r.countedEnd, '18:00'); assert.strictEqual(r.net, 8); assert.deepStrictEqual(open(r), ['far', 'over_end']);
+  assert.strictEqual(r.venues, 'A → B');
+  r = day('2026-12-18', two(['far'], [])); assert.strictEqual(r.travel, 'Ineligible');
+  // first EOD far also loses it
+  r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '17:00'), flags: ['far'] } })]); assert.strictEqual(r.travel, 'Ineligible');
+  // can't verify: no start time / no GPS / manual → Pending until an approver decides
+  r = day('2026-12-18', [S1('2026-12-18', { start: '' })]); assert.strictEqual(r.travel, 'Pending'); assert.ok(open(r).includes('no_start_time'));
+  r = day('2026-12-18', [S1('2026-12-18', { start: '' })], { decisions: { allow: { reason: 'ร้านแจ้งเวลาแล้ว' }, acks: {} } });
+  assert.strictEqual(r.travel, 'Eligible'); assert.deepStrictEqual(open(r), []);
+  r = day('2026-12-18', [S1('2026-12-18', { flags: ['gps_none'] })]); assert.strictEqual(r.travel, 'Pending');
+  r = day('2026-12-18', [S1('2026-12-18', { manual: true, flags: ['manual'] })]); assert.strictEqual(r.travel, 'Pending'); assert.ok(open(r).includes('manual'));
+  // excuse a late day
+  r = day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:20') })], { decisions: { allow: { reason: 'รถเสีย' }, acks: {} } });
+  assert.strictEqual(r.travel, 'Eligible'); assert.ok(/รถเสีย/.test(r.travelReason));
+  // no end time: hours pending
+  r = day('2026-12-18', [S1('2026-12-18', { end: '' })]); assert.strictEqual(r.hoursStatus, 'pending'); assert.ok(open(r).includes('no_end_time'));
+  // early leave / late EOD flags (hours stay as worked)
+  r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '16:00'), flags: [] } })]); assert.deepStrictEqual(open(r), ['early_leave']); assert.strictEqual(r.net, 6);
+  r = day('2026-12-18', [S1('2026-12-18', { otEnd: '23:00', eod: { ms: ms('2026-12-18', '22:10'), flags: [] } })]); assert.ok(open(r).includes('late_eod'));
+  // no check-in: absent on a workday, off on Sunday, N/A on leave
+  r = day('2026-12-18', []); assert.strictEqual(r.status, 'absent'); assert.strictEqual(r.travel, 'Ineligible'); assert.deepStrictEqual(open(r), ['absent']);
+  assert.strictEqual(day('2026-12-20', []).status, 'off');
+  r = day('2026-12-18', [], { leave: true }); assert.strictEqual(r.status, 'leave'); assert.strictEqual(r.travel, 'N/A');
+  // acknowledging clears an info item
+  r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '16:00'), flags: [] } })], { decisions: { acks: { 'early_leave:s1': 1 } } });
+  assert.deepStrictEqual(open(r), []);
+  // Adecco period 16th → 15th
+  assert.strictEqual(C.period('2026-12-20', 16), '2026-12-16..2027-01-15');
+  assert.strictEqual(C.period('2027-01-15', 16), '2026-12-16..2027-01-15');
+  assert.strictEqual(C.period('2027-01-16', 16), '2027-01-16..2027-02-15');
+  assert.strictEqual(C.period('2026-12-05', 16), '2026-11-16..2026-12-15');
+});
+
+t('recompute + review queue + decisions (roles enforced, audited)', () => {
+  setSetting('projectStart', '2026-12-01'); setSetting('practiceDates', []);
+  const D = new ctx.Tbl('ATT', 'DCs'); D.all().forEach(d => D.update(d, { official_start: '2026-12-01', hr_status: '' }));
+  // schedule: ven-1 09:00–17:00
+  const W = ctx.ss_('ATT').getSheetByName('Work schedule'), head = JSON.parse(JSON.stringify(W.getRange(1, 1, 1, 8).getValues()[0]));
+  assert.deepStrictEqual(head, ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes']);
+  const row = new ctx.Tbl('ATT', 'Work schedule').all().find(r => r.venue_uuid === 'ven-1');
+  W.getRange(row._row, 5).setValue('17:00');
+  const iso = (d, hm) => d + 'T' + hm + ':00.000+07:00';
+  const Ss = new ctx.Tbl('ATT', 'Sessions'), Es = new ctx.Tbl('ATT', 'EODs');
+  const mk = (emp, d, inHm, outHm, flags) => {
+    const id = uuid(); Ss.insert({ session_id: id, employee_id: emp, work_date: d, mode: 'official', seq: 1, venue_uuid: 'ven-1', venue_id: 'BKK-20', venue_name: 'ร่วมแสงศิลป์ 1',
+      photo_time: iso(d, inHm), venue_start: '09:00', flags: flags || '', status: outHm ? 'closed' : 'open', created_at: iso(d, inHm) });
+    if (outHm) Es.insert({ eod_id: uuid(), session_id: id, employee_id: emp, work_date: d, mode: 'official', submit_time: iso(d, outHm), flags: '' });
+    return id;
+  };
+  mk('VN-TH-091', '2026-12-10', '08:58', '17:00');        // Thu on time
+  mk('VN-TH-091', '2026-12-11', '09:10', '17:40');        // Fri late + over end
+  mk('VN-TH-091', '2026-12-13', '09:00', '19:00');        // Sun: 1x/3x (cap 17:00 → 7 h net)
+  mk('VN-TH-091', '2026-12-14', '09:00', '');             // missing EOD
+  new ctx.Tbl('ATT', 'Leave').insert({ employee_id: 'VN-TH-091', date: '2026-12-12', type: 'personal', entered_by: 'Yu' });
+  const res = ctx.attRecompute_();
+  assert.ok(res.days > 0);
+  const daily = new ctx.Tbl('ATT', 'Daily summary').all().filter(r => r.employee_id === 'VN-TH-091');
+  const at = d => daily.find(r => String(r.work_date).slice(0, 10) === d);
+  assert.strictEqual(Number(at('2026-12-10').net_h), 7); assert.strictEqual(at('2026-12-10').travel, 'Eligible');
+  assert.strictEqual(at('2026-12-11').travel, 'Ineligible'); assert.strictEqual(at('2026-12-11').counted_end, '17:00');
+  assert.strictEqual(Number(at('2026-12-13').ot1_h), 7); assert.strictEqual(at('2026-12-13').day_type, 'rest');
+  assert.strictEqual(at('2026-12-12').status, 'leave'); assert.strictEqual(at('2026-12-12').travel, 'N/A');
+  assert.strictEqual(at('2026-12-14').hours_status, 'pending');
+  assert.strictEqual(at('2026-12-09').status, 'absent');
+  // people HR marks 'Not started' (or with no start date) are never counted absent
+  D.insert({ employee_id: 'VN-TH-058', name_th: 'MISS.THIDA', hr_status: 'Not started', synced_at: '2026-12-01' });
+  ctx.tblReset_(true); ctx.attRecompute_();
+  assert.ok(!new ctx.Tbl('ATT', 'Daily summary').all().some(r => r.employee_id === 'VN-TH-058'), 'Not started: no absent days');
+  const sum = new ctx.Tbl('ATT', 'Adecco hours').all();
+  const p1 = sum.find(r => r.employee_id === 'VN-TH-091' && r.period === '2026-11-16..2026-12-15');
+  assert.ok(p1, JSON.stringify(sum.map(r => r.period)));
+  assert.strictEqual(Number(p1.normal_h), 13.83);   // 7 + (09:10→17:00 − 1 h break) assert.strictEqual(Number(p1.ot1_h), 7); assert.strictEqual(Number(p1.travel_days), 1);
+  assert.strictEqual(Number(p1.hours_pending_days), 1); assert.strictEqual(Number(p1.leave_days), 1);
+  // review queue (lead)
+  assert.strictEqual(call({ action: 'attReview', idToken: DC1 }).code, 'forbidden');
+  const q = call({ action: 'attReview', idToken: LEAD });
+  assert.ok(q.days.length, JSON.stringify(q).slice(0, 300));
+  const d11 = q.days.find(x => x.employee_id === 'VN-TH-091' && x.date === '2026-12-11');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d11.items.map(i => i.type).sort())), ['late', 'over_end']);
+  assert.strictEqual(q.approver, false);
+  // travel + extra OT need an approver; ack does not
+  const dec = (tk, item, decision, reason) => call({ action: 'attDecide', idToken: tk, submissionId: uuid(), employeeId: 'VN-TH-091', date: '2026-12-11', item, decision, reason });
+  assert.strictEqual(dec(LEAD, 'travel', 'allow', 'รถติดหนัก').code, 'forbidden');
+  const ov = d11.items.find(i => i.type === 'over_end');
+  assert.strictEqual(dec(LEAD, ov.key, 'approve', 'งานเสร็จช้า').code, 'forbidden');
+  const lateIt = d11.items.find(i => i.type === 'late');
+  assert.ok(dec(LEAD, lateIt.key, 'ack').ok);
+  // grant approver role to Nene
+  const g = call({ action: 'decideUsers', idToken: ADMIN, submissionId: uuid(), items: [{ lineUserId: 'Ulead', userAction: 'update', roles: ['grape_lead', 'grape_approver', 'user_approver'] }] });
+  assert.ok(g.ok && g.saved === 1, JSON.stringify(g));
+  assert.strictEqual(call({ action: 'attReview', idToken: LEAD }).approver, true);
+  assert.strictEqual(dec(LEAD, 'travel', 'allow', '').code, 'invalid', 'reason required');
+  let r = dec(LEAD, 'travel', 'allow', 'รถติดหนัก');
+  assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.day.travel, 'Eligible');
+  r = dec(LEAD, ov.key, 'approve', 'งานเสร็จช้า');
+  assert.ok(r.ok); assert.strictEqual(r.day.items.length, 0);
+  const d11b = new ctx.Tbl('ATT', 'Daily summary').all().find(x => x.employee_id === 'VN-TH-091' && String(x.work_date).slice(0, 10) === '2026-12-11');
+  assert.strictEqual(d11b.counted_end, '17:40'); assert.strictEqual(d11b.travel, 'Eligible'); assert.ok(/รถติดหนัก/.test(d11b.travel_reason));
+  assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'decision.travel'));
+  assert.strictEqual(new ctx.Tbl('ATT', 'Decisions').all().length, 3);
+  // retry with the same submissionId does not duplicate
+  const sid = uuid(); call({ action: 'attDecide', idToken: LEAD, submissionId: sid, employeeId: 'VN-TH-091', date: '2026-12-10', item: 'travel', decision: 'deny', reason: 'test' });
+  call({ action: 'attDecide', idToken: LEAD, submissionId: sid, employeeId: 'VN-TH-091', date: '2026-12-10', item: 'travel', decision: 'deny', reason: 'test' });
+  assert.strictEqual(new ctx.Tbl('ATT', 'Decisions').all().length, 4);
+  // practice records never count
+  assert.ok(!new ctx.Tbl('ATT', 'Daily summary').all().some(x => x.first_venue && /True Digital/.test(x.first_venue)));
+  // venues listing carries end / OT end for the app
+  assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
 });
 
 console.log('\n' + n + ' attendance tests passed');

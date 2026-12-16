@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — combined release (16 Dec review)
+Everything open in one release: Phase 2 (hours, OT, travel allowance, review queue), the new group messages, the roster fixes, plus these fixes from the full review:
+- Check-in lists **approved** Grape venues only. Pending venue leads (like the "TRUE" demo) can't be checked into.
+- Hours and absence: test rows never count. People HR marks Not started / Resigned / Left / Withdrawn, or who have no start date or name, get no "absent" days. Days they did check in still count.
+- Opened outside the group chat: the app offers LINE's share picker. If nothing gets posted, it says so honestly ("saved but not posted") instead of showing a plain "sent".
+- Camera blocked twice: step-by-step iPhone and Android instructions, plus "ask your lead to enter it". Repeated identical errors are logged once per session.
+- Check-in post also has a Ref. The "hours" line hides a missing end time instead of showing "?".
+- Decisions recalculate once instead of twice (faster). Leftover link-card code is removed from the lead tab. The unlink link in the roster is less prominent.
+
 ## 0.5.11 — group messages
 - Check-in and EOD posts are rewritten in Orange's structure, always in Thai. Each has the date, the DC with their ID, the venue ID and name, and the times. Check-in shows the start time with ✓ or late. EOD shows time on site, filmed hours, SD cards, camera and condition, tasks done, notes and a Ref.
 - A **⚠️ ต้องตรวจ** section lists: late check-in (not on practice days), far from the venue with the distance, filmed hours more than time on site, and damaged kit. Flags come from the server's saved record, so they match the sheet.
@@ -24,6 +33,13 @@
 ## 0.5.6 — 2026-12-16 hotfix
 - Every active user who opens the Grape link now gets the เข้างาน tab. Anyone not linked to a DC row yet sees "ask your lead to link you".
 - Fix: staff already approved in the user list (projects = all) were missing from the lead's link list, so they could never be linked.
+## 0.6.0 — Phase 2: hours, OT, travel allowance, review queue
+- New `AttCalc.gs`. Every 15 minutes (syncJob) and after each lead decision, the server recalculates every official DC-day from projectStart and rewrites two tabs: **Daily summary** (one row per DC per day) and **Adecco hours** (per DC per Adecco period, 16th → 15th). Practice records never count.
+- Hours: from max(first check-in, first venue start) to the final EOD, capped at the last venue's OT end, or its end time if there's no OT end. Time past the cap counts only after an approver approves it. Break: 1 h if the span is over 5 h. Mon–Sat: first 8 h normal, the rest OT 1.5x. Sunday and holidays (Settings `holidays`: 31 Dec, 1 Jan): first 8 h at 1x, the rest 3x.
+- Travel allowance is judged on the first venue only. Lost when: late more than 1 min, any EOD missing, first check-in or first EOD over 200 m, first venue sent late offline or with a clock mismatch, or a missed workday. Pending when the first venue can't be checked (no start time, no GPS, manual entry). Leave and days off are N/A.
+- Review queue in the lead tab. Leads tap OK on info items. Approvers (new role `grape_approver`: Benz, Nene) can approve extra OT, and give or refuse the travel allowance; a reason is required for both. Every decision goes to the Decisions tab and the Audit tab.
+- Work schedule gets `work_end` and `ot_end` columns, read by header name, so column order doesn't matter. Each check-in now also records the venue's end and OT end times at that moment. DCs see the venue's hours on the check-in screen.
+- Loading: no unstyled flash before app.css arrives.
 
 ## 0.5.5 (server) — 2026-12-15
 - Work schedule stays current on its own: the 15-minute `syncJob` adds new Grape venues, fills a missing venue_id and refreshes venue names. It writes cell by cell and never touches `work_start`. (Before: only when a lead opened the lead tab.)

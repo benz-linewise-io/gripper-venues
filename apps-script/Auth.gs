@@ -4,7 +4,7 @@
  * Tokens are never stored: only a SHA-256 hash is used as a short-lived cache key.
  */
 
-var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin', GRAPE_LEAD: 'grape_lead' };
+var ROLES = { STAFF: 'staff', VENUE_APPROVER: 'venue_approver', USER_APPROVER: 'user_approver', ADMIN: 'admin', GRAPE_LEAD: 'grape_lead', GRAPE_APPROVER: 'grape_approver' };
 
 function sha256_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)

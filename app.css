@@ -273,7 +273,8 @@ table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.th
 .btn:not(.primary) .att-spin { border-color: rgba(0,0,0,.15); border-top-color: var(--g); }
 @keyframes attspin { to { transform: rotate(360deg); } }
 .att-done { position: fixed; inset: 0; z-index: 3500; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; animation: attfade .15s ease-out; }
-.att-donebox { background: #fff; border-radius: 18px; padding: 22px 26px; text-align: center; font-weight: 800; font-size: 16px; min-width: 220px; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.att-donebox { background: #fff; border-radius: 18px; padding: 22px 26px; text-align: center; font-weight: 800; font-size: 16px; line-height: 1.45; min-width: 220px; max-width: min(86vw, 420px); overflow-wrap: anywhere; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.att-check.warn { background: #f0a020; }
 .att-check { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: var(--g); color: #fff; font-size: 32px; line-height: 56px; animation: attpop .3s ease-out; }
 @keyframes attpop { from { transform: scale(.4); } to { transform: scale(1); } }
 @keyframes attfade { from { opacity: 0; } to { opacity: 1; } }
@@ -285,3 +286,13 @@ table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.th
 .att-rosr { flex: 1 1 220px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; min-width: 0; }
 .att-rlink { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
 .att-rlink select { flex: 1 1 180px; min-width: 0; }
+/* 0.6 review queue */
+.att-rcard { padding: 10px 0; border-bottom: 1px solid #eef0f2; } .att-rcard:last-child { border-bottom: 0; }
+.att-rhead { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .att-rhead .stchip { margin-left: auto; }
+.att-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.att-item > span:first-child { flex: 1 1 160px; min-width: 0; }
+.att-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.att-btns .btn.att-sm { min-height: 36px; }
+
+.att-steps { white-space: pre-line; text-align: left; line-height: 1.6; }
+.att-unlink { font-size: 12px; color: #8a8f98 !important; text-decoration: underline; }

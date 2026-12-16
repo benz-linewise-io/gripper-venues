@@ -140,6 +140,15 @@ with sync_playwright() as p:
     check(pg.locator('.att-camerr').count() == 1, 'camera denied: help screen, no gallery fallback')
     shot(pg, 'camera_denied'); overflow(pg, 'camera denied'); c.close()
 
+    # ---- opened outside the group chat (no client=1): saved, and the DC is told it was not posted ----
+    c = ctx(b, 375, 667)
+    pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(600)
+    pg.select_option('#attVenue', 'mv1'); pg.click('#attShoot'); pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(500)
+    pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000); pg.click('#attGo')
+    pg.wait_for_selector('#attDone', timeout=8000)
+    check('ยังไม่ได้โพสต์ในกลุ่ม' in pg.inner_text('#attDone'), 'outside the chat: told it was saved but not posted')
+    shot(pg, 'nopost_01'); c.close()
+
     # ---- active staff who is not linked yet, on the Grape link: check-in tab shows "ask your lead to link you" ----
     c = ctx(b, 375, 667)
     pg, _ = open_(c, 'mock=1&as=dcnew&p=grape&tour=0'); pg.wait_for_selector('#attAgain', timeout=8000)
@@ -183,6 +192,29 @@ with sync_playwright() as p:
             check('6/10' in pg.inner_text('#grapeRoster'), 'roster: linked, count updated')
             check('Ton' in pg.inner_text('#grapeRoster'), 'roster: shows the linked LINE name')
             shot(pg, 'roster_i14_02_linked')
+    # ---- review queue (Phase 2) at small widths ----
+    for (W, H, tag) in [(320, 640, 'xs'), (375, 667, 'se')]:
+        c = ctx(b, W, H)
+        pg, _ = open_(c, 'mock=1&as=admin&p=grape&tour=0'); pg.wait_for_selector('#attBody')
+        pg.click('[data-at=lead]'); pg.wait_for_selector('.att-rcard', timeout=6000)
+        check(pg.locator('.att-rcard').count() == 2, f'{tag} review: two days listed')
+        check('ต้องตรวจ (2)' in pg.inner_text('#attReview'), f'{tag} review: count in heading')
+        overflow(pg, f'{tag} review queue'); shot(pg, f'review_{tag}_01')
+        if tag == 'se':
+            card = pg.locator('.att-rcard').first
+            card.locator('[data-d=ack]').click(); pg.wait_for_timeout(700)
+            check(pg.locator('.att-rcard').first.locator('[data-d=ack]').count() == 0, 'review: OK clears the item')
+            pg.locator('.att-rcard').first.locator('[data-d=approve]').click(); pg.wait_for_selector('#decWhy')
+            pg.click('#decGo'); pg.wait_for_timeout(150)
+            check(pg.locator('#decWhy.err').count() == 1, 'review: reason required for extra OT')
+            pg.fill('#decWhy', 'งานเสร็จช้า ร้านขอให้อยู่ต่อ'); pg.click('#decGo'); pg.wait_for_timeout(800)
+            check(pg.locator('#attSheet').count() == 0, 'review: decision saved, sheet closed')
+            card2 = pg.locator('.att-rcard').filter(has_text='สาม')
+            card2.locator('[data-item=travel][data-d=allow]').click(); pg.wait_for_selector('#decWhy')
+            pg.fill('#decWhy', 'ร้านแจ้งเวลาเริ่ม 09:00 แล้ว'); pg.click('#decGo'); pg.wait_for_timeout(800)
+            check('อนุมัติ' in pg.inner_text('#attReview'), 'review: travel allowed shows reason')
+            check(pg.locator('[data-closeq]').count() == 1, 'review: missing EOD offers close-for-them')
+            shot(pg, 'review_se_02_after')
         c.close()
 
     # ---- tapping the check-in tab while the app is still loading: it must stay there ----

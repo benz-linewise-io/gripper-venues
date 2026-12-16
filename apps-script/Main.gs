@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.5.11';
+var APP_VERSION = '0.6.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -34,7 +34,9 @@ var ACTIONS = {
   attLeadData: function (b) { return attLeadData_(b); },
   attLinkDc: function (b) { return attLinkDc_(b); },
   attManual: function (b) { return attManual_(b); },
-  attLeadEod: function (b) { return attLeadEod_(b); }
+  attLeadEod: function (b) { return attLeadEod_(b); },
+  attReview: function (b) { return attReview_(b); },
+  attDecide: function (b) { return attDecide_(b); }
 };
 var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000 };
 
