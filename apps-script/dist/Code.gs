@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.5.9';
+var APP_VERSION = '0.5.10';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2410,7 +2410,7 @@ function attLeadData_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
   try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
-  var dcs = attTbl_('DCs').all().filter(function (d) { return String(d.project_id).toUpperCase() !== 'TEST' || d.line_user_id; });   // TEST row hidden unless linked
+  var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
   // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
   var users = new Tbl('ADMIN', 'Users').filter(function (u) {
