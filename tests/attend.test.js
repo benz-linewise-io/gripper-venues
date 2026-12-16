@@ -84,6 +84,11 @@ t('roles: only grape_lead/admin get lead data; requested DC cannot call attendan
   assert.strictEqual(L.dcs.length, 3);
   assert.ok(L.users.some(u => u.line_user_id === 'Udc1' && u.status === 'requested'));
   assert.ok(!L.users.some(u => u.line_user_id === 'Ulead' || u.line_user_id === 'Uadmin'), 'approvers/admins are not link candidates');
+  // approved in the user list first (projects default to 'all'): still offered for linking
+  call({ action: 'decideUsers', idToken: ADMIN, submissionId: uuid(), items: [{ lineUserId: 'Udc3', userAction: 'approve', roles: [] }] });
+  const L2 = call({ action: 'attLeadData', idToken: LEAD });
+  assert.ok(L2.users.some(u => u.line_user_id === 'Udc3' && u.status === 'active'), 'already-approved staff can still be linked');
+  assert.ok(L2.users.some(u => u.line_user_id === 'Ustaff'), 'plain staff with all projects listed');
   assert.ok(!L.venues.some(v => v.uuid === 'ven-guava'), 'Guava-only venue excluded');
   assert.ok(L.venues.some(v => v.uuid === 'PRAC-TDP' && v.practice), 'practice venue listed');
   assert.strictEqual(L.venues.find(v => v.uuid === 'ven-1').start, '09:00', 'start time normalised');

@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.5.5';
+var APP_VERSION = '0.5.6';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2397,11 +2397,11 @@ function attLeadData_(b) {
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
   var dcs = attTbl_('DCs').all();
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
-  // Link candidates: people waiting for access, or plain staff on Grape only (not approvers, not 'all'), not linked yet.
+  // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
   var users = new Tbl('ADMIN', 'Users').filter(function (u) {
     if (linked[u.line_user_id]) return false;
     var st = String(u.status).toLowerCase(), roles = String(u.roles || '').toLowerCase().split(/\s*,\s*/).filter(Boolean), pr = String(u.projects || '').toLowerCase().split(/\s*,\s*/);
-    return st === 'requested' || (st === 'active' && roles.every(function (r) { return r === 'staff'; }) && pr.indexOf('grape') >= 0 && pr.indexOf('all') < 0);
+    return st === 'requested' || (st === 'active' && roles.every(function (r) { return r === 'staff'; }) && (pr.indexOf('grape') >= 0 || pr.indexOf('all') >= 0));   // 'all' = default when approved in the user list
   })
     .map(function (u) { return { line_user_id: u.line_user_id, nickname: u.nickname, display_name: u.display_name, status: String(u.status).toLowerCase(), requested_at: u.requested_at }; })
     .sort(function (a, b) { return String(b.requested_at).localeCompare(String(a.requested_at)); });
