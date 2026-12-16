@@ -225,7 +225,16 @@ t('EOD closes the session; duplicate submit returns the first result; second ven
   const r = checkIn(DC1, { venueUuid: 'ven-nogps' });
   assert.ok(r.ok); assert.strictEqual(r.session.seq, 2);
   assert.ok(r.session.flags.includes('venue_no_gps'));
-  assert.ok(eod(DC1, r.session.session_id).ok);
+  const e2 = eod(DC1, r.session.session_id);
+  assert.ok(e2.ok); assert.ok(e2.session.eod.flags.includes('filmed_over_span'), '6.5 h filmed in a few seconds on site is flagged (still saved)');
+});
+
+t('filmed hours within on-site time (+15 min leeway) are not flagged', () => {
+  const tIn = new Date(Date.now() - 4 * 3600e3).toISOString();
+  const r = checkIn(DC3, { photoTime: tIn, sentTime: now(), kit: 'GR13' });
+  assert.ok(r.ok, JSON.stringify(r));
+  const e = eod(DC3, r.session.session_id, { filmedHours: 4.2 });   // 4 h on site + 12 min
+  assert.ok(e.ok, JSON.stringify(e)); assert.ok(!e.session.eod.flags.includes('filmed_over_span'));
 });
 
 t('duplicate check-in submit (retry) creates one session', () => {

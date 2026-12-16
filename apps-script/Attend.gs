@@ -39,7 +39,8 @@ var ATT_DEFAULTS = {
   lateAllowMin: 1, lateFlagMin: 15, breakAfterH: 5, breakH: 1, normalH: 8,
   maxFilmedHours: 16, maxSdCards: 30, restDays: [0],   // 0 = Sunday
   employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7,
-  photoLinkPublic: true   // check-in photo viewable by link so the LINE group post can show it
+  photoLinkPublic: true,  // check-in photo viewable by link so the LINE group post can show it
+  filmedLeewayMin: 15     // EOD: filmed hours more than (check-in → EOD) + this many minutes → flag 'filmed_over_span'
 };
 
 var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
@@ -374,6 +375,8 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var dist = g.lat != null && hasVG ? Math.round(CORE.haversineM({ lat: g.lat, lng: g.lng }, { lat: Number(s.venue_lat), lng: Number(s.venue_lng) })) : null;
   var pol = {}; try { pol = JSON.parse(s.policy_json || '{}'); } catch (e) { }
   var f = enteredBy ? { flags: ['manual'], skewS: null, delayS: null } : ATT.flags(cfg, { photoMs: submitMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: pol.gpsRadiusM });
+  var spanH = (submitMs - ATT.parseTime(s.photo_time)) / 3600e3, leeway = (cfg.filmedLeewayMin == null ? 15 : cfg.filmedLeewayMin) / 60;
+  if (isFinite(spanH) && v.hrs > spanH + leeway) f.flags.push('filmed_over_span');   // still saved; leads review it
   var eodId = CORE.uuid();
   var rec = { eod_id: eodId, submission_id: b.submissionId || '', session_id: s.session_id, employee_id: s.employee_id, work_date: wd_(s.work_date), mode: s.mode,
     submit_time: CORE.nowIso(new Date(submitMs)), sent_time: isFinite(sentMs) ? CORE.nowIso(new Date(sentMs)) : '', server_time: CORE.nowIso(new Date(serverMs)),
