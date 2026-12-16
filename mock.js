@@ -67,6 +67,7 @@
   const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
+  attDcs.forEach((d, i) => { d.nickname = ['เดโม', 'บี', 'ซี', 'ดี', 'อี', 'เอฟ', 'ฝน', 'เอช', 'ไอ', 'เจ'][i]; d.line_name = d.linked ? 'LINE ' + d.nickname : ''; });
   const attSess = JSON.parse(sessionStorage.getItem('mock_attSess') || '[]');   // survives the simulated app close (reload)
   const attSave = () => sessionStorage.setItem('mock_attSess', JSON.stringify(attSess));
   const attUsers = [{ line_user_id: 'Ureq1', nickname: 'ต้น', display_name: 'Ton 🌱', status: 'requested' }, { line_user_id: 'Ureq2', nickname: 'ฝน', display_name: 'Fon', status: 'requested' }];
@@ -91,7 +92,7 @@
           'VN-TH-93': [{ session_id: 'x2', venue_name: 'NSP (ตัวอย่าง)', photo_time: new Date(Date.now() - 8 * 3600e3).toISOString(), status: 'closed', mode: 'practice', flags: ['far'], eod: { submit_time: new Date(Date.now() - 600e3).toISOString(), flags: [] } }] };
         return { ok: true, dcs: attDcs.map(attOut), users: attUsers.slice(), today, board, venues: attVen, kits: attKits };
       }
-      case 'attLinkDc': { const d = attDcs.find(x => x.employee_id === b.employeeId); if (b.lineUserId && !(b.consent || d.consent)) return { ok: false, code: 'no_consent', message: 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี' }; if (b.kit !== undefined) d.kit = b.kit; if (b.consent !== undefined) d.consent = b.consent; if (b.lineUserId) { d.linked = true; d.line_user_id = b.lineUserId; const i = attUsers.findIndex(u => u.line_user_id === b.lineUserId); if (i >= 0) attUsers.splice(i, 1); } if (b.unlink) { d.linked = false; d.line_user_id = ''; } return { ok: true, dc: attOut(d) }; }
+      case 'attLinkDc': { const d = attDcs.find(x => x.employee_id === b.employeeId); if (b.lineUserId && !(b.consent || d.consent)) return { ok: false, code: 'no_consent', message: 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี' }; if (b.kit !== undefined) d.kit = b.kit; if (b.consent !== undefined) d.consent = b.consent; if (b.lineUserId) { d.linked = true; d.line_user_id = b.lineUserId; const i = attUsers.findIndex(u => u.line_user_id === b.lineUserId); if (i >= 0) { d.line_name = attUsers[i].display_name; attUsers.splice(i, 1); } } if (b.unlink) { d.linked = false; d.line_user_id = ''; } return { ok: true, dc: attOut(d) }; }
       case 'attManual': case 'attLeadEod': return { ok: true, session: {} };
       default: return { ok: false, code: 'bad_request' };
     }

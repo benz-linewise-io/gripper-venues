@@ -27,6 +27,7 @@
       board: 'สถานะวันนี้', notIn: 'ยังไม่เข้างาน', done: 'เลิกงานแล้ว', closeFor: 'ปิดงานแทน', requests: 'คำขอเชื่อมบัญชี', noReq: 'ไม่มีคำขอ',
       pickDc: 'เลือกชื่อพนักงาน', consent: 'ได้รับใบยินยอมแล้ว', link: 'เชื่อมบัญชี', dcs: 'รายชื่อ DC (Grape)', linked: 'เชื่อมแล้ว', unlinked: 'ยังไม่เชื่อม', unlink: 'ยกเลิกการเชื่อม',
       unlinkQ: n => `ยกเลิกการเชื่อมบัญชี LINE ของ ${n}?`, saved: 'บันทึกแล้ว', manual: 'บันทึกแทน (กล้อง/GPS/มือถือมีปัญหา)', start: 'เวลาเข้างาน', end: 'เวลาเลิกงาน (ถ้ามี)',
+      rosTitle: 'DC โปรเจกต์ Grape', rosHint: 'แต่ละแถวคือรายชื่อจากชีต HR · กล้องผูกตามชีต HR · เลือกบัญชี LINE ที่ขอเข้ามาของคนนั้น แล้วกด เชื่อม (เป็นการอนุมัติด้วย)', rosPick: 'เลือกบัญชี LINE ที่ขอเข้า', rosLink: 'เชื่อม', rosNotYet: '⏳ ยังไม่ได้ขอสิทธิ์ในแอป', rosNoName: 'ไม่มีชื่อในชีต HR', rosCount: (a, b) => `เชื่อมแล้ว ${a}/${b}`, rosCam: 'กล้อง', rosNoCam: 'ยังไม่มีกล้องในชีต HR', rosOthers: 'พนักงานอื่น (ไม่ใช่ DC Grape)', leadLinkMoved: 'เชื่อมบัญชี DC: ไปที่แท็บ อนุมัติ → พนักงาน → DC โปรเจกต์ Grape', rosLinked: n => `✅ LINE: ${n}`,
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
       reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ'
     },
@@ -49,6 +50,7 @@
       board: 'Today', notIn: 'Not checked in', done: 'Finished', closeFor: 'Close for them', requests: 'Link requests', noReq: 'No requests',
       pickDc: 'Pick the staff name', consent: 'Consent form received', link: 'Link account', dcs: 'Grape DCs', linked: 'linked', unlinked: 'not linked', unlink: 'Unlink',
       unlinkQ: n => `Unlink ${n}'s LINE account?`, saved: 'Saved', manual: 'Enter for a DC (camera / GPS / phone problem)', start: 'Start time', end: 'End time (optional)',
+      rosTitle: 'Grape DCs', rosHint: 'One row per person in the HR sheet · camera as in the HR sheet · pick the LINE request that belongs to that person, then Link (this also approves them)', rosPick: 'Pick their LINE request', rosLink: 'Link', rosNotYet: '⏳ Has not requested access yet', rosNoName: 'No name in the HR sheet', rosCount: (a, b) => `${a}/${b} linked`, rosCam: 'Camera', rosNoCam: 'No camera in the HR sheet yet', rosOthers: 'Other staff (not Grape DCs)', leadLinkMoved: 'Link DC accounts: Review → Staff → Grape DCs', rosLinked: n => `✅ LINE: ${n}`,
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
       reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review'
     }
@@ -475,9 +477,8 @@
     const list = dcs.map(d => `<div class="att-hrow"><div><b>${esc(d.project_id || d.employee_id)}</b> ${esc(d.name_th || d.name)} <span class="small ${d.linked ? 'muted' : 'errtxt'}">· ${esc(d.linked ? t('linked') : t('unlinked'))}</span>
       <div class="row" style="margin-top:4px">${kitSel(d.employee_id, d.kit)}<label class="att-chk"><input type="checkbox" data-cons="${esc(d.employee_id)}" ${d.consent ? 'checked' : ''}> ${esc(t('consent'))}</label>${d.linked ? `<button class="linkbtn" data-unlink="${esc(d.employee_id)}" data-who="${esc(d.name)}">${esc(t('unlink'))}</button>` : ''}</div></div></div>`).join('');
     box.innerHTML = `<h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
-      <h3 class="sec">${esc(t('requests'))}</h3><div class="card">${reqs || `<div class="muted small">${esc(t('noReq'))}</div>`}</div>
-      <h3 class="sec">${esc(t('manual'))}</h3><div class="card" id="attManual"></div>
-      <h3 class="sec">${esc(t('dcs'))}</h3><div class="card">${list}<button class="btn" id="attResync" style="width:100%;margin-top:8px">🔄 ${esc(t('resync'))}</button></div><div id="attLeadMsg"></div>`;
+      <div class="card small" id="attLinkMoved">👥 ${esc(t('leadLinkMoved'))}</div>
+      <h3 class="sec">${esc(t('manual'))}</h3><div class="card" id="attManual"></div><div id="attLeadMsg"></div>`;
     drawManual();
     const save = async (body, done) => { const r = await APP().api('attLinkDc', Object.assign({ submissionId: APP().uuid() }, body)); if (!r.ok) { alert(APP().errText(r)); return false; } const i = L.dcs.findIndex(x => x.employee_id === r.dc.employee_id); if (i >= 0) L.dcs[i] = r.dc; APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1500); if (done) done(); return true; };
     box.querySelectorAll('.att-req').forEach(el => {
@@ -493,8 +494,56 @@
     box.querySelectorAll('[data-cons]').forEach(c => c.onchange = () => save({ employeeId: c.dataset.cons, consent: c.checked }));
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => { if (!confirm(t('unlinkQ', b.dataset.who))) return; if (await save({ employeeId: b.dataset.unlink, unlink: true })) { A.lead = null; renderLead(); } });
     box.querySelectorAll('[data-close]').forEach(b => b.onclick = () => leadClose(b.dataset.close, b.dataset.who));
-    $('attResync').onclick = () => { A.lead = null; renderLead(true); };
   }
+  // ---------------- Grape DC roster (Review → Staff): one row per HR name, link the LINE request here ----------------
+  async function renderRoster(el, resync) {
+    if (!el) return;
+    if (!A.lead || resync) {
+      el.innerHTML = `<h3 class="sec">${esc(t('rosTitle'))}</h3><div class="card center muted small">${esc(APP().t('loading'))}</div>`;
+      const r = await APP().api('attLeadData', { resync: !!resync });
+      if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
+      A.lead = r;
+    }
+    const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || 'zz' + a.employee_id).localeCompare(String(b.project_id || 'zz' + b.employee_id)));
+    const reqs = L.users.slice();
+    // suggest the request whose nickname matches the DC's nickname (only when exactly one matches)
+    const guess = d => { const m = reqs.filter(u => d.nickname && String(u.nickname || '').trim() === String(d.nickname).trim()); return m.length === 1 ? m[0].line_user_id : ''; };
+    const linked = dcs.filter(d => d.linked).length;
+    const row = d => {
+      const name = d.name_th || d.name || '', hasName = !!(d.name_th || d.nickname);
+      const cam = d.kit ? `📷 ${esc(d.kit)}` : `<span class="errtxt">📷 ${esc(t('rosNoCam'))}</span>`;
+      let right;
+      if (d.linked) right = `<span class="stchip ok">${esc(t('rosLinked', d.line_name || '—'))}</span> <button class="linkbtn" data-runlink="${esc(d.employee_id)}" data-who="${esc(d.nickname || name)}">${esc(t('unlink'))}</button>`;
+      else if (!hasName) right = `<span class="small errtxt">${esc(t('rosNoName'))}</span>`;
+      else if (!reqs.length) right = `<span class="stchip pend">${esc(t('rosNotYet'))}</span>`;
+      else { const g = guess(d); right = `<div class="att-rlink"><select class="in" data-rpick><option value="">${esc(t('rosPick'))}</option>${reqs.map(u => `<option value="${esc(u.line_user_id)}" ${u.line_user_id === g ? 'selected' : ''}>${esc(u.nickname || '')} · LINE: ${esc(u.display_name || '')}</option>`).join('')}</select>
+        ${d.consent ? '' : `<label class="att-chk"><input type="checkbox" data-rcons> ${esc(t('consent'))}</label>`}
+        <button class="btn primary att-sm" data-rlink>${esc(t('rosLink'))}</button></div>`; }
+      return `<div class="att-ros" data-emp="${esc(d.employee_id)}"><div class="att-rosname"><b>${esc(d.project_id || d.employee_id)}</b> ${esc(name)}${d.nickname ? ` <span class="muted">(${esc(d.nickname)})</span>` : ''}<div class="small muted">${cam}</div></div><div class="att-rosr">${right}</div></div>`;
+    };
+    el.innerHTML = `<h3 class="sec">${esc(t('rosTitle'))} <span class="small muted">· ${esc(t('rosCount', linked, dcs.length))}</span></h3>
+      <div class="card"><div class="small muted" style="margin-bottom:6px">${esc(t('rosHint'))}</div>${dcs.map(row).join('')}
+      <button class="btn" id="rosResync" style="width:100%;margin-top:8px">🔄 ${esc(t('resync'))}</button></div>`;
+    const done = () => { A.lead = null; A.review = null; if (window.GV_ROSTER_DONE) window.GV_ROSTER_DONE(); else renderRoster(el); };
+    el.querySelectorAll('.att-ros').forEach(r => {
+      const emp = r.dataset.emp, btn = r.querySelector('[data-rlink]');
+      if (btn) btn.onclick = async () => {
+        const pick = r.querySelector('[data-rpick]'), cons = r.querySelector('[data-rcons]');
+        pick.classList.toggle('err', !pick.value); if (cons) cons.parentNode.classList.toggle('errtxt', !cons.checked);
+        if (!pick.value || (cons && !cons.checked)) return;
+        busyBtn(btn, true);
+        const body = { submissionId: APP().uuid(), employeeId: emp, lineUserId: pick.value }; if (cons) body.consent = true;
+        const res = await APP().api('attLinkDc', body);
+        if (!res.ok) { busyBtn(btn, false); alert(APP().errText(res)); return; }
+        APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1500); done();
+      };
+      const ul = r.querySelector('[data-runlink]');
+      if (ul) ul.onclick = async () => { if (!confirm(t('unlinkQ', ul.dataset.who))) return; const res = await APP().api('attLinkDc', { submissionId: APP().uuid(), employeeId: emp, unlink: true }); if (!res.ok) { alert(APP().errText(res)); return; } done(); };
+    });
+    const rr = el.querySelector('#rosResync'); if (rr) rr.onclick = () => renderRoster(el, true);
+  }
+  const rosterCandidates = () => (A.lead && A.lead.users || []).map(u => u.line_user_id);
+
   const localDt = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16);
   const fromLocal = s => s ? new Date(s + ':00+07:00').toISOString() : '';
   function drawManual() {
@@ -541,5 +590,5 @@
   function leave() { stopGps(); closeCamera(); }
   window.addEventListener('online', () => flush());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && window.GV_APP && APP().S.me && outbox().length) flush(); });
-  window.GV_ATTEND = { render, leave, flush, load, tabLabel: () => t('tab'), title: () => t('title'), pending: () => outbox().length, hasCache: () => !!ls.get(dataKey(), null) };
+  window.GV_ATTEND = { render, leave, flush, load, renderRoster, rosterCandidates, rosterReady: () => !!A.lead, tabLabel: () => t('tab'), title: () => t('title'), pending: () => outbox().length, hasCache: () => !!ls.get(dataKey(), null) };
 })();

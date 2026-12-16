@@ -134,6 +134,10 @@ function attSyncDcs_(force) {
       var rec = { project_id: CORE.clean(r[ix('Project ID')], 30), name_th: CORE.clean(r[ix('Full name (TH)')], 80), name_en: CORE.clean(r[ix('Full name (EN)')], 80),
         nickname: CORE.clean(r[ix('Nickname')], 30), hr_status: CORE.clean(r[ix('Status')], 30), official_start: ATT.hrDate(r[ix('Official start')]),
         last_day: ATT.hrDate(r[ix('Last day')]), synced_at: now };
+      if (ix('Camera code') >= 0) {   // HR sheet is the source of the assigned kit: 'gr11' -> 'GR11'
+        var cam = String(r[ix('Camera code')] || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (cfg.kits.indexOf(cam) >= 0) rec.kit = cam;
+      }
       var cur = D.find('employee_id', id);
       if (cur) D.update(cur, rec); else { rec.employee_id = id; D.insert(rec); }
       n++;
@@ -422,7 +426,9 @@ function attLeadData_(b) {
   var today = ATT.bkkDate(Date.now()), byEmp = {};
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (wd_(e.work_date) === today) eods[e.session_id] = e; });
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
-  return { dcs: dcs.map(dcOut_), users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
+  var names = {}; new Tbl('ADMIN', 'Users').all().forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
+  var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
+  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
 }
 
 /** body: { submissionId, employeeId, lineUserId?, kit?, consent?, unlink? } — link a LINE account to a DC (activates it), set kit / consent. */

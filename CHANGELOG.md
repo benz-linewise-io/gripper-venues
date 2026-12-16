@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.9 — 2026-12-16 · one place to give access
+- Review → Staff now opens with **Grape DCs**: one row per person in the HR sheet (Project Grape, managers excluded), showing their camera. For each row the lead picks that person's LINE request and taps Link, which also approves them. The request whose nickname matches is pre-selected. Grape requests are no longer repeated in the other-staff list.
+- The assigned kit comes from the HR sheet's "Camera code" column (gr11 → GR11) on every HR sync. A DC can still pick another kit at check-in.
+- Check in → Lead no longer has link cards or the DC list. It keeps today's board and the manual entry form.
+
 ## 0.5.8 — 2026-12-16
 - EOD: filmed hours more than the time on site (check-in → EOD) plus 15 minutes (Settings `filmedLeewayMin`) → flag `filmed_over_span`. Still saved; it shows as ต้องตรวจ for leads.
 - Second check-in of the day: if the DC already finished a venue today, a prompt asks before the camera opens, with stronger wording for the same venue.
