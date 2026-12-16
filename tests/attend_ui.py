@@ -131,10 +131,11 @@ with sync_playwright() as p:
     check(pg.locator('.att-camerr').count() == 1, 'camera denied: help screen, no gallery fallback')
     shot(pg, 'camera_denied'); overflow(pg, 'camera denied'); c.close()
 
-    # ---- active staff who is not a linked DC: venue app as before, no check-in tab ----
+    # ---- active staff who is not linked yet, on the Grape link: check-in tab shows "ask your lead to link you" ----
     c = ctx(b, 375, 667)
-    pg, _ = open_(c, 'mock=1&as=dcnew&p=grape&tour=0'); pg.wait_for_selector('#list', timeout=8000)
-    check(pg.locator('.tabs a[data-v=work]').count() == 0, 'not-linked staff on the Grape link: map as before, no check-in tab')
+    pg, _ = open_(c, 'mock=1&as=dcnew&p=grape&tour=0'); pg.wait_for_selector('#attAgain', timeout=8000)
+    check(pg.locator('.tabs a[data-v=work]').count() == 1, 'not-linked staff on the Grape link: check-in tab is there')
+    check('ยังเชื่อมบัญชีไม่เสร็จ' in pg.inner_text('main'), 'not-linked staff: told to ask the lead')
     c.close()
 
     # ---- lead ----

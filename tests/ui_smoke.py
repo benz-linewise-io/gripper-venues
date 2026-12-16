@@ -17,6 +17,11 @@ def route(r):
     if 'tile.openstreetmap' in u or 'line-scdn' in u or 'leaflet/1.9.4/images' in u: return r.fulfill(status=200, body=b'', content_type='image/png')
     return r.abort()
 
+def tomap(pg):
+    # 0.5.6: the Grape link opens the check-in tab for every active user; venue tests start from the map
+    if pg.locator('#tabsMob a[data-v=work].on').count():
+        pg.click('#tabsMob a[data-v=map]'); pg.wait_for_timeout(500)
+
 def page(b, w, h, q, mobile=False):
     ctx = b.new_context(ignore_https_errors=True, viewport={'width': w, 'height': h}, is_mobile=mobile, has_touch=mobile, geolocation={'latitude': 13.7467, 'longitude': 100.5102}, permissions=['geolocation', 'clipboard-read', 'clipboard-write'])
     pg = ctx.new_page()
@@ -26,6 +31,7 @@ def page(b, w, h, q, mobile=False):
     pg.on('dialog', lambda d: d.accept())
     pg.goto('https://app.local/index.html?' + q)
     pg.wait_for_timeout(900)
+    if 'tour=0' in q: tomap(pg)
     return pg
 
 def shot(pg, name, full=False): pg.screenshot(path=os.path.join(OUT, name + '.png'), full_page=full)
@@ -152,6 +158,7 @@ with sync_playwright() as p:
 
     # ---- phone inside LINE, staff (Grape only) ----
     pg = page(b, 390, 844, 'mock=1&as=staff&client=1&p=grape&tour=0', mobile=True)
+    pg.wait_for_selector('#list', timeout=8000)
     t = pg.inner_text('#list')
     check('Demo Warehouse Bang Sue' not in t, 'grape staff does not see guava-only venue')
     check('Demo Pharmacy' in t, 'grape staff sees unassigned Bangkok venue')
@@ -163,7 +170,7 @@ with sync_playwright() as p:
     shot(pg, '09_phone_form', True)
     check(pg.locator('h2').count() == 0, 'no duplicate form title')
     check(pg.is_hidden('#name_en'), 'optional fields folded away')
-    pg.goto('https://app.local/index.html?mock=1&as=staff&client=1&p=grape&tour=0'); pg.wait_for_timeout(900)
+    pg.goto('https://app.local/index.html?mock=1&as=staff&client=1&p=grape&tour=0'); pg.wait_for_timeout(900); tomap(pg)
     pg.click('#tabsMob a[data-v="add"]'); pg.wait_for_timeout(400)
     check(pg.input_value('#name_th') == 'ร้านทดสอบมือถือ', 'unsent draft restored after reload')
     pg.click('[data-add="grape"]'); pg.select_option('select[data-k="task_type"]', 'Labelling'); pg.wait_for_timeout(150)
@@ -191,7 +198,7 @@ with sync_playwright() as p:
     check('เข้ากลุ่ม LINE แล้ว' in pg.inner_text('main'), 'posted to LINE group inside LINE (after save)')
     shot(pg, '10_phone_saved')
     # ---- conflict keeps what staff typed ----
-    pg.goto('https://app.local/index.html?mock=1&as=staff&client=1&p=grape&tour=0'); pg.wait_for_timeout(900)
+    pg.goto('https://app.local/index.html?mock=1&as=staff&client=1&p=grape&tour=0'); pg.wait_for_timeout(900); tomap(pg)
     pg.locator('.vcard', has_text='Demo Pharmacy').first.click(); pg.wait_for_timeout(400)
     pg.click('#edit'); pg.wait_for_timeout(400)
     check(pg.input_value('#c_name') == 'คุณเอ' and pg.input_value('#c_phone') == '080-000-0000', 'old contact text split into name and phone')
