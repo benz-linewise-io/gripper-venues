@@ -122,12 +122,14 @@ function attSyncDcs_(force) {
   var ix = function (h) { return head.indexOf(h); };
   var need = ['ID', 'Project', 'Project ID', 'Status', 'Nickname', 'Full name (TH)', 'Full name (EN)', 'Official start', 'Last day'];
   need.forEach(function (h) { if (ix(h) < 0) throw new AppError('schema', 'Employee sheet is missing column: ' + h); });
-  var n = 0;
+  var n = 0, skipTeams = (cfg.skipTeams || ['Management']).map(function (x) { return String(x).trim().toLowerCase(); }), keep = {};
   withLock_(function () {
     var D = attTbl_('DCs'), now = CORE.nowIso();
     vals.slice(1).forEach(function (r) {
       var id = CORE.clean(r[ix('ID')], 30);
       if (!id || String(r[ix('Project')]).trim() !== cfg.employeeProject) return;
+      if (ix('Team') >= 0 && skipTeams.indexOf(String(r[ix('Team')]).trim().toLowerCase()) >= 0) return;   // managers are not DCs
+      keep[id] = 1;
       var rec = { project_id: CORE.clean(r[ix('Project ID')], 30), name_th: CORE.clean(r[ix('Full name (TH)')], 80), name_en: CORE.clean(r[ix('Full name (EN)')], 80),
         nickname: CORE.clean(r[ix('Nickname')], 30), hr_status: CORE.clean(r[ix('Status')], 30), official_start: ATT.hrDate(r[ix('Official start')]),
         last_day: ATT.hrDate(r[ix('Last day')]), synced_at: now };
@@ -135,6 +137,12 @@ function attSyncDcs_(force) {
       if (cur) D.update(cur, rec); else { rec.employee_id = id; D.insert(rec); }
       n++;
     });
+    // Rows no longer in Grape (moved project, or a manager): drop them if never linked and no attendance. TEST rows (no synced_at) stay.
+    var used = {}; attTbl_('Sessions').all().forEach(function (s) { used[s.employee_id] = 1; });
+    D.all().filter(function (d) { return d.synced_at && !keep[d.employee_id] && !d.line_user_id && !used[d.employee_id]; })
+      .sort(function (a, b) { return b._row - a._row; })
+      .forEach(function (d) { D.sh.deleteRows(d._row, 1); });
+    D._rows = null;
   });
   cache.put('att_dc_sync', '1', 600);
   return n;
@@ -398,7 +406,7 @@ function attLeadData_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
   try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
-  var dcs = attTbl_('DCs').all();
+  var dcs = attTbl_('DCs').all().filter(function (d) { return String(d.project_id).toUpperCase() !== 'TEST' || d.line_user_id; });   // TEST row hidden unless linked
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
   // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
   var users = new Tbl('ADMIN', 'Users').filter(function (u) {

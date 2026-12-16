@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.7 — 2026-12-16 (server only)
+- The Grape DC list skips managers (HR Team = Management; Settings `skipTeams`). Rows that are no longer Grape, were never linked and have no attendance are removed on the next HR sync. The TEST row is hidden from the lead screen unless it's linked.
+
 ## 0.5.6 — 2026-12-16 hotfix
 - Every active user who opens the Grape link now gets the เข้างาน tab. Anyone not linked to a DC row yet sees "ask your lead to link you".
 - Fix: staff already approved in the user list (projects = all) were missing from the lead's link list, so they could never be linked.
