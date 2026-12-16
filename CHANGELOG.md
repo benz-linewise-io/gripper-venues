@@ -4,6 +4,8 @@
 - Check-in and EOD posts are rewritten in Orange's structure, always in Thai. Each has the date, the DC with their ID, the venue ID and name, and the times. Check-in shows the start time with ✓ or late. EOD shows time on site, filmed hours, SD cards, camera and condition, tasks done, notes and a Ref.
 - A **⚠️ ต้องตรวจ** section lists: late check-in (not on practice days), far from the venue with the distance, filmed hours more than time on site, and damaged kit. Flags come from the server's saved record, so they match the sheet.
 - Server: the EOD record returns distance_m; the app config includes lateAllowMin and filmedLeewayMin.
+## 0.5.10 (app only)
+- Requests whose nickname doesn't match a Grape DC (e.g. Base, Bank) stay in the normal Waiting list too, so non-Grape staff can still be approved there.
 
 ## 0.5.9 — 2026-12-16 · one place to give access
 - Review → Staff now opens with **Grape DCs**: one row per person in the HR sheet (Project Grape, managers excluded), showing their camera. For each row the lead picks that person's LINE request and taps Link, which also approves them. The request whose nickname matches is pre-selected. Grape requests are no longer repeated in the other-staff list.
