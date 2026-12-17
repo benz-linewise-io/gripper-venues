@@ -55,7 +55,18 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; } .chips button { border: 1px solid var(--bd); background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12.5px; cursor: pointer; } .chips button.on { background: var(--tx); color: #fff; border-color: var(--tx); }
   td:first-child { white-space: nowrap; }
   tr.grp td { background: #f7f8fa; font-weight: 700; font-size: 13px; padding-top: 9px; } tr.grp td .muted { font-weight: 400; }
-  @media (max-width: 760px) { .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
+  .help { border-radius: 999px; font-weight: 600; }
+  .modal { position: fixed; inset: 0; background: rgba(17,24,39,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal .box { background: #fff; border-radius: 14px; max-width: 460px; width: 100%; padding: 20px 20px 16px; box-shadow: 0 20px 50px rgba(0,0,0,.25); max-height: 90vh; overflow: auto; }
+  .modal h3 { margin: 0 0 4px; font-size: 18px; } .modal ol { list-style: none; padding: 0; margin: 12px 0 16px; }
+  .modal li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid #f0f1f3; } .modal li:last-child { border: 0; }
+  .modal .num { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--a); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .modal .ok { width: 100%; background: var(--tx); color: #fff; border: 0; border-radius: 10px; padding: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+  tr.pp { cursor: pointer; } tr.pp:hover td { background: #f8fafc; } tr.pp td:first-child::before { content: '▸'; color: var(--mut); display: inline-block; width: 14px; } tr.pp.open td:first-child::before { content: '▾'; } tr.pp.open td { background: #eef4ff; }
+  tr.det > td { background: #fafbfc; padding: 4px 8px 10px 22px; } tr.det table td, tr.det table th { font-size: 12.5px; padding: 5px 6px; }
+  .pick { border: 0; background: #eef4ff; color: var(--a); border-radius: 999px; padding: 2px 9px; margin: 1px 2px; font: inherit; font-size: 12.5px; cursor: pointer; } .pick:hover { background: #dce8ff; }
+  .link { border: 0; background: none; color: var(--a); font: inherit; font-size: 12.5px; cursor: pointer; padding: 0; }
+  @media (max-width: 760px) { tr.det > td { padding-left: 8px; } th, td { padding: 7px 5px; } .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
 </style>
 </head>
 <body>
@@ -67,6 +78,7 @@
       <label class="chk"><input type="checkbox" id="prac"> <span id="pracL">Include practice</span></label>
       <div class="seg" id="langSeg"><button data-lang="th">TH</button><button data-lang="en">EN</button></div>
       <button class="btn" id="refresh">Refresh</button>
+      <button class="btn help" id="help">?</button>
     </div>
   </header>
   <div class="fbar"><div class="seg" id="quick"></div><span class="dates"><input type="date" id="dFrom"><span class="muted">–</span><input type="date" id="dTo"></span><input id="q" class="srch" autocomplete="off"></div>
@@ -80,7 +92,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const f1 = h => (Math.round(h * 10) / 10).toFixed(1);
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
-  const S = { org: '', from: '', to: '', quick: 'all', q: '', fix: '', prac: false, tab: 'over', fold: new Set(JSON.parse(ls.get('grape_dash_fold', '[]'))), lang: ls.get('grape_dash_lang', 'th'), D: null };
+  const S = { org: '', from: '', to: '', quick: 'all', q: '', fix: '', prac: false, tab: 'over', open: new Set(), fold: new Set(JSON.parse(ls.get('grape_dash_fold', '[]'))), lang: ls.get('grape_dash_lang', 'th'), D: null };
   const COLORS = ['var(--bkk)', 'var(--skn)', '#10b981', '#8b5cf6'];
   const L = {
     en: { title: 'Project Grape – Filming summary', subtitle: 'Based on staff EOD reports', cIssue: 'Issue', cDetail: 'Details', cStatus: 'Status', sOut: 'Working now', sLate: 'Overdue', cCum: 'Total hours', cLastH: 'Hours, last day', people: n => `${n} people`, places: n => `${n} venues`, all: 'All', qToday: 'Today', qYday: 'Yesterday', q7: '7 days', qPay: 'Pay period', qAll: 'All', search: 'Search name, camera or venue…', range: (a, b) => `${a} – ${b}`, more: n => `+ ${n} more`, pAll: 'All reports', pPay: 'This pay period (16th → 15th)', p7: 'Last 7 days', p30: 'Last 30 days', prac: 'Include practice', refresh: 'Refresh', loading: 'Loading footage reports…',
@@ -102,7 +114,10 @@
       cmpTitle: 'Team comparison', cmpSub: 'For the selected period.', cDays: 'Days filmed', cCamDay: 'Cameras per day', cHpc: 'Hours per camera per filming day', cEod: 'EOD sent',
       dodTitle: 'Day-over-day', dodSub: 'Last 14 report days.', cDay: 'Day', cChg: 'vs day before',
       sitesTitle: 'Sites', sitesSub: 'Filmed hours per venue.', tasksTitle: 'Tasks', tasksSub: 'Tasks picked in the EOD. A report can list several tasks, so its hours count toward each of them.', cTask: 'Task', cReports: 'Reports', cVenues: 'Venues', noTask: '(no task picked)',
-      foot: t => `Hours come from staff EOD reports in the LINE app and are not QC-checked yet · Updated ${t}`, fail: 'Could not load' },
+      foot: t => `Hours come from staff EOD reports in the LINE app and are not QC-checked yet · Updated ${t}`, fail: 'Could not load',
+      eodNotDue: 'Not due yet', camsN: n => `${n} cameras`, ppTitle: 'Hours per person', ppSub: 'Tap a name to see each day. Samut Sakhon: one row per camera, reported by the supervisor.', cName: 'Name', cWorkDays: 'Days worked', cTotH: 'Total hours', cAvgD: 'Avg per day', cSd: 'SD', cCond: 'Camera condition', okC: 'OK', badC: 'Damaged', byRep: (k, w) => `${k} (reported by ${w})`, seePP: 'See hours per person →',
+      help: '? How to use', hTitle: 'How to use this dashboard', hSub: 'Filming hours reported by staff, by team and person', hOk: 'Got it',
+      hSteps: ['Pick dates and a team at the top. Every tab follows this.', 'Overview: reported hours and items to check.', 'Teams: hours per person. Tap a name to see each day.', 'Cameras: who used which camera each day.', 'Data comes from the EODs staff send in LINE and is not QC-checked yet.'] },
     th: { title: 'Project Grape – สรุปผลการถ่าย', subtitle: 'ข้อมูลตามรายงาน EOD ของพนักงาน', all: 'ทั้งหมด', qToday: 'วันนี้', qYday: 'เมื่อวาน', q7: '7 วัน', qPay: 'รอบการจ่ายเงิน', qAll: 'ทั้งหมด', search: 'ค้นหาชื่อพนักงาน กล้อง หรือสถานที่…', more: n => `+ อีก ${n} รายการ`,
       prac: 'รวมวันฝึกอบรม', refresh: 'รีเฟรช', loading: 'กำลังโหลดรายงาน…', tOver: 'ภาพรวม', tCams: 'กล้อง', tTeams: 'ทีม', tSites: 'สถานที่และงาน',
       lead: (d, h, n) => `ข้อมูลล่าสุด ${d}: รายงาน <b>${h} ชม.</b> จาก ${n} กล้อง`, none: 'ไม่พบรายงานตามเงื่อนไขที่เลือก',
@@ -122,7 +137,10 @@
       cmpTitle: 'เปรียบเทียบทีม', cmpSub: 'ตามช่วงเวลาที่เลือก', cDays: 'จำนวนวันที่ถ่าย', cCamDay: 'กล้องเฉลี่ยต่อวัน', cHpc: 'ชม.เฉลี่ยต่อกล้องต่อวันที่ใช้งาน', cEod: 'การส่ง EOD',
       dodTitle: 'ผลงานรายวัน', dodSub: '14 วันล่าสุดที่มีรายงาน', cDay: 'วัน', cChg: 'เทียบกับวันก่อนหน้า',
       sitesTitle: 'สถานที่', sitesSub: 'ชั่วโมงที่รายงานแยกตามสถานที่', tasksTitle: 'งาน', tasksSub: 'อ้างอิงประเภทงานที่เลือกใน EOD โดยหนึ่งรายงานสามารถเลือกได้หลายงาน ชั่วโมงของแต่ละงานจึงอาจนับซ้ำกัน', cTask: 'งาน', cReports: 'จำนวนรายงาน', cVenues: 'สถานที่', noTask: 'ไม่ระบุประเภทงาน',
-      foot: t => `ข้อมูลชั่วโมงการถ่ายมาจากการรายงาน EOD ผ่านแอป LINE และยังไม่ผ่านการตรวจสอบจากระบบ QC · อัปเดตล่าสุด ${t}`, fail: 'โหลดข้อมูลไม่สำเร็จ' }
+      foot: t => `ข้อมูลชั่วโมงการถ่ายมาจากการรายงาน EOD ผ่านแอป LINE และยังไม่ผ่านการตรวจสอบจากระบบ QC · อัปเดตล่าสุด ${t}`, fail: 'โหลดข้อมูลไม่สำเร็จ',
+      eodNotDue: 'ยังไม่ถึงกำหนดส่ง', camsN: n => `${n} กล้อง`, ppTitle: 'ชั่วโมงรายบุคคล', ppSub: 'แตะชื่อเพื่อดูรายละเอียดรายวัน · Samut Sakhon แสดงตามกล้อง เพราะหัวหน้างานรายงานแทนทีม', cName: 'ชื่อ', cWorkDays: 'วันทำงาน', cTotH: 'ชั่วโมงรวม', cAvgD: 'เฉลี่ยต่อวัน', cSd: 'SD', cCond: 'สภาพกล้อง', okC: 'ปกติ', badC: 'ชำรุด', byRep: (k, w) => `${k} (รายงานโดย ${w})`, seePP: 'ดูชั่วโมงรายบุคคล →',
+      help: '? วิธีใช้', hTitle: 'วิธีใช้แดชบอร์ด', hSub: 'สรุปชั่วโมงการถ่ายที่พนักงานรายงาน แยกตามทีมและรายบุคคล', hOk: 'เข้าใจแล้ว',
+      hSteps: ['เลือกช่วงวันที่และทีมด้านบน ทุกแท็บจะแสดงตามที่เลือก', 'ภาพรวม: ดูชั่วโมงที่รายงาน และรายการที่ต้องตรวจสอบ', 'ทีม: ดูชั่วโมงรายบุคคล แตะชื่อเพื่อดูรายละเอียดรายวัน', 'กล้อง: ดูว่าใครใช้กล้องไหนในแต่ละวัน', 'ข้อมูลมาจาก EOD ที่พนักงานส่งใน LINE และยังไม่ผ่าน QC'] }
   };
   const t = (k, ...a) => { const v = (L[S.lang] || L.en)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
   const loc = () => S.lang === 'th' ? 'th-TH' : 'en-GB';
@@ -156,7 +174,7 @@
     $('quick').innerHTML = [['today', 'qToday'], ['yday', 'qYday'], ['7', 'q7'], ['pay', 'qPay'], ['all', 'qAll']].map(([k, l]) => `<button class="${S.quick === k ? 'on' : ''}" data-q="${k}">${esc(t(l))}</button>`).join('');
     $('quick').querySelectorAll('button').forEach(b => b.onclick = () => { setQuick(b.dataset.q); draw(); });
     $('dFrom').value = S.from; $('dTo').value = S.to; $('q').placeholder = t('search'); if (document.activeElement !== $('q')) $('q').value = S.q;
-    $('pracL').textContent = t('prac'); $('refresh').textContent = t('refresh');
+    $('pracL').textContent = t('prac'); $('refresh').textContent = t('refresh'); $('help').textContent = t('help');
     $('langSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lang === S.lang));
     $('tabs').innerHTML = [['over', 'tOver'], ['cams', 'tCams'], ['teams', 'tTeams'], ['sites', 'tSites']].map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${esc(t(l))}</button>`).join('');
     $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
@@ -169,9 +187,20 @@
     $('body').innerHTML = S.tab === 'over' ? overTab(R) : S.tab === 'cams' ? camsTab(R) : S.tab === 'teams' ? teamsTab(R) : sitesTab(R);
     document.querySelectorAll('.card[data-k]').forEach(c => { const k = c.dataset.k; c.classList.toggle('fold', S.fold.has(k)); c.querySelector('h2').onclick = () => { S.fold.has(k) ? S.fold.delete(k) : S.fold.add(k); ls.set('grape_dash_fold', JSON.stringify([...S.fold])); c.classList.toggle('fold', S.fold.has(k)); }; });
     document.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { S.fix = b.dataset.fix; draw(); });
+    document.querySelectorAll('tr.pp').forEach(r => r.onclick = () => { const k = r.dataset.ppk; S.open.has(k) ? S.open.delete(k) : S.open.add(k); draw(); });
+    document.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => openPerson(b.dataset.pp));
+    document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { S.tab = b.dataset.goto; S.fold.delete('ppTitle'); draw(); const c = $('ppCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const fm = $('fixMore'); if (fm) fm.onclick = () => { S.fixAll = true; draw(); };
     document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft = g.scrollWidth; });
     $('foot').textContent = t('foot', new Date(D.generatedAt).toLocaleString(loc(), { timeZone: 'Asia/Bangkok' }));
+  }
+  function openPerson(k) { S.tab = 'teams'; S.open.add(k); S.fold.delete('ppTitle'); draw(); const r = $('pp-' + k.replace(/[^\w-]/g, '_')); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  function showHelp() {
+    const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="box"><h3>${esc(t('hTitle'))}</h3><div class="muted" style="font-size:13px">${esc(t('hSub'))}</div><ol>${t('hSteps').map((s, i) => `<li><span class="num">${i + 1}</span><span>${esc(s)}</span></li>`).join('')}</ol><button class="ok">${esc(t('hOk'))}</button></div>`;
+    const close = () => { m.remove(); document.removeEventListener('keydown', esc_); ls.set('grape_dash_help', '1'); }, esc_ = e => { if (e.key === 'Escape') close(); };
+    m.onclick = e => { if (e.target === m) close(); }; m.querySelector('.ok').onclick = close; document.addEventListener('keydown', esc_);
+    document.body.appendChild(m); m.querySelector('.ok').focus();
   }
   // team sub-heading rows instead of a team column
   function grouped(list, cols, row, label) {
@@ -213,7 +242,7 @@
     const card = (cls, l, v, s) => `<div class="light ${cls}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
     return `<div class="card" data-k="wkTitle"><h2>${esc(t('wkTitle'))}</h2><p class="sub">${esc(t('wkSub', dLabel(a), dLabel(b), n))}</p><div class="lights">
       ${card(pct == null ? 'g' : pct >= 0 ? 'g' : pct > -20 ? 'a' : 'r', t('wkHours'), f1(h) + ' h', pct == null ? '—' : `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span> ${esc(t('vsPrev', ''))}`)}
-      ${card(eodPct == null ? 'g' : eodPct >= 95 ? 'g' : eodPct >= 80 ? 'a' : 'r', t('wkEod'), eodPct == null ? '—' : eodPct + '%', esc(t('wkEodS', sent, ss.length)))}
+      ${card(eodPct == null ? '' : eodPct >= 95 ? 'g' : eodPct >= 80 ? 'a' : 'r', t('wkEod'), eodPct == null ? '—' : eodPct + '%', esc(ss.length ? t('wkEodS', sent, ss.length) : t('eodNotDue')))}
       ${card(camPct >= 80 ? 'g' : camPct >= 50 ? 'a' : 'r', t('wkCams'), camsPerDay.toFixed(1), esc(t('wkCamsS', owned)))}
       ${card(!iss ? 'g' : iss <= 3 ? 'a' : 'r', t('wkIss'), iss, esc(t('wkIssS')))}</div></div>`;
   }
@@ -261,10 +290,10 @@
       const i = S.D.orgs.indexOf(o), r = R.filter(x => x.org === o.name), last = uniq(r.map(x => x.d)).sort().pop();
       return `<tr><td><span class="dot" style="background:${COLORS[i % 4]}"></span><b>${esc(o.name)}</b></td><td>${esc(range(uniq(o.kits.concat(r.map(x => x.kit)))))}</td>
         <td class="n">${f1(sum(r, x => x.h))}</td><td class="n">${last ? f1(sum(r.filter(x => x.d === last), x => x.h)) : '—'}</td><td>${last ? esc(dLabel(last)) : `<span class="muted">${esc(t('noRep'))}</span>`}</td>
-        <td class="hide-sm">${esc(uniq(r.map(x => x.who)).join(', ')) || '—'}</td></tr>`;
+        <td>${people(r).map(p => `<button class="pick" data-pp="${esc(p.key)}">${esc(p.short)} ${f1(p.h)}</button>`).join('') || '—'}</td></tr>`;
     }).join('');
     return `<div class="card" data-k="orgTitle"><h2>${esc(t('orgTitle'))}</h2><p class="sub">${esc(t('orgSub'))}</p>
-      <table><tr><th>${esc(t('cOrg'))}</th><th>${esc(t('cCams'))}</th><th class="n">${esc(t('cCum'))}</th><th class="n">${esc(t('cLastH'))}</th><th>${esc(t('cLast'))}</th><th class="hide-sm">${esc(t('cBy'))}</th></tr>${rows}</table></div>`;
+      <table><tr><th>${esc(t('cOrg'))}</th><th>${esc(t('cCams'))}</th><th class="n">${esc(t('cCum'))}</th><th class="n">${esc(t('cLastH'))}</th><th>${esc(t('cLast'))}</th><th>${esc(t('cBy'))}</th></tr>${rows}</table><button class="link" data-goto="teams" style="margin-top:8px">${esc(t('seePP'))}</button></div>`;
   }
   // ---------------- Cameras ----------------
   function sortKits(keys) { return keys.sort((a, b) => { const oa = a.split('|')[0], ob = b.split('|')[0]; return oa === ob ? knum(a.split('|')[1]) - knum(b.split('|')[1]) : S.D.orgs.findIndex(o => o.name === oa) - S.D.orgs.findIndex(o => o.name === ob); }); }
@@ -319,7 +348,20 @@
       return `<tr><td>${esc(dLabel(d, true))}</td>${orgsSel().map(o => `<td class="n">${f1(sum(R.filter(r => r.d === d && r.org === o.name), r => r.h))}</td>`).join('')}<td class="n"><b>${f1(h)}</b></td><td class="n">${c}</td><td class="n">${ch == null ? '—' : `<span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}%</span>`}</td></tr>`; };
     return `<div class="card" data-k="dodTitle"><h2>${esc(t('dodTitle'))}</h2><p class="sub">${esc(t('dodSub'))}</p><table><tr><th>${esc(t('cDay'))}</th>${orgsSel().map(o => `<th class="n">${esc(o.name)}</th>`).join('')}<th class="n">${esc(t('tot'))}</th><th class="n">${esc(t('cCams'))}</th><th class="n">${esc(t('cChg'))}</th></tr>${last.map(row).join('')}</table></div>`;
   }
-  function teamsTab(R) { if (!R.length) return `<p class="lead">${esc(t('none'))}</p>`; const days = uniq(R.map(r => r.d)).sort(); return compare(R) + chart(R, days) + dod(R); }
+  // one entry per person; supervisor reports are split per camera
+  function people(R) {
+    const m = {};
+    R.forEach(r => { const key = r.sup ? 'k:' + r.org + '|' + r.kit : 'e:' + r.emp, p = m[key] = m[key] || { key, org: r.org, who: r.sup ? t('byRep', r.kit, r.who) : r.who, short: r.sup ? r.kit : r.who, kits: new Set(), rows: [], h: 0 }; p.h += r.h; p.kits.add(r.kit); p.rows.push(r); });
+    return Object.values(m).map(p => { const days = uniq(p.rows.map(r => r.d)).sort(); return Object.assign(p, { days: days.length, last: days[days.length - 1] }); }).sort((a, b) => b.h - a.h);
+  }
+  function peopleCard(R) {
+    const P = people(R), max = Math.max(1, ...P.map(p => p.h));
+    const det = p => { const by = {}; p.rows.forEach(r => { const k = r.d + '|' + r.venue + '|' + r.kit, o = by[k] = by[k] || { d: r.d, venue: r.venue, kit: r.kit, h: 0, sd: 0, bad: false }; o.h += r.h; o.sd += r.sd; o.bad = o.bad || r.bad; });
+      return `<tr class="det"><td colspan="6" class="detc"><table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cVenue'))}</th><th class="hide-sm">${esc(t('cam'))}</th><th class="n">${esc(t('cTotH'))}</th><th class="n hide-sm">${esc(t('cSd'))}</th><th>${esc(t('cCond'))}</th></tr>${Object.values(by).sort((a, b) => b.d.localeCompare(a.d)).map(o => `<tr><td>${esc(dLabel(o.d, true))}</td><td>${esc(o.venue || '—')}</td><td class="hide-sm">${esc(o.kit)}</td><td class="n"><b>${f1(o.h)}</b></td><td class="n hide-sm">${o.sd}</td><td>${o.bad ? `<span class="tag r">${esc(t('badC'))}</span>` : `<span class="muted">${esc(t('okC'))}</span>`}</td></tr>`).join('')}</table></td></tr>`; };
+    const row = p => { const o = S.open.has(p.key); return `<tr class="pp${o ? ' open' : ''}" data-ppk="${esc(p.key)}" id="pp-${esc(p.key.replace(/[^\w-]/g, '_'))}"><td><b>${esc(p.who)}</b></td><td class="n">${p.days}</td><td class="n"><b>${f1(p.h)}</b><span class="bar hide-sm" style="width:${Math.max(4, 60 * p.h / max).toFixed(0)}px;margin-left:8px"></span></td><td class="n hide-sm">${f1(p.h / p.days)}</td><td class="hide-sm">${esc([...p.kits].sort((a, b) => knum(a) - knum(b)).join(', '))}</td><td class="hide-sm">${esc(dLabel(p.last))}</td></tr>` + (o ? det(p) : ''); };
+    return `<div class="card" data-k="ppTitle" id="ppCard"><h2>${esc(t('ppTitle'))}</h2><p class="sub">${esc(t('ppSub'))}</p><table><tr><th>${esc(t('cName'))}</th><th class="n">${esc(t('cWorkDays'))}</th><th class="n">${esc(t('cTotH'))}</th><th class="n hide-sm">${esc(t('cAvgD'))}</th><th class="hide-sm">${esc(t('cCams'))}</th><th class="hide-sm">${esc(t('cLast'))}</th></tr>${grouped(P, 6, row, l => l[0].key.startsWith('k:') ? t('camsN', l.length) : t('people', l.length))}</table></div>`;
+  }
+  function teamsTab(R) { if (!R.length) return `<p class="lead">${esc(t('none'))}</p>`; const days = uniq(R.map(r => r.d)).sort(); return peopleCard(R) + compare(R) + chart(R, days) + dod(R); }
   // ---------------- Sites & tasks ----------------
   function sitesTab(R) {
     if (!R.length) return `<p class="lead">${esc(t('none'))}</p>`;
@@ -339,6 +381,8 @@
   $('prac').onchange = e => { S.prac = e.target.checked; draw(); };
   $('langSeg').querySelectorAll('button').forEach(b => b.onclick = () => { S.lang = b.dataset.lang; ls.set('grape_dash_lang', S.lang); if (S.D) draw(); else chrome(); });
   $('refresh').onclick = load;
+  $('help').onclick = showHelp;
+  if (ls.get('grape_dash_help', '') !== '1') setTimeout(showHelp, 400);
   chrome(); load();
 })();
 </script>

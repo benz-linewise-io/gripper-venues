@@ -23,6 +23,7 @@ const D = JSON.parse(JSON.stringify(buildData_(T, '2026-12-17')));
 assert.strictEqual(D.rows.length, 4, 'DC row (no Camera hours yet) + 2 team cameras + practice; TEST skipped');
 const off = D.rows.filter(r => r.mode !== 'practice');
 assert.deepStrictEqual(off.map(r => [r.org, r.kit, r.h]).sort(), [['BKK', 'GR11', 6.5], ['Samut Sakhon', 'GR01', 7.5], ['Samut Sakhon', 'GR02', 6]].sort());
+assert.ok(off.filter(r => r.org === 'Samut Sakhon').every(r => r.sup) && off.filter(r => r.org === 'BKK').every(r => !r.sup), 'sup flag');
 assert.deepStrictEqual(D.orgs.map(o => [o.name, o.kits.length]), [['BKK', 2], ['Samut Sakhon', 10]]);
 assert.deepStrictEqual(D.openToday, ['ปกป้อง'], 'checked in without EOD');
 const txt = summaryText_(buildData_(T, '2026-12-17'), '2026-12-17', 'https://x');
@@ -37,7 +38,7 @@ assert.ok(/🚫 No one assigned: GR13, GR14, GR15, GR16, GR17, GR18, GR19, GR20/
 const sample = JSON.parse(JSON.stringify(buildData_(T, '2026-12-17')));
 for (let i = 1; i <= 12; i++) { const d = '2026-12-' + String(5 + i).padStart(2, '0');
   ['GR11', 'GR12', 'GR13', 'GR14', 'GR15'].forEach((k, j) => sample.rows.push({ d, mode: 'official', org: 'BKK', kit: k, h: 3 + ((i * 7 + j * 3) % 50) / 10, sd: 2, who: ['นัท', 'ปกป้อง', 'ก้อง', 'มาร์ค', 'ฝน'][j], emp: 'e' + j, venue: ['NSP', 'Choice Mart', 'Winnergem Group'][j % 3], vid: ['BKK-15', 'BKK-02', 'BKK-07'][j % 3], tasks: [['แพ็คของ', 'ประกอบชิ้นงาน', 'ล้างจาน'][(i + j) % 3]], bad: false }));
-  ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06'].forEach((k, j) => i > 6 && sample.rows.push({ d, mode: 'official', org: 'Samut Sakhon', kit: k, h: 6 + ((i + j) % 4) / 2, sd: 1, who: 'Bank', emp: 'b', venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', tasks: ['แพ็คอาหารทะเล'], bad: false })); }
+  ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06'].forEach((k, j) => i > 6 && sample.rows.push({ d, mode: 'official', org: 'Samut Sakhon', kit: k, h: 6 + ((i + j) % 4) / 2, sd: 1, who: 'Bank', emp: 'b', sup: true, venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', tasks: ['แพ็คอาหารทะเล'], bad: false })); }
 sample.holder = { GR11: 'นัท', GR12: 'ปกป้อง', GR13: 'ก้อง', GR14: 'มาร์ค', GR15: 'ฝน', GR17: 'เต้ย', GR18: 'X', GR19: 'แพท', GR20: 'เบสท์' };
 ['GR01','GR02','GR03','GR04','GR05','GR06','GR07','GR08','GR09','GR10'].forEach(k => sample.holder[k] = 'Samut Sakhon team');
 sample.unassigned = ['GR16']; sample.orgs[0].kits = ['GR11','GR12','GR13','GR14','GR15','GR17','GR18','GR19','GR20'];

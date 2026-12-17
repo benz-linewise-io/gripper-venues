@@ -12,7 +12,7 @@ var DEF = { kits: ['GR01','GR02','GR03','GR04','GR05','GR06','GR07','GR08','GR09
 
 function doGet() {
   return HtmlService.createTemplateFromFile('Index').evaluate()
-    .setTitle('Project Grape footage').addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setTitle('Project Grape – สรุปผลการถ่าย').addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -51,7 +51,8 @@ function buildData_(T, today) {
       list = [{ kit: s.kit, filmed_hours: e.filmed_hours, sd_cards: e.sd_cards, kit_condition: e.kit_condition, org: isSup(d) ? cfg.supOrg : cfg.dcOrg }];
     }
     list.forEach(function (c) {
-      rows.push(Object.assign({}, base, { org: String(c.org || (isSup(d) ? cfg.supOrg : cfg.dcOrg)), kit: String(c.kit), h: Number(c.filmed_hours) || 0, sd: Number(c.sd_cards) || 0, bad: c.kit_condition === 'damaged' }));
+      var org = String(c.org || (isSup(d) ? cfg.supOrg : cfg.dcOrg));
+      rows.push(Object.assign({}, base, { org: org, sup: isSup(d) || org === cfg.supOrg, kit: String(c.kit), h: Number(c.filmed_hours) || 0, sd: Number(c.sd_cards) || 0, bad: c.kit_condition === 'damaged' }));
     });
   });
   // cameras each org owns (to show "x of y reporting")
