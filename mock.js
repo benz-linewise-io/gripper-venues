@@ -16,7 +16,7 @@
     environmentTypes: ['Real environment, real task', 'Real environment, staged task'], defaultStatus: 'TBC',
     regionMap: [['กรุงเทพมหานคร', 'Bangkok'], ['สมุทรสาคร', 'Samut Sakhon'], ['อุบลราชธานี', 'Ubon Ratchathani'], ['สกลนคร', 'Sakon Nakhon'], ['นนทบุรี', 'Nonthaburi'], ['เชียงใหม่', 'Chiang Mai'], ['ชลบุรี', 'Chonburi']].map(([th, en]) => ({ th, en })),
     hereRadiusM: 200, duplicateRadiusM: 150, staleAfterMin: 45,
-    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity', 'attend']
+    features: new URLSearchParams(location.search).get('old') ? [] : ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity', 'attend', 'att_bulk']
   };
   const photos = {};
   const V = (mid, th, en, region, projects, lat, lng, st, extra) => Object.assign({ uuid: id(), master_id: mid, name_th: th, name_en: en, region, projects, industry: 'Retail', environment_type: 'Real environment, real task', task_types: '', op_status: st, approval_status: mid ? 'approved' : 'pending_new', pending: !mid, lead: 'Demo', contact: 'คุณเอ 080-000-0000', address: '', maps_url: '', notes: '', lat, lng, gps_source: lat ? 'gps' : '', gps_accuracy_m: lat ? 9 : '', gps_verified: !!lat, in_master: true, version: 1 }, extra || {});
@@ -70,6 +70,9 @@
     { employee_id: 'VN-TH-93', name: 'สาม', date: '2026-12-18', type: 'work', status: 'worked', firstVenue: 'NSP', venueStart: '', firstCheckin: '08:50', finalEod: '', cap: '21:00', net: 0, normal: 0, ot15: 0, ot1: 0, ot3: 0, hoursStatus: 'pending', travel: 'Pending', travelReason: 'ร้านแรกไม่มีเวลาเริ่ม',
       items: [{ key: 'no_start_time:x2', type: 'no_start_time', th: 'ร้านยังไม่มีเวลาเริ่มงาน', fix: 'schedule', blocks: 'travel', session: 'x2' }, { key: 'missing_eod:x2', type: 'missing_eod', th: 'ไม่มี EOD', fix: 'eod', blocks: 'hours', session: 'x2' }] }
   ];
+  ['ก้อง|08:54|08:30|late', 'เต้ย|08:20|09:00|far_first', 'มาร์ค|09:16|08:30|late', 'Bank|08:55|08:00|late'].forEach((x, i) => { const [n, ci, vs, ty] = x.split('|');
+    attReview.push({ employee_id: 'VN-TH-X' + i, name: n, date: '2026-12-17', type: 'work', status: 'worked', firstVenue: 'NSP', venueStart: vs, firstCheckin: ci, finalEod: '', cap: '20:00', net: 0, hoursStatus: 'pending', travel: 'Ineligible', travelReason: ty === 'late' ? 'สาย' : 'ร้านแรกไกลเกิน 200 ม.',
+      items: [{ key: ty + ':y' + i, type: ty, th: ty === 'late' ? 'เข้างานสาย' : 'ร้านแรก: ไกลเกิน 200 ม.', fix: 'ack', blocks: '', session: 'y' + i }] }); });
   const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
@@ -109,6 +112,7 @@
         else d.items = d.items.filter(i => i.key !== b.item);
         return { ok: true, day: { travel: d.travel, items: d.items } };
       }
+      case 'attDecideMany': { const results = b.items.map(x => { const r = attMock(Object.assign({ action: 'attDecide', reason: b.reason }, x)); return r; }); const rs = await Promise.all(results); await new Promise(r => setTimeout(r, 500)); return { ok: true, saved: rs.filter(r => r.ok).length, results: rs.map((r, i) => Object.assign({ ok: r.ok }, b.items[i])) }; }
       default: return { ok: false, code: 'bad_request' };
     }
   }

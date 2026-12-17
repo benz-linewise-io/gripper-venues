@@ -36,7 +36,12 @@
       hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
       review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
       fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
-      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่'
+      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
+      fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
+      bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
+      bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
+      hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
+      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้'
     },
     en: {
       tab: 'Check in', title: 'Check in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -66,7 +71,12 @@
       hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
       review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
       fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
-      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at'
+      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
+      fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
+      bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
+      bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
+      hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
+      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', noConsentYet: '📝 Consent form not recorded yet', today2: 'Today'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -515,34 +525,58 @@
   async function renderLead(resync) {
     const box = $('attBody'), fetched = !A.lead || !!resync;
     if (!A.lead || resync) { box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`; const r = await APP().api('attLeadData', { resync: !!resync }); if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; } A.lead = r; }
+    if (!box.isConnected || A.tab !== 'lead') return;   // user moved on while loading
     const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || a.employee_id).localeCompare(String(b.project_id || b.employee_id)));
-    const board = dcs.filter(d => d.linked).map(d => {
+    const U = APP(), isDone = d => { const ss = L.board[d.employee_id] || []; return ss.length && !ss.some(s => s.status === 'open'); };
+    const linkedDcs = dcs.filter(d => d.linked), nDone = linkedDcs.filter(isDone).length, hide = U.ls.get('gv_hideDone', true) !== false;
+    const board = linkedDcs.filter(d => !(hide && isDone(d))).map(d => {
       const ss = L.board[d.employee_id] || [], op = ss.find(s => s.status === 'open'), last = ss[ss.length - 1];
       const st = op ? `<span class="stchip ok">${esc(op.venue_name)} · ${esc(hm(op.photo_time))}</span>` : last ? `<span class="stchip">${esc(t('done'))} ${esc(hm(last.eod && last.eod.submit_time))}</span>` : `<span class="stchip pend">${esc(t('notIn'))}</span>`;
       const fl = ss.some(s => s.flags.length || (s.eod && s.eod.flags.length)) ? ` <span class="stchip bad">${esc(t('flagsT'))}</span>` : '';
       const pr = ss.some(s => s.mode === 'practice') ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : '';
       return `<div class="att-hrow"><div><b>${esc(d.name)}</b> <span class="small muted">${esc(d.kit === 'NONE' ? t('noKit') : (d.kit || ''))}</span><div>${st}${pr}${fl}</div></div>${op ? `<button class="btn att-sm" data-close="${esc(op.session_id)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>` : ''}</div>`;
     }).join('');
-    box.innerHTML = `<div id="attReview"></div><h3 class="sec">${esc(t('board'))} · ${esc(dLabel(L.today))}</h3><div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}</div>
-      <div class="card small" id="attLinkMoved">👥 ${esc(t('leadLinkMoved'))}</div>
-      <h3 class="sec">${esc(t('manual'))}</h3><div class="card" id="attManual"></div><div id="attLeadMsg"></div>`;
+    const tog = nDone ? `<button type="button" class="linkbtn toggle-done" id="attHideDone">${esc(hide ? t('showDone', nDone) : t('hideDone', nDone))}</button>` : '';
+    const nIn = linkedDcs.filter(d => (L.board[d.employee_id] || []).some(s => s.status === 'open')).length;
+    box.innerHTML = `<div id="attReview"></div>
+      ${U.secHead('lboard', `${esc(t('board'))} · ${esc(dLabel(L.today))}`, `${nIn}/${linkedDcs.length}`)}${U.secBody('lboard', `<div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}${tog ? `<div style="margin-top:6px">${tog}</div>` : ''}</div>`)}
+      ${U.secHead('lmanual', esc(t('manual')))}${U.secBody('lmanual', '<div class="card" id="attManual"></div>')}<div id="attLeadMsg"></div>`;
+    const hd = $('attHideDone'); if (hd) hd.onclick = () => { U.ls.set('gv_hideDone', !hide); renderLead(); };
     drawManual();
     drawReview(fetched);
     box.querySelectorAll('[data-close]').forEach(b => b.onclick = () => leadClose(b.dataset.close, b.dataset.who));
   }
-  // ---------------- review queue (Phase 2) ----------------
+  // ---------------- review queue (Phase 2): compact rows, filter chips, select many → one action ----------------
+  const QF = { late: ['late'], far: ['far_first', 'far', 'unverified_first', 'gps'], hours: ['over_end', 'early_leave', 'late_eod', 'missing_eod', 'no_end_time'], absent: ['absent'],
+    other: ['manual', 'clock_skew', 'offline_late', 'kit_shared', 'no_start_time'] };
+  const QSHORT = { late: ['สาย', 'Late'], far_first: ['ไกลร้าน', 'Far'], far: ['ไกลร้าน 2', 'Far 2'], unverified_first: ['GPS ไม่ได้', 'No GPS'], gps: ['GPS', 'GPS'], over_end: ['เกินเวลาเลิก', 'Over end'],
+    early_leave: ['เลิกก่อน', 'Left early'], late_eod: ['EOD ดึก', 'Late EOD'], missing_eod: ['ไม่มี EOD', 'No EOD'], no_end_time: ['ไม่มีเวลาเลิก', 'No end time'], no_start_time: ['ไม่มีเวลาเริ่ม', 'No start time'],
+    absent: ['ขาด', 'Absent'], manual: ['บันทึกแทน', 'Manual'], clock_skew: ['เวลาเครื่อง', 'Clock'], offline_late: ['ส่งช้า', 'Sent late'], kit_shared: ['กล้องซ้ำ', 'Shared kit'] };
+  const qShort = ty => (QSHORT[ty] || [ty, ty])[APP().S.lang === 'en' ? 1 : 0];
+  const qKey = d => d.employee_id + '|' + d.date;
+  const qTravelOpen = d => d.travel === 'Pending';   // only days that really wait for an approver; auto 'not eligible' (late, far) can still be overridden from the row
+  const qIn = (d, f) => !f || (f === 'travel' ? qTravelOpen(d) : d.items.some(it => (QF[f] || []).includes(it.type)));
+  const hasFeat = f => ((APP().S.config || {}).features || []).includes(f);
   async function drawReview(fresh) {
     const el = $('attReview'); if (!el) return;
     if (!A.review || fresh) {
-      if (!A.review) el.innerHTML = `<h3 class="sec">${esc(t('review', '…'))}</h3><div class="card center muted small">${esc(APP().t('loading'))}</div>`;
+      if (!A.review) el.innerHTML = APP().secHead('lq', esc(t('review', '…'))) + APP().secBody('lq', `<div class="card center muted small"><div class="spin" style="width:28px;height:28px;border-width:4px"></div></div>`);
       const r = await APP().api('attReview', {});
       if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
       A.review = r;
     }
-    const R = A.review, days = R.days, max = A.reviewAll ? days.length : 15;
+    A.qsel = A.qsel || new Set();
+    const R = A.review, days = R.days, keys = new Set(days.map(qKey));
+    [...A.qsel].forEach(k => { if (!keys.has(k)) A.qsel.delete(k); });
+    if (A.qf && !days.some(d => qIn(d, A.qf))) A.qf = '';
+    const shown = days.filter(d => qIn(d, A.qf)), max = A.reviewAll ? shown.length : 20;
     const trTxt = d => ({ Eligible: t('trE'), Ineligible: t('trI'), Pending: t('trP') }[d.travel] || t('trN'));
     const trCls = d => ({ Eligible: 'ok', Ineligible: 'bad', Pending: 'pend' }[d.travel] || '');
-    const card = (d, i) => {
+    const dShort = iso => iso === R.today ? t('today2') : dLabel(iso).replace(/^\S+\s/, '');
+    const row = d => {
+      const k = qKey(d), i = days.indexOf(d);
+      const types = [...new Set(d.items.map(it => it.type))];
+      const sum = types.slice(0, 2).map(qShort).join(' · ') + (types.length > 2 ? ` +${types.length - 2}` : '');
       const hrs = d.status === 'worked' ? (d.hoursStatus === 'final' ? `${d.net} ${esc(t('net'))}${d.ot15 || d.ot3 ? ` · OT ${d.ot15 || d.ot3}` : ''}` : esc(t('hPend'))) : '';
       const times = d.status === 'worked' ? `${esc(t('dayIn'))} ${esc(d.firstCheckin || '?')}${d.venueStart ? ` (${esc(d.venueStart)})` : ''} · ${esc(t('dayOut'))} ${esc(d.finalEod || '—')}${d.cap ? ` · ${esc(t('cap'))} ${esc(d.cap)}` : ''}` : '';
       const items = d.items.map(it => {
@@ -556,36 +590,100 @@
       const tr = d.status === 'worked' || d.status === 'absent' ? (R.approver
         ? `<div class="att-btns" style="margin-top:6px"><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="allow" data-why="1">✅ ${esc(t('travelAllow'))}</button><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="deny" data-why="1">✖ ${esc(t('travelDeny'))}</button></div>`
         : (d.travel === 'Pending' ? `<div class="small muted" style="margin-top:4px">${esc(t('travel'))}: ${esc(t('onlyAppr'))}</div>` : '')) : '';
-      return `<div class="att-rcard"><div class="att-rhead"><b>${esc(d.name)}</b> <span class="small muted">${esc(dLabel(d.date))}</span>
-        <span class="stchip ${trCls(d)}">${esc(t('travel'))}: ${esc(trTxt(d))}</span></div>
-        ${times ? `<div class="small muted">${times}${hrs ? ' · ' + hrs : ''}</div>` : ''}
-        ${d.travelReason ? `<div class="small">${esc(d.travelReason)}</div>` : ''}${items}${tr}</div>`;
+      return `<div class="qrow ${A.qopen === k ? 'open' : ''}" data-q="${esc(k)}">
+        <div class="qhead"><input type="checkbox" data-qs ${A.qsel.has(k) ? 'checked' : ''} aria-label="select">
+          <div class="qname"><b>${esc(d.name)}</b> <span class="muted small" style="display:inline">${esc(dShort(d.date))}${d.firstCheckin ? ' · ' + esc(d.firstCheckin) : ''}</span>
+          <span class="small">${sum ? '⚠️ ' + esc(sum) : ''}${qTravelOpen(d) ? ` <span class="stchip ${trCls(d)}">${esc(t('travel'))}: ${esc(trTxt(d))}</span>` : ''}</span></div><span class="qchev">›</span></div>
+        <div class="qbody">${times ? `<div class="small muted">${times}${hrs ? ' · ' + hrs : ''}</div>` : ''}${d.travelReason ? `<div class="small">${esc(t('travel'))}: ${esc(d.travelReason)}</div>` : ''}${items}${tr}</div></div>`;
     };
-    el.innerHTML = `<h3 class="sec">${esc(t('review', days.length))}</h3>` + (days.length
-      ? `<div class="card">${days.slice(0, max).map(card).join('')}${days.length > max ? `<button class="btn" id="attRevMore" style="width:100%;margin-top:6px">${esc(t('reviewMore', days.length - max))}</button>` : ''}</div>`
-      : `<div class="card center small">${esc(t('reviewNone'))}</div>`);
+    const cnt = f => days.filter(d => qIn(d, f)).length;
+    const chips = [['', t('fAll')], ['late', t('fLate')], ['far', t('fFar')], ['hours', t('fHours')], ['absent', t('fAbsent')], ['travel', t('fTravel')], ['other', t('fOther')]]
+      .map(([f, l]) => [f, l, f ? cnt(f) : days.length]).filter(x => !x[0] || x[2])
+      .map(([f, l, n]) => `<button type="button" class="chip ${(A.qf || '') === f ? 'on' : ''}" data-qf="${f}">${esc(l)} ${n}</button>`).join('');
+    const allOn = shown.length && shown.every(d => A.qsel.has(qKey(d)));
+    const body = days.length
+      ? `<div class="card"><div class="fchips">${chips}</div>
+          <label class="selall"><input type="checkbox" id="qAll" ${allOn ? 'checked' : ''}> ${esc(t('selAll'))} (${shown.length})</label>
+          ${shown.slice(0, max).map(row).join('')}${shown.length > max ? `<button class="btn" id="attRevMore" style="width:100%;margin-top:6px">${esc(t('reviewMore', shown.length - max))}</button>` : ''}</div><div id="qBar"></div>`
+      : `<div class="card center small">${esc(t('reviewNone'))}</div>`;
+    el.innerHTML = APP().secHead('lq', esc(t('review', days.length))) + APP().secBody('lq', body);
+    drawBulkBar();
     const more = $('attRevMore'); if (more) more.onclick = () => { A.reviewAll = true; drawReview(); };
+    el.querySelectorAll('[data-qf]').forEach(b => b.onclick = () => { A.qf = b.dataset.qf; A.reviewAll = false; drawReview(); });
+    const all = $('qAll'); if (all) all.onchange = () => { shown.forEach(d => all.checked ? A.qsel.add(qKey(d)) : A.qsel.delete(qKey(d))); el.querySelectorAll('[data-qs]').forEach(c => { c.checked = all.checked; }); drawBulkBar(); };
+    el.querySelectorAll('.qrow').forEach(r => {
+      const k = r.dataset.q, cb = r.querySelector('[data-qs]');
+      cb.onclick = e => e.stopPropagation();
+      cb.onchange = () => { cb.checked ? A.qsel.add(k) : A.qsel.delete(k); const a = $('qAll'); if (a) a.checked = shown.every(d => A.qsel.has(qKey(d))); drawBulkBar(); };
+      r.querySelector('.qhead').onclick = () => { const on = !r.classList.contains('open'); el.querySelectorAll('.qrow.open').forEach(x => x.classList.remove('open')); r.classList.toggle('open', on); A.qopen = on ? k : ''; };
+    });
     el.querySelectorAll('[data-closeq]').forEach(b => b.onclick = () => leadClose(b.dataset.closeq, b.dataset.who));
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
-      const d = days[+b.dataset.dec], body = { employeeId: d.employee_id, date: d.date, item: b.dataset.item, decision: b.dataset.d };
-      if (!b.dataset.why) return decide(body, b);
-      sheet(`<h3>${esc(t('decideTitle'))} · ${esc(d.name)}</h3><div class="small muted">${esc(dLabel(d.date))} · ${esc(b.textContent.trim())}</div>
-        <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
-        <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`);
-      $('decX').onclick = closeSheet;
-      $('decGo').onclick = async () => {
-        const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return;
-        if (await decide(Object.assign(body, { reason: why }), $('decGo'))) closeSheet();
-      };
+      const d = days[+b.dataset.dec], one = [{ employeeId: d.employee_id, date: d.date, item: b.dataset.item, decision: b.dataset.d, k: qKey(d) }];
+      if (!b.dataset.why) return runDecisions(one, '');
+      askReason(`${d.name} · ${b.textContent.trim()}`, dLabel(d.date), why => runDecisions(one, why));
     });
   }
-  async function decide(body, btn) {
-    busyBtn(btn, true);
-    const r = await APP().api('attDecide', Object.assign({ submissionId: APP().uuid() }, body));
-    if (!r.ok) { busyBtn(btn, false); alert(APP().errText(r)); return false; }
-    APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1200);
-    await drawReview(true);
-    return true;
+  // what the selected rows allow, as decision lists
+  function bulkPlan() {
+    const R = A.review, sel = R.days.filter(d => A.qsel.has(qKey(d)));
+    const pick = (f) => sel.flatMap(d => d.items.filter(f).map(it => ({ employeeId: d.employee_id, date: d.date, item: it.key, k: qKey(d) })));
+    const P = { sel, ack: pick(it => it.fix === 'ack').map(x => Object.assign(x, { decision: 'ack' })), cap: pick(it => it.fix === 'extra_ot').map(x => Object.assign(x, { decision: 'keep_cap' })) };
+    if (R.approver) {
+      const tr = sel.filter(d => d.status === 'worked' || d.status === 'absent');
+      P.allow = tr.map(d => ({ employeeId: d.employee_id, date: d.date, item: 'travel', decision: 'allow', k: qKey(d) }));
+      P.deny = tr.map(d => ({ employeeId: d.employee_id, date: d.date, item: 'travel', decision: 'deny', k: qKey(d) }));
+      P.ot = pick(it => it.fix === 'extra_ot').map(x => Object.assign(x, { decision: 'approve' }));
+    }
+    return P;
+  }
+  const people = list => new Set(list.map(x => x.k)).size;
+  function drawBulkBar() {
+    const bar = $('qBar'); if (!bar) return;
+    if (!A.qsel.size) { bar.innerHTML = ''; return; }
+    const P = bulkPlan(), b = (id, label, n, cls) => n ? `<button class="btn ${cls || ''}" data-bulk="${id}">${esc(label)}</button>` : '';
+    bar.innerHTML = `<div class="bulkbar"><div class="bn"><span>${esc(t('selN', P.sel.length))}</span><button type="button" class="linkbtn" id="qClear">${esc(t('selClear'))}</button></div>
+      ${b('ack', t('bAck', people(P.ack)), P.ack.length)}${b('allow', t('bAllow', people(P.allow || [])), (P.allow || []).length)}${b('deny', t('bDeny', people(P.deny || [])), (P.deny || []).length)}
+      ${b('ot', t('bOt', people(P.ot || [])), (P.ot || []).length)}${b('cap', t('bCap', people(P.cap)), P.cap.length)}</div>`;
+    $('qClear').onclick = () => { A.qsel.clear(); drawReview(); };
+    bar.querySelectorAll('[data-bulk]').forEach(btn => btn.onclick = () => {
+      const k = btn.dataset.bulk, list = P[k];
+      if (k === 'allow' || k === 'deny' || k === 'ot') askReason(t('bulkWhy', people(list), btn.textContent.replace(/\s*\(\d+\)$/, '').trim()), '', why => runDecisions(list, why));
+      else runDecisions(list, '');
+    });
+  }
+  function askReason(title, sub, go) {
+    sheet(`<h3>${esc(t('decideTitle'))}</h3><div class="small muted">${esc(title)}${sub ? ' · ' + esc(sub) : ''}</div>
+      <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
+      <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`);
+    $('decX').onclick = closeSheet; setTimeout(() => { const i = $('decWhy'); if (i) i.focus(); }, 50);
+    $('decGo').onclick = () => { const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return; closeSheet(); go(why); };
+  }
+  // Save one or many decisions with a visible "saving" overlay, then fade the finished rows out and refresh.
+  async function runDecisions(list, reason) {
+    if (!list.length) return;
+    const U = APP(); let ok = 0, bad = [];
+    U.busyUi(t('bulkSaving', 0, list.length > 1 ? list.length : 0));
+    if (list.length > 1 && hasFeat('att_bulk')) {
+      const r = await U.api('attDecideMany', { submissionId: U.uuid(), reason, items: list.map(x => ({ employeeId: x.employeeId, date: x.date, item: x.item, decision: x.decision })) });
+      if (r.ok) r.results.forEach((x, i) => x.ok ? ok++ : bad.push(list[i]));
+      else bad = list.slice();
+      if (!r.ok) U.toast(U.errText(r), true);
+    } else {
+      for (let i = 0; i < list.length; i++) {
+        if (list.length > 1) U.busyUi(t('bulkSaving', i + 1, list.length));
+        const x = list[i], r = await U.api('attDecide', { submissionId: U.uuid(), employeeId: x.employeeId, date: x.date, item: x.item, decision: x.decision, reason });
+        if (r.ok) ok++; else { bad.push(x); if (list.length === 1) U.toast(U.errText(r), true); }
+      }
+    }
+    const gone = new Set(list.filter(x => !bad.includes(x)).map(x => x.k));
+    document.querySelectorAll('.qrow').forEach(r => { if (gone.has(r.dataset.q)) r.classList.add('gone'); });
+    U.busyUi(t('bulkSaving', 0, 0));
+    const r = await U.api('attReview', {}); if (r.ok) A.review = r;
+    U.busyUi('');
+    if (ok) U.toast(bad.length ? t('bulkSome', ok, bad.length) : t('bulkDone', ok), !!bad.length);
+    A.qsel = new Set(bad.map(x => x.k));
+    drawReview();
   }
   // ---------------- Grape DC roster (Review → Staff): one row per HR name, link the LINE request here ----------------
   async function renderRoster(el, resync) {
@@ -600,37 +698,61 @@
     const reqs = L.users.slice();
     // suggest the request whose nickname matches the DC's nickname (only when exactly one matches)
     const guess = d => { const m = reqs.filter(u => d.nickname && String(u.nickname || '').trim() === String(d.nickname).trim()); return m.length === 1 ? m[0].line_user_id : ''; };
-    const linked = dcs.filter(d => d.linked).length;
+    const linked = dcs.filter(d => d.linked).length, U = APP(), hideL = U.ls.get('gv_hideLinked', true) !== false;
+    A.rsel = A.rsel || {};   // employee_id -> chosen LINE user id (checked rows)
     const row = d => {
       const name = d.name_th || d.name || '', hasName = !!(d.name_th || d.nickname);
       const cam = d.kit === 'NONE' ? `📷 ${esc(t('noKit'))}` : d.kit ? `📷 ${esc(d.kit)}` : `<span class="errtxt">📷 ${esc(t('rosNoCam'))}</span>`;
-      let right;
+      let right = '', box = '';
       if (d.linked) right = `<span class="stchip ok">${esc(t('rosLinked', d.line_name || '—'))}</span> <button class="linkbtn att-unlink" data-runlink="${esc(d.employee_id)}" data-who="${esc(d.nickname || name)}">${esc(t('unlink'))}</button>`;
       else if (!hasName) right = `<span class="small errtxt">${esc(t('rosNoName'))}</span>`;
       else if (!reqs.length) right = `<span class="stchip pend">${esc(t('rosNotYet'))}</span>`;
-      else { const g = guess(d); right = `<div class="att-rlink"><select class="in" data-rpick><option value="">${esc(t('rosPick'))}</option>${reqs.map(u => `<option value="${esc(u.line_user_id)}" ${u.line_user_id === g ? 'selected' : ''}>${esc(u.nickname || '')} · LINE: ${esc(u.display_name || '')}</option>`).join('')}</select>
-        ${d.consent ? '' : `<label class="att-chk"><input type="checkbox" data-rcons> ${esc(t('consent'))}</label>`}
-        <button class="btn primary att-sm" data-rlink>${esc(t('rosLink'))}</button></div>`; }
-      return `<div class="att-ros" data-emp="${esc(d.employee_id)}"><div class="att-rosname"><b>${esc(d.project_id || d.employee_id)}</b> ${esc(name)}${d.nickname ? ` <span class="muted">(${esc(d.nickname)})</span>` : ''}<div class="small muted">${cam}</div></div><div class="att-rosr">${right}</div></div>`;
+      else {
+        if (!(d.employee_id in A.rsel)) { const g = guess(d); if (g) A.rsel[d.employee_id] = g; }
+        const cur = A.rsel[d.employee_id] || '';
+        box = `<input type="checkbox" class="bsel" data-rsel ${cur ? 'checked' : ''} aria-label="select">`;
+        right = `<select class="in" data-rpick><option value="">${esc(t('rosPick'))}</option>${reqs.map(u => `<option value="${esc(u.line_user_id)}" ${u.line_user_id === cur ? 'selected' : ''}>${esc(u.nickname || '')} · LINE: ${esc(u.display_name || '')}</option>`).join('')}</select>${d.consent ? '' : `<div class="small muted">${esc(t('noConsentYet'))}</div>`}`;
+      }
+      return `<div class="att-ros" data-emp="${esc(d.employee_id)}">${box ? `<div style="padding-top:4px">${box}</div>` : ''}<div class="att-rosname"><b>${esc(d.project_id || d.employee_id)}</b> ${esc(name)}${d.nickname ? ` <span class="muted">(${esc(d.nickname)})</span>` : ''}<div class="small muted">${cam}</div></div><div class="att-rosr">${right}</div></div>`;
     };
-    el.innerHTML = `<h3 class="sec">${esc(t('rosTitle'))} <span class="small muted">· ${esc(t('rosCount', linked, dcs.length))}</span></h3>
-      <div class="card"><div class="small muted" style="margin-bottom:6px">${esc(t('rosHint'))}</div>${dcs.map(row).join('')}
-      <button class="btn" id="rosResync" style="width:100%;margin-top:8px">🔄 ${esc(t('resync'))}</button></div>`;
-    const done = () => { A.lead = null; A.review = null; if (window.GV_ROSTER_DONE) window.GV_ROSTER_DONE(); else renderRoster(el); };
-    el.querySelectorAll('.att-ros').forEach(r => {
-      const emp = r.dataset.emp, btn = r.querySelector('[data-rlink]');
-      if (btn) btn.onclick = async () => {
-        const pick = r.querySelector('[data-rpick]'), cons = r.querySelector('[data-rcons]');
-        pick.classList.toggle('err', !pick.value); if (cons) cons.parentNode.classList.toggle('errtxt', !cons.checked);
-        if (!pick.value || (cons && !cons.checked)) return;
-        busyBtn(btn, true);
-        const body = { submissionId: APP().uuid(), employeeId: emp, lineUserId: pick.value }; if (cons) body.consent = true;
-        const res = await APP().api('attLinkDc', body);
-        if (!res.ok) { busyBtn(btn, false); alert(APP().errText(res)); return; }
-        APP().banner('✅ ' + t('saved'), 'ok'); setTimeout(() => APP().banner(''), 1500); done();
+    const vis = dcs.filter(d => !(hideL && d.linked));
+    const tog = linked ? `<button type="button" class="linkbtn toggle-done" id="rosHideL">${esc(hideL ? t('showLinked', linked) : t('hideLinked', linked))}</button>` : '';
+    el.innerHTML = U.secHead('lros', esc(t('rosTitle')), '· ' + esc(t('rosCount', linked, dcs.length))) + U.secBody('lros',
+      `<div class="card"><div class="small muted" style="margin-bottom:6px">${esc(t('rosHint'))}</div>${vis.map(row).join('') || `<div class="center muted small pad">✅</div>`}
+      <div class="row" style="justify-content:space-between;margin-top:8px">${tog}<button class="linkbtn" id="rosResync">🔄 ${esc(t('resync'))}</button></div></div><div id="rosBar"></div>`);
+    const done = () => { A.lead = null; A.review = null; A.rsel = {}; if (window.GV_ROSTER_DONE) window.GV_ROSTER_DONE(); else renderRoster(el); };
+    const drawBar = () => {
+      const bar = el.querySelector('#rosBar'); if (!bar) return;
+      const picks = dcs.filter(d => !d.linked && A.rsel[d.employee_id]), needC = picks.some(d => !d.consent);
+      const dup = new Set(picks.map(d => A.rsel[d.employee_id])).size !== picks.length;
+      bar.innerHTML = picks.length ? `<div class="bulkbar"><div class="bn"><span>${esc(t('selN', picks.length))}</span><button type="button" class="linkbtn" id="rosClear">${esc(t('selClear'))}</button></div>
+        ${needC ? `<label class="att-chk" style="width:100%"><input type="checkbox" id="rosCons"> ${esc(t('consentAll'))}</label>` : ''}
+        ${dup ? `<div class="small errtxt" style="width:100%">⚠️ ${esc(t('rosDup'))}</div>` : ''}
+        <button class="btn primary" id="rosGo" ${dup ? 'disabled' : ''}>${esc(t('linkSel', picks.length))}</button></div>` : '';
+      if (!picks.length) return;
+      bar.querySelector('#rosClear').onclick = () => { dcs.forEach(d => { if (!d.linked) A.rsel[d.employee_id] = ''; }); renderRoster(el); };
+      bar.querySelector('#rosGo').onclick = async () => {
+        const c = bar.querySelector('#rosCons'); if (c && !c.checked) { c.parentNode.classList.add('errtxt'); return; }
+        let ok = 0; const bad = [];
+        for (let i = 0; i < picks.length; i++) {
+          U.busyUi(t('linking', i + 1, picks.length));
+          const d = picks[i], body = { submissionId: U.uuid(), employeeId: d.employee_id, lineUserId: A.rsel[d.employee_id] }; if (!d.consent) body.consent = true;
+          const res = await U.api('attLinkDc', body);
+          if (res.ok) ok++; else bad.push((d.nickname || d.employee_id) + ': ' + U.errText(res));
+        }
+        U.busyUi('');
+        U.toast(bad.length ? t('bulkSome', ok, bad.length) + ' — ' + bad.join(' · ') : t('bulkDone', ok), !!bad.length);
+        done();
       };
+    };
+    drawBar();
+    const rh = el.querySelector('#rosHideL'); if (rh) rh.onclick = () => { U.ls.set('gv_hideLinked', !hideL); renderRoster(el); };
+    el.querySelectorAll('.att-ros').forEach(r => {
+      const emp = r.dataset.emp, cb = r.querySelector('[data-rsel]'), pick = r.querySelector('[data-rpick]');
+      if (pick) pick.onchange = () => { pick.classList.remove('err'); A.rsel[emp] = pick.value; if (cb) cb.checked = !!pick.value; drawBar(); };
+      if (cb) cb.onchange = () => { if (cb.checked && !pick.value) { cb.checked = false; pick.classList.add('err'); pick.focus(); return; } A.rsel[emp] = cb.checked ? pick.value : ''; if (!cb.checked) pick.value = ''; drawBar(); };
       const ul = r.querySelector('[data-runlink]');
-      if (ul) ul.onclick = async () => { if (!confirm(t('unlinkQ', ul.dataset.who))) return; const res = await APP().api('attLinkDc', { submissionId: APP().uuid(), employeeId: emp, unlink: true }); if (!res.ok) { alert(APP().errText(res)); return; } done(); };
+      if (ul) ul.onclick = async () => { if (!confirm(t('unlinkQ', ul.dataset.who))) return; U.busyUi(t('bulkSaving', 0, 0)); const res = await U.api('attLinkDc', { submissionId: U.uuid(), employeeId: emp, unlink: true }); U.busyUi(''); if (!res.ok) { U.toast(U.errText(res), true); return; } U.toast('✅ ' + t('saved')); done(); };
     });
     const rr = el.querySelector('#rosResync'); if (rr) rr.onclick = () => renderRoster(el, true);
   }
@@ -641,7 +763,7 @@
   const localDt = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16);
   const fromLocal = s => s ? new Date(s + ':00+07:00').toISOString() : '';
   function drawManual() {
-    const L = A.lead, el = $('attManual');
+    const L = A.lead, el = $('attManual'); if (!el) return;
     el.innerHTML = `<select class="in" id="mDc"><option value="">${esc(t('pickDc'))}</option>${L.dcs.map(d => `<option value="${esc(d.employee_id)}">${esc(d.project_id || d.employee_id)} · ${esc(d.name)}</option>`).join('')}</select>
       <select class="in" id="mVen" style="margin-top:6px"><option value="">${esc(t('pickVenue'))}</option>${L.venues.map(v => `<option value="${esc(v.uuid)}">${esc(v.name)}${v.practice ? ' 🧪' : ''}</option>`).join('')}</select>
       <label class="f">${esc(t('start'))}</label><input class="in" type="datetime-local" id="mStart" value="${localDt(Date.now())}">

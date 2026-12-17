@@ -132,6 +132,7 @@
     if (S.me && S.me.status === 'active' && (isRole('venue_approver') || isRole('user_approver'))) tabs.push(['review', '📋', t('tabReview') + (pend ? `<span class="dot">${pend}</span>` : '')]);
     const html = S.me && S.me.status === 'active' ? tabs.map(([k, i, l]) => `<a href="#" data-v="${k}" class="${S.view === k ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('') : '';
     $('tabsMob').innerHTML = html;
+    requestAnimationFrame(setNavH);
     $('navbar').classList.toggle('hide', !html);
     document.querySelectorAll('#tabsMob a').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.v); });
   }
@@ -1267,12 +1268,16 @@
       const shown = open.filter(i => (!F.kind || i.kind === F.kind) && (!F.proj || ((i.proposed || {}).projects || (i.venue || {}).projects || []).includes(F.proj))
         && (!q || [vName(i.venue || {}), (i.venue || {}).master_id, (i.contributors || []).join(' '), i.by].some(x => String(x || '').toLowerCase().includes(q))));
       const cnt = k => open.filter(i => i.kind === k).length;
-      html += `<h3 class="sec">${esc(t('revVenues'))} (${shown.length}${shown.length !== open.length ? ' / ' + open.length : ''})</h3>`;
+      html += secHead('rv', `${esc(t('revVenues'))} (${shown.length}${shown.length !== open.length ? ' / ' + open.length : ''})`) + `<div class="secbody ${secOpen('rv') ? '' : 'hide'}" data-secb="rv">`;
+      S.vsel = S.vsel || new Set(); [...S.vsel].forEach(id => { if (!open.some(i => i.changeId === id)) S.vsel.delete(id); });
       if (open.length > 1) html += `<div class="revfilter"><div class="row">${[['', t('all') + ' ' + open.length], ['new', '🆕 ' + t('kindNew') + ' ' + cnt('new')], ['update', '✏️ ' + t('kindUpdate') + ' ' + cnt('update')]].map(([k, l]) => `<button type="button" class="chip ${F.kind === k ? 'on' : ''}" data-rk="${k}">${esc(l)}</button>`).join('')}
           ${projs.length > 1 ? `<span class="rsep"></span>${['', ...projs].map(p => `<button type="button" class="chip ${F.proj === p ? 'on' : ''}" data-rp="${p}">${esc(p ? projLabel(p) : t('allProjects'))}</button>`).join('')}` : ''}</div>
         <input class="in" id="rq" placeholder="${esc(t('revSearch'))}" value="${esc(F.q)}" autocomplete="off"></div>`;
       if (S.review && S.review.masterError) html += `<div class="card badbox">${esc(t('masterErr'))} ${esc(S.review.masterError)}</div>`;
+      const selectable = shown.filter(i => i.status !== 'approving');
+      if (selectable.length > 1) html += `<label class="selall card" style="margin:8px"><input type="checkbox" id="vAll" ${selectable.every(i => S.vsel.has(i.changeId)) ? 'checked' : ''}> ${esc(t('vSelAll'))} (${selectable.length})</label>`;
       html += shown.length ? shown.map(revCard).join('') : `<div class="card center muted">${esc(open.length ? t('revNoMatch') : t('revEmpty'))}</div>`;
+      html += '<div id="vBar"></div><div id="vPost"></div></div>';
       if (waiting.length) html += `<details class="card"><summary>📝 ${esc(t('revWaiting'))} (${waiting.length})</summary>${waiting.map(it => `<div class="mrow"><b>${esc(vName(it.venue || {}))}</b> <span class="small muted">${esc((it.contributors || []).join(', '))} · ${esc(fmtTime(it.infoAt))}</span><div class="small">${esc(t('infoAskedShort'))}: ${esc(it.infoNote)}</div>${contactBtns((it.proposed || {}).contact || (it.venue || {}).contact)}</div>`).join('')}</details>`;
     }
     const roster = canU && S.rtab === 'u' && window.GV_ATTEND && feat('attend') && isRole('grape_lead');
@@ -1285,7 +1290,7 @@
     document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { S.rf.proj = b.dataset.rp; drawReview(); });
     if ($('rq')) $('rq').oninput = e => { S.rf.q = e.target.value; clearTimeout(S.rqT); S.rqT = setTimeout(() => { drawReview(); const el = $('rq'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 300); };
     document.querySelectorAll('[data-tog]').forEach(h => h.onclick = e => {
-      if (e.target.closest('a,button:not([data-tog])')) return;
+      if (e.target.closest('a,button:not([data-tog]),input')) return;
       const card = h.closest('[data-card]'), id = card.dataset.card, on = !card.classList.contains('open');
       document.querySelectorAll('[data-card].open').forEach(c => { if (c !== card) c.classList.remove('open'); });
       card.classList.toggle('open', on); S.revOpen = on ? id : '';
@@ -1309,7 +1314,7 @@
     const changedList = it.kind === 'update' ? keys.map(k => t('f_' + k)).join(', ') : '';
     return `<div class="card revcard ${S.revOpen === it.changeId ? 'open' : ''}" data-card="${esc(it.changeId)}">
       <div class="revhead" data-tog role="button" tabindex="0" aria-expanded="${S.revOpen === it.changeId}">
-      <div class="row"><span class="tag ${it.kind === 'new' ? 'pending' : ''}">${esc(it.kind === 'new' ? t('kindNew') : t('kindUpdate'))}</span>${projTags(v)}<span class="small muted">${esc(t('by'))} ${esc((it.contributors || []).join(', ') || it.by)} · ${esc(fmtTime(it.createdAt))}</span></div>
+      <div class="row">${it.status !== 'approving' ? `<input type="checkbox" class="bsel" data-vsel ${S.vsel && S.vsel.has(it.changeId) ? 'checked' : ''} aria-label="select">` : ''}<span class="tag ${it.kind === 'new' ? 'pending' : ''}">${esc(it.kind === 'new' ? t('kindNew') : t('kindUpdate'))}</span>${projTags(v)}<span class="small muted">${esc(t('by'))} ${esc((it.contributors || []).join(', ') || it.by)} · ${esc(fmtTime(it.createdAt))}</span></div>
       <h3 style="margin:6px 0">${esc(v.master_id ? v.master_id + ' ' : '')}${esc(vName(Object.assign({}, v, p.name_th ? { name_th: p.name_th } : {})))}</h3>
       <div class="small muted revsum">${warn ? '⚠ ' : ''}${esc(it.kind === 'update' ? t('changedFields') + ': ' + changedList : [p.region || v.region, ntask ? ntask + ' ' + t('tasks') : '', (p.hours ? '🕘 ' + hoursText(p.hours) : ''), (p.capacity ? '👥 ' + capText(p.capacity) : '')].filter(Boolean).join(' · '))}</div>
       <div class="revmore"><span class="closed">${esc(t('revOpen'))} ▾</span><span class="opened">${esc(t('revClose'))} ▴</span></div></div>
@@ -1330,6 +1335,7 @@
   }
   const decideIds = {};
   function bindReview() {
+    bindVenueBulk();
     document.querySelectorAll('[data-card]').forEach(card => {
       const id = card.dataset.card, extra = card.querySelector('[data-extra]');
       const it = S.review.items.find(x => x.changeId === id);
@@ -1382,6 +1388,40 @@
     });
     bindStaff();
   }
+  // ---------------- venues: select many, approve in one go (each with its default status), one summary post ----------------
+  function drawVenueBar() {
+    const bar = $('vBar'); if (!bar) return;
+    const n = S.vsel ? S.vsel.size : 0;
+    bar.innerHTML = n ? `<div class="bulkbar"><div class="bn"><span>${esc(t('vSelN', n))}</span><button type="button" class="linkbtn" id="vClear">${esc(t('vSelClear'))}</button></div><div class="small muted" style="width:100%">${esc(t('vBulkHint'))}</div><button class="btn primary" id="vGo">${esc(t('vApproveSel', n))}</button></div>` : '';
+    if (!n) return;
+    $('vClear').onclick = () => { S.vsel.clear(); redrawStaff(); };
+    $('vGo').onclick = approveSelected;
+  }
+  function bindVenueBulk() {
+    document.querySelectorAll('[data-vsel]').forEach(cb => {
+      cb.onclick = e => e.stopPropagation();
+      cb.onchange = () => { const id = cb.closest('[data-card]').dataset.card; cb.checked ? S.vsel.add(id) : S.vsel.delete(id); const a = $('vAll'); if (a) a.checked = [...document.querySelectorAll('[data-vsel]')].every(c => c.checked); drawVenueBar(); };
+    });
+    const all = $('vAll'); if (all) all.onchange = () => { document.querySelectorAll('[data-vsel]').forEach(c => { c.checked = all.checked; const id = c.closest('[data-card]').dataset.card; all.checked ? S.vsel.add(id) : S.vsel.delete(id); }); drawVenueBar(); };
+    drawVenueBar();
+  }
+  async function approveSelected() {
+    const ids = [...S.vsel], msgs = [], bad = []; let ok = 0;
+    for (let i = 0; i < ids.length; i++) {
+      busyUi(t('vApproving', i + 1, ids.length));
+      const it = S.review.items.find(x => x.changeId === ids[i]); if (!it) continue;
+      const card = document.querySelector(`[data-card="${ids[i]}"]`), st = card ? card.querySelector('[data-status]').value : ((it.proposed || {}).op_status || (it.venue || {}).op_status || S.config.defaultStatus);
+      const r = await api('decideChange', { submissionId: uuid(), changeId: it.changeId, decision: 'approve', opStatus: st, expectVersion: it.version });
+      if (r.ok) { ok++; S.vsel.delete(it.changeId); msgs.push(decisionMessage(it, 'approve', r, { status: st, followUp: '', reason: '' })); }
+      else bad.push(vName(it.venue || {}) + ': ' + (r.code === 'conflict' || r.code === 'duplicate_master' ? t('conflictMaster') : errText(r)));
+    }
+    busyUi(t('refreshing'));
+    await countReview(); refreshData(); countMine();
+    busyUi('');
+    toast(bad.length ? `${t('savedN', ok)} · ${t('failedN', bad.length)}` : t('savedN', ok), !!bad.length);
+    drawReview(bad.length ? bad.join(' · ') : '');
+    if (msgs.length) { const box = $('vPost') || $('main'); const p = document.createElement('div'); p.className = 'card postbox'; p.innerHTML = `<b>${esc(t('vBulkPost'))}</b><div></div>`; box.appendChild(p); p.scrollIntoView({ block: 'center' }); sendToChat(msgs.join('\n\n'), p.lastChild); }
+  }
   const roleText = roles => String(roles || '').split(',').map(x => x.trim()).filter(Boolean).map(x => t('role_' + x)).join(', ');
   // ---------------- staff list: compact rows, edit many, save once ----------------
   const ROLE_KEYS = ['venue_approver', 'user_approver', 'grape_lead', 'grape_approver', 'admin'];
@@ -1398,14 +1438,14 @@
     const list = users.filter(u => (S.ufilter === 'all' || u.status === S.ufilter) && (!q || (u.nickname + ' ' + u.display_name).toLowerCase().includes(q)));
     const chip = (k, label) => `<button type="button" class="pill ${S.ufilter === k ? 'on' : ''}" data-uf="${k}">${esc(label)}</button>`;
     const changed = users.filter(uChanged).length;
-    return `<h3 class="sec">${esc(roster ? (window.GV_ATTEND && S.lang === 'en' ? 'Other staff (not Grape DCs)' : 'พนักงานอื่น (ไม่ใช่ DC Grape)') : t('staffTitle'))}</h3><div class="card ulist">
+    return secHead('rstaff', esc(roster ? (window.GV_ATTEND && S.lang === 'en' ? 'Other staff (not Grape DCs)' : 'พนักงานอื่น (ไม่ใช่ DC Grape)') : t('staffTitle')), n('requested') ? '· ' + esc(t('uPending')) + ' ' + n('requested') : '') + `<div class="secbody ${secOpen('rstaff') ? '' : 'hide'}" data-secb="rstaff"><div class="card ulist">
       <div class="row" style="gap:6px;flex-wrap:wrap">${chip('requested', t('uPending') + ' (' + n('requested') + ')')}${chip('active', t('uActive') + ' (' + n('active') + ')')}${chip('disabled', t('uDisabled') + ' (' + n('disabled') + ')')}${chip('all', t('uAll'))}</div>
       ${users.length > 6 ? `<input class="in" id="uSearch" placeholder="${esc(t('uSearch'))}" value="${esc(S.uq || '')}" style="margin-top:8px">` : ''}
       ${S.ufilter === 'requested' && n('requested') > 1 ? `<button type="button" class="btn" id="uApproveAll" style="margin-top:8px;width:100%">✓ ${esc(t('approveAll', n('requested')))}</button>` : ''}
       <div class="small muted" style="margin:8px 0 2px">${esc(amAdmin ? t('uHintAdmin') : t('uHint'))}</div>
       ${list.length ? list.map(u => urow(u, amAdmin)).join('') : `<div class="center muted pad">${esc(t('revEmpty'))}</div>`}
     </div>
-    <div class="savebar ${changed ? '' : 'hide'}" id="uSaveBar"><button type="button" class="btn" id="uDiscard">${esc(t('discard'))}</button><button type="button" class="btn primary" id="uSave">${esc(t('saveN', changed))}</button></div>`;
+    </div><div class="savebar ${changed ? '' : 'hide'}" id="uSaveBar"><button type="button" class="btn" id="uDiscard">${esc(t('discard'))}</button><button type="button" class="btn primary" id="uSave">${esc(t('saveN', changed))}</button></div>`;
   }
   function urow(u, amAdmin) {
     const d = uDraft(u) || {}, me = u.line_user_id === (S.me && S.me.line_user_id), roles = uRoles(u);
@@ -1448,7 +1488,7 @@
     if (!items.length) return;
     const newAdmins = S.users.filter(u => uChanged(u) && uRoles(u).includes('admin') && !rolesOf(u).includes('admin')).map(u => u.nickname);
     if (newAdmins.length && !confirm(t('adminConfirm', newAdmins.join(', ')))) return;
-    const btn = $('uSave'); btn.disabled = true; btn.textContent = t('saving');
+    const btn = $('uSave'); btn.disabled = true; btn.textContent = t('saving'); busyUi(t('saving'));
     let results;
     if (feat('bulk_users')) { const r = await api('decideUsers', { submissionId: uuid(), items }); results = r.ok ? r.results : items.map(it => ({ ok: false, lineUserId: it.lineUserId, message: errText(r) })); }
     else { results = []; for (const it of items) { const r = await api('decideUser', Object.assign({ submissionId: uuid() }, it)); results.push(Object.assign({ lineUserId: it.lineUserId }, r)); } }
@@ -1458,11 +1498,45 @@
       if (r.ok && u) { Object.assign(u, r.user); delete S.udraft[u.line_user_id]; } else bad.push((u ? u.nickname : r.lineUserId) + ': ' + (r.message || errText(r)));
     });
     const ok = results.filter(r => r.ok).length;
+    busyUi(''); toast(bad.length ? `${t('savedN', ok)} · ${t('failedN', bad.length)}` : t('savedN', ok), !!bad.length);
     drawReview(t('savedN', ok) + (bad.length ? ' · ' + t('failedN', bad.length) + ' — ' + bad.join(' · ') : ''));
     countReview();
   }
 
+  // ---------------- UI helpers shared by Review + attendance: collapsible sections, busy overlay, toast ----------------
+  // Section open/closed state is remembered on this phone. Click handling is delegated (works for re-rendered HTML).
+  const SEC_DEF = { lmanual: false };   // sections that start closed
+  const secOpen = k => ls.get('gv_sec_' + k, SEC_DEF[k] !== false) !== false;
+  function secHead(k, title, extra) {
+    const on = secOpen(k);
+    return `<h3 class="sec coll ${on ? '' : 'shut'}" data-sec="${esc(k)}" role="button" aria-expanded="${on}"><span class="caret">▾</span>${title}${extra ? ` <span class="small muted">${extra}</span>` : ''}</h3>`;
+  }
+  const secBody = (k, html) => `<div class="secbody ${secOpen(k) ? '' : 'hide'}" data-secb="${esc(k)}">${html}</div>`;
+  document.addEventListener('click', e => {
+    const h = e.target.closest('[data-sec]'); if (!h) return;
+    const k = h.dataset.sec, on = !secOpen(k); ls.set('gv_sec_' + k, on);
+    h.classList.toggle('shut', !on); h.setAttribute('aria-expanded', on);
+    document.querySelectorAll(`[data-secb="${k}"]`).forEach(b => b.classList.toggle('hide', !on));
+  });
+  // Keep --navh = real bottom-bar height (incl. iPhone home-indicator area) so floating bars/toasts sit just above it.
+  const setNavH = () => { const n = document.querySelector('.navbar'); document.documentElement.style.setProperty('--navh', ((n && n.getClientRects().length && getComputedStyle(n).display !== 'none' && Math.round(n.getBoundingClientRect().height)) || 0) + 'px'); };
+  try { const ro = new ResizeObserver(setNavH); ro.observe(document.body); ro.observe($('navbar')); } catch (e) { addEventListener('resize', setNavH); }
+  // Full-screen "working" overlay so the screen never jumps without a sign; busyUi(text) / busyUi('') to hide.
+  function busyUi(text) {
+    let o = $('gvBusy');
+    if (!text) { if (o) o.remove(); return; }
+    setNavH();
+    if (!o) { o = document.createElement('div'); o.id = 'gvBusy'; o.className = 'gvbusy'; o.innerHTML = '<div class="gvbusy-box"><div class="spin"></div><div class="gvbusy-t"></div></div>'; document.body.appendChild(o); }
+    o.querySelector('.gvbusy-t').textContent = text;
+  }
+  // Short confirmation that floats above the tab bar, then fades.
+  function toast(text, bad) {
+    setNavH();
+    const o = document.createElement('div'); o.className = 'gvtoast' + (bad ? ' bad' : ''); o.textContent = text; document.body.appendChild(o);
+    setTimeout(() => o.classList.add('out'), bad ? 3200 : 1800); setTimeout(() => o.remove(), bad ? 3700 : 2300);
+  }
+
   // Small bridge for attend.js (Grape attendance). Read-only access to app state and helpers.
-  window.GV_APP = { S, api, t, errText, isRole, distM, ls, uuid, banner, renderTabs, canPost, liff: LF, version: CFG.CLIENT_VERSION || '' };
+  window.GV_APP = { S, api, t, errText, isRole, distM, ls, uuid, banner, renderTabs, canPost, secHead, secBody, busyUi, toast, liff: LF, version: CFG.CLIENT_VERSION || '' };
   boot();
 })();
