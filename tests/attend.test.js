@@ -551,4 +551,48 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
 });
 
+t('internal staff: self-enrol, check in without consent/kit, never counted, hidden from DC roster', () => {
+  const NEWU = user('tk-new', 'Unewbie', 'New');
+  call({ action: 'requestAccess', idToken: NEWU, nickname: 'New', projects: ['grape'] });
+  assert.strictEqual(call({ action: 'attJoinInternal', idToken: NEWU, submissionId: uuid() }).ok, false, 'not active yet → cannot join');
+  const st = call({ action: 'attBootstrap', idToken: STAFF });
+  if (st.dc) return assert.fail('STAFF should not have a profile yet');
+  const j = call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() });
+  assert.ok(j.ok && j.dc.internal && j.dc.consent && /^INT-/.test(j.dc.employee_id), JSON.stringify(j));
+  const j2 = call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() });
+  assert.strictEqual(j2.dc.employee_id, j.dc.employee_id, 'joining twice keeps one row');
+  assert.strictEqual(call({ action: 'bootstrap', idToken: STAFF }).me.grape_dc, true, 'clock-in tab shows');
+  const ci = checkIn(STAFF, { kit: '' });
+  assert.ok(ci.ok, JSON.stringify(ci)); assert.strictEqual(ci.session.kit, 'NONE');
+  const e = eod(STAFF, ci.session.session_id, { filmedHours: 0, sdCards: 0, tasks: [] });
+  assert.ok(e.ok, JSON.stringify(e));
+  assert.ok(!new ctx.Tbl('ATT', 'Camera hours').all().some(r => r.employee_id === j.dc.employee_id), 'no camera → no camera rows');
+  // with a kit it behaves like a DC EOD
+  const ci2 = checkIn(STAFF, { kit: 'GR05' }); assert.ok(ci2.ok);
+  assert.ok(eod(STAFF, ci2.session.session_id, { filmedHours: 1, sdCards: 1 }).ok);
+  ctx.tblReset_(true); ctx.attRecompute_();
+  assert.ok(!new ctx.Tbl('ATT', 'Daily summary').all().some(r => r.employee_id === j.dc.employee_id), 'not in Daily summary');
+  assert.ok(!new ctx.Tbl('ATT', 'Adecco hours').all().some(r => r.employee_id === j.dc.employee_id), 'not in Adecco hours');
+  // Bank: SUP row marked Internal → out of the Daily summary, but team cameras still required with no kit
+  const D = new ctx.Tbl('ATT', 'DCs'); D.update(D.find('employee_id', 'VN-TH-020'), { type: 'Internal' });
+  ctx.tblReset_(true); ctx.attRecompute_();
+  assert.ok(!new ctx.Tbl('ATT', 'Daily summary').all().some(r => r.employee_id === 'VN-TH-020'), 'internal supervisor not in Daily summary');
+  const cfg = ctx.attCfg_(), S2 = new ctx.Tbl('ATT', 'Sessions');
+  S2.insert({ session_id: 'sup-s2', employee_id: 'VN-TH-020', work_date: '2026-12-18', mode: 'official', venue_id: 'SKN-01', venue_name: 'x', kit: 'NONE', photo_time: '2026-12-18T08:00:00.000+07:00', status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  const b2 = { submissionId: uuid(), sessionId: 'sup-s2', submitTime: '2026-12-18T17:00:00.000+07:00' };
+  assert.throws(() => ctx.writeEod_(S2.find('session_id', 'sup-s2'), ctx.eodValues_(Object.assign({}, b2, { filmedHours: 0, sdCards: 0, kitCondition: 'ok' }), cfg), b2, cfg, Date.now(), 'U', '', ''), /team cameras/);
+  // lead view: internal account is still offered for linking; linking it to a DC row frees it from the internal row
+  const ld = call({ action: 'attLeadData', idToken: LEAD });
+  assert.ok(ld.users.some(u => u.line_user_id === 'Ustaff'), 'internal account still linkable');
+  assert.ok(ld.dcs.find(d => d.employee_id === j.dc.employee_id).internal, 'tagged internal for the client');
+  D.insert({ employee_id: 'VN-TH-099', project_id: 'GRA-TH-099', name_th: 'ทดสอบ', nickname: 'T', official_start: '2026-12-17', consent_signed: 'TRUE' });
+  const lk = call({ action: 'attLinkDc', idToken: LEAD, submissionId: uuid(), employeeId: 'VN-TH-099', lineUserId: 'Ustaff' });
+  assert.ok(lk.ok, JSON.stringify(lk));
+  ctx.tblReset_(true);
+  assert.strictEqual(new ctx.Tbl('ATT', 'DCs').find('employee_id', j.dc.employee_id).line_user_id, '', 'internal row released');
+  assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'internal.unlink_for_dc'));
+  // a DC account cannot be moved by joining as internal
+  assert.strictEqual(call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() }).dc.internal, false, 'already a DC → stays DC');
+});
+
 console.log('\n' + n + ' attendance tests passed');

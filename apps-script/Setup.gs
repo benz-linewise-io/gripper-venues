@@ -117,7 +117,7 @@ function addOtherProvincesTab() {
 
 /** Run from the editor after setting LINE_MSG_TOKEN: sends a test message to every venue approver / admin. Returns how many got it. */
 function testNotify() {
-  var n = notifyApprovers_('✅ ทดสอบการแจ้งเตือน Gripper Venues — ถ้าเห็นข้อความนี้ แปลว่าตั้งค่าเรียบร้อยแล้ว');
+  var n = notifyApprovers_('✅ ทดสอบการแจ้งเตือน Vision Lab Field App — ถ้าเห็นข้อความนี้ แปลว่าตั้งค่าเรียบร้อยแล้ว');
   Logger.log('sent to ' + n + ' approver(s); check ADMIN > Health > last_notify_error if 0');
   return n;
 }
