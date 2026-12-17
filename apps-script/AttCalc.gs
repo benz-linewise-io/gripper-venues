@@ -327,6 +327,19 @@ function attReview_(b) {
   return { approver: isApprover_(me), days: days.slice(0, 200), today: all.today, period: ATTC.period(all.today, all.cfg.periodStartDay) };
 }
 
+/** One DC-day for the travel override card (any past day, not only days in the queue). body: { employeeId, date } */
+function attDayInfo_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  var emp = CORE.clean(b.employeeId, 30), date = String(b.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('bad_request', 'date');
+  var d = attTbl_('DCs').find('employee_id', emp);
+  if (!d || attIsInternal_(d)) throw new AppError('not_found', 'ไม่พบ DC');
+  var day = attCalcAll_({ employeeId: emp }).rows.filter(function (x) { return x.dc.employee_id === emp && x.date === date; })[0];
+  var dec = attDecisionMap_()[emp + '|' + date] || {};
+  return { ok: true, approver: isApprover_(me), day: day ? { status: day.r.status, travel: day.r.travel, travelReason: day.r.travelReason, net: day.r.net } : null,
+    decided: dec.allow ? 'allow' : dec.deny ? 'deny' : '' };
+}
+
 /**
  * Lead decision. body: { submissionId, employeeId, date, item, decision, reason }
  *   item 'travel'          decision allow|deny|clear   (approver, reason required for allow/deny)

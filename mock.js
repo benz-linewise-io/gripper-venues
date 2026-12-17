@@ -90,6 +90,9 @@
     const dc = as === 'dcnew' ? (joined ? { employee_id: 'INT-DEMO', project_id: 'INT', name: 'ทีมงานเดโม', kit: '', consent: true, linked: true, internal: true, sup: false } : null) : attDcs[0];
     switch (b.action) {
       case 'attJoinInternal': if (b.code !== 'team1234') return { ok: false, code: 'invalid', message: 'รหัสทีมงานไม่ถูกต้อง' }; sessionStorage.setItem('mock_attInt', '1'); return { ok: true, dc: { employee_id: 'INT-DEMO', internal: true } };
+      case 'attDayEods': return { ok: true, eods: [{ eod_id: 'me1', venue_name: 'สยามฟิลเตอร์ (ตัวอย่าง)', kit: 'GR14', submit_time: new Date().toISOString(), filmed_hours: +(sessionStorage.getItem('mock_fix_h') || 2.5), sd_cards: 3, original_hours: 2.5, original_sd: 3, fixed: !!sessionStorage.getItem('mock_fix_h'), mode: 'official' }] };
+      case 'attFixEod': if (!b.reason || b.reason.length < 3) return { ok: false, code: 'invalid', message: 'กรุณาตรวจชั่วโมง / SD / เหตุผล' }; sessionStorage.setItem('mock_fix_h', b.filmedHours); return { ok: true, eod: { eod_id: b.eodId, filmed_hours: b.filmedHours, sd_cards: b.sdCards, fixed: true } };
+      case 'attDayInfo': return { ok: true, approver: true, day: { status: 'worked', travel: sessionStorage.getItem('mock_tr') || 'Ineligible', travelReason: 'สาย 46 นาที', net: 7 }, decided: sessionStorage.getItem('mock_tr') ? 'allow' : '' };
       case 'attSetInternalCode': return String(b.code || '').length < 4 ? { ok: false, code: 'invalid', message: 'รหัสต้องยาว 4–32 ตัว' } : { ok: true, set: true };
       case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, supKits: attKits.slice(0, 10), maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut) };
       case 'attPhoto': { const n = +(sessionStorage.getItem('mock_photo_n') || 0) + 1; sessionStorage.setItem('mock_photo_n', n); await new Promise(r => setTimeout(r, 300)); return { ok: true, photoId: 'ph-' + n }; }
@@ -107,13 +110,13 @@
       case 'attLeadData': {
         const board = { 'VN-TH-92': [{ session_id: 'x1', venue_name: 'ร่วมแสงศิลป์ 1 (ตัวอย่าง)', photo_time: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'open', mode: 'practice', flags: [], eod: null }],
           'VN-TH-93': [{ session_id: 'x2', venue_name: 'NSP (ตัวอย่าง)', photo_time: new Date(Date.now() - 8 * 3600e3).toISOString(), status: 'closed', mode: 'practice', flags: ['far'], eod: { submit_time: new Date(Date.now() - 600e3).toISOString(), flags: [] } }] };
-        return { ok: true, dcs: attDcs.map(attOut), users: attUsers.slice(), today, board, venues: attVen, kits: attKits, admin: as === 'admin', intCodeSet: false };
+        return { ok: true, dcs: attDcs.map(attOut), users: attUsers.slice(), today, board, venues: attVen, kits: attKits, admin: as === 'admin', intCodeSet: false, approver: as === 'admin' };
       }
       case 'attLinkDc': { const d = attDcs.find(x => x.employee_id === b.employeeId); if (b.lineUserId && !(b.consent || d.consent)) return { ok: false, code: 'no_consent', message: 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี' }; if (b.kit !== undefined) d.kit = b.kit; if (b.consent !== undefined) d.consent = b.consent; if (b.lineUserId) { d.linked = true; d.line_user_id = b.lineUserId; const i = attUsers.findIndex(u => u.line_user_id === b.lineUserId); if (i >= 0) { d.line_name = attUsers[i].display_name; attUsers.splice(i, 1); } } if (b.unlink) { d.linked = false; d.line_user_id = ''; } return { ok: true, dc: attOut(d) }; }
       case 'attManual': case 'attLeadEod': return { ok: true, session: {} };
       case 'attReview': return { ok: true, approver: true, today, period: '2026-12-16..2027-01-15', days: attReview.filter(d => d.items.length || d.travel === 'Pending') };
       case 'attDecide': {
-        const d = attReview.find(x => x.employee_id === b.employeeId && x.date === b.date); if (!d) return { ok: false, code: 'not_found', message: 'not found' };
+        const d = attReview.find(x => x.employee_id === b.employeeId && x.date === b.date); if (!d) return b.item === 'travel' ? { ok: true } : { ok: false, code: 'not_found', message: 'not found' };   // override card: any day
         if (b.item === 'travel') { d.travel = b.decision === 'allow' ? 'Eligible' : 'Ineligible'; d.travelReason = (b.decision === 'allow' ? 'อนุมัติ: ' : 'ไม่อนุมัติ: ') + b.reason; d.items = d.items.filter(i => i.blocks !== 'travel' && !['late', 'far_first', 'absent'].includes(i.type)); }
         else d.items = d.items.filter(i => i.key !== b.item);
         return { ok: true, day: { travel: d.travel, items: d.items } };

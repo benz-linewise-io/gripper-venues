@@ -634,4 +634,35 @@ t('photo pre-upload: check-in with photoId (fast path), fallback when unknown, o
   assert.strictEqual(checkIn(DC2, { photoId: 'nope', photo: undefined }).code, 'photo_missing');
 });
 
+t('lead fixes EOD hours / SD (any lead, reason, audited, original kept, Camera hours follows); travel override any day', () => {
+  const e = new ctx.Tbl('ATT', 'EODs').all().find(x => x.employee_id === 'VN-TH-091' && x.mode === 'official');
+  assert.ok(e, 'an official EOD exists');
+  const date = String(e.work_date).slice(0, 10);
+  const lst = call({ action: 'attDayEods', idToken: LEAD, employeeId: 'VN-TH-091', date });
+  assert.ok(lst.ok && lst.eods.some(x => x.eod_id === e.eod_id), JSON.stringify(lst));
+  assert.strictEqual(call({ action: 'attDayEods', idToken: DC1, employeeId: 'VN-TH-091', date }).code, 'forbidden', 'DCs cannot');
+  assert.strictEqual(call({ action: 'attFixEod', idToken: LEAD, submissionId: uuid(), eodId: e.eod_id, filmedHours: 4, sdCards: 3, reason: '' }).code, 'invalid', 'reason required');
+  assert.strictEqual(call({ action: 'attFixEod', idToken: LEAD, submissionId: uuid(), eodId: e.eod_id, filmedHours: 99, sdCards: 3, reason: 'DC กรอกผิด' }).code, 'invalid', 'range');
+  const orig = Number(e.filmed_hours);
+  const fx = call({ action: 'attFixEod', idToken: LEAD, submissionId: uuid(), eodId: e.eod_id, filmedHours: 4, sdCards: 3, reason: 'DC กรอกผิด แจ้งในกลุ่ม' });
+  assert.ok(fx.ok, JSON.stringify(fx));
+  ctx.tblReset_(true);
+  const e2 = new ctx.Tbl('ATT', 'EODs').find('eod_id', e.eod_id);
+  assert.strictEqual(Number(e2.filmed_hours), orig, 'DC number kept'); assert.strictEqual(Number(e2.fixed_hours), 4); assert.strictEqual(Number(e2.fixed_sd), 3);
+  const cam = new ctx.Tbl('ATT', 'Camera hours').all().filter(c => c.eod_id === e.eod_id);
+  assert.ok(cam.length && cam.every(c => Number(c.filmed_hours) === 4), 'Camera hours follows');
+  assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'eod.fix' && a.target_id === e.eod_id || a.action === 'eod.fix'), 'audited');
+  const h = call({ action: 'attHistory', idToken: DC1 });
+  const hs = (h.sessions || h.history || []).find(x => x.eod && x.eod.eod_id === e.eod_id);
+  if (hs) assert.strictEqual(hs.eod.filmed_hours, 4, 'DC history shows the fixed hours');
+  // travel override on any day (approver only)
+  const di = call({ action: 'attDayInfo', idToken: ADMIN, employeeId: 'VN-TH-091', date });
+  assert.ok(di.ok && di.approver && di.day, JSON.stringify(di));
+  assert.ok(call({ action: 'attDecide', idToken: ADMIN, submissionId: uuid(), employeeId: 'VN-TH-091', date, item: 'travel', decision: 'deny', reason: 'ทดสอบไม่ให้' }).ok);
+  const di2 = call({ action: 'attDayInfo', idToken: ADMIN, employeeId: 'VN-TH-091', date });
+  assert.strictEqual(di2.decided, 'deny'); assert.ok(di2.day.travel === 'Ineligible' || di2.day.travel === 'N/A', di2.day.travel);
+  assert.ok(call({ action: 'attDecide', idToken: ADMIN, submissionId: uuid(), employeeId: 'VN-TH-091', date, item: 'travel', decision: 'clear', reason: '' }).ok);
+  assert.strictEqual(call({ action: 'attDayInfo', idToken: ADMIN, employeeId: 'VN-TH-091', date }).decided, '');
+});
+
 console.log('\n' + n + ' attendance tests passed');

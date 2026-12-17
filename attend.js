@@ -33,6 +33,8 @@
       noKit: 'ไม่มีกล้อง (หัวหน้างาน)', noKitInt: 'ไม่ใช้กล้อง', intTag: 'ทีมงานภายใน',
       intQ: 'คุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intBody: 'หัวหน้างาน รันเนอร์ และทีมงานภายใน สามารถลงเวลาได้ทันทีโดยไม่ต้องเชื่อมบัญชี สำหรับ DC กรุณารอให้หัวหน้างานเชื่อมบัญชีให้ก่อน',
       intBtn: '🧑‍💼 ลงเวลาสำหรับทีมงานภายใน', intConfirm: 'ยืนยันว่าคุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intSent: 'บันทึกเรียบร้อย ✓ (ไม่ส่งแจ้งเตือนในกลุ่ม)', intCode: 'รหัสทีมงาน', intCodePh: 'ใส่รหัสที่ได้รับจากหัวหน้างาน',
+      fixTitleE: 'แก้ชั่วโมงถ่าย / SD (ย้อนหลังได้)', fixHintE: 'หัวหน้าทุกคน · ตัวเลขเดิมที่ DC ส่งยังเก็บไว้ · ต้องใส่เหตุผล', fixWas: (h, sd) => `DC ส่งมา: ${h} · SD ${sd}`, fixSave: 'บันทึกการแก้ไข', fixSaved: 'แก้แล้ว · ชีตสรุปอัปเดตภายใน 1 นาที', fixNone: 'ไม่มี EOD ของ DC คนนี้ในวันนั้น', fixed: 'แก้แล้ว',
+      trOvTitle: 'แก้ค่าเดินทาง (ย้อนหลังได้)', trOvHint: 'เฉพาะ Benz / Nene · ใช้ได้กับทุกวัน แม้ไม่อยู่ในคิวต้องตรวจแล้ว', trDate: 'วันที่', trLook: 'ดูสถานะ', trNow: 'ตอนนี้', trClear: 'ล้างการตัดสิน (กลับไปใช้กฎ)', trNoDay: 'ไม่มีข้อมูลของ DC คนนี้ในวันนั้น', trOvSaved: 'บันทึกแล้ว · ชีตสรุปอัปเดตภายใน 1 นาที', trByAppr: 'ตัดสินโดยหัวหน้า',
       codeTitle: 'รหัสทีมงานภายใน', codeSet: 'ตั้งรหัสแล้ว', codeNotSet: 'ยังไม่ได้ตั้งรหัส · ทีมงานภายในยังเข้าร่วมไม่ได้', codeNew: 'รหัสใหม่ (4–32 ตัว)', codeSave: 'บันทึกรหัส', codeHint: 'คนที่เข้าร่วมแล้วไม่ต้องใส่รหัสใหม่ · เปลี่ยนรหัสได้ตลอด', codeSaved: 'บันทึกรหัสแล้ว',
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
       reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ',
@@ -71,6 +73,8 @@
       noKit: 'No camera (supervisor)', noKitInt: 'No camera', intTag: 'Internal team',
       intQ: 'Are you on the Linewise team (not a DC)?', intBody: 'Supervisors, runners and the internal team can clock in right away without linking. DCs: please wait for your supervisor to link your account first.',
       intBtn: '🧑‍💼 Clock in as internal team', intConfirm: 'Confirm you are on the Linewise team (not a DC)?', intSent: 'Saved ✓ (no group notification)', intCode: 'Team code', intCodePh: 'Enter the code from your supervisor',
+      fixTitleE: 'Fix filmed hours / SD (any day)', fixHintE: 'Any lead · the DC\'s own numbers are kept · reason required', fixWas: (h, sd) => `DC sent: ${h} · SD ${sd}`, fixSave: 'Save fix', fixSaved: 'Fixed · summary sheets update within a minute', fixNone: 'No EOD for this DC on that day', fixed: 'fixed',
+      trOvTitle: 'Change travel allowance (any day)', trOvHint: 'Benz / Nene only · works on any day, even after it left the review queue', trDate: 'Date', trLook: 'Check', trNow: 'Now', trClear: 'Clear decision (back to the rules)', trNoDay: 'No record for this DC on that day', trOvSaved: 'Saved · summary sheets update within a minute', trByAppr: 'decided by a lead',
       codeTitle: 'Internal team code', codeSet: 'Code is set', codeNotSet: 'No code yet · the internal team cannot join', codeNew: 'New code (4–32 characters)', codeSave: 'Save code', codeHint: 'People who already joined don\'t need the new code · you can change it any time', codeSaved: 'Code saved',
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
       reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review',
@@ -664,11 +668,13 @@
     box.innerHTML = `<div id="attReview"></div>
       ${U.secHead('lboard', `${esc(t('board'))} · ${esc(dLabel(L.today))}`, `${nIn}/${linkedDcs.length}`)}${U.secBody('lboard', `<div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}${tog ? `<div style="margin-top:6px">${tog}</div>` : ''}</div>`)}
       ${U.secHead('lmanual', esc(t('manual')))}${U.secBody('lmanual', '<div class="card" id="attManual"></div>')}
+      ${U.secHead('lfixe', esc(t('fixTitleE')))}${U.secBody('lfixe', '<div class="card" id="attFixE"></div>')}
+      ${L.approver ? U.secHead('ltrov', esc(t('trOvTitle'))) + U.secBody('ltrov', '<div class="card" id="attTrOv"></div>') : ''}
       ${L.admin ? U.secHead('lcode', esc(t('codeTitle')), L.intCodeSet ? '· ✅' : '· ⚠️') + U.secBody('lcode', `<div class="card"><div class="small ${L.intCodeSet ? 'muted' : 'errtxt'}">${esc(L.intCodeSet ? t('codeSet') : t('codeNotSet'))}</div>
         <label class="f" for="attCodeNew">${esc(t('codeNew'))}</label><input class="in" id="attCodeNew" type="password" autocomplete="new-password" maxlength="32">
         <div class="small muted" style="margin-top:4px">${esc(t('codeHint'))}</div><button class="btn primary" id="attCodeGo" style="margin-top:8px;width:100%">${esc(t('codeSave'))}</button><div class="badbox hide" id="attCodeErr"></div></div>`) : ''}<div id="attLeadMsg"></div>`;
     const hd = $('attHideDone'); if (hd) hd.onclick = () => { U.ls.set('gv_hideDone', !hide); renderLead(); };
-    drawManual();
+    drawManual(); drawTravelOverride(); drawFixEod();
     const cg = $('attCodeGo'); if (cg) cg.onclick = async () => {
       const code = $('attCodeNew').value.trim(), er = $('attCodeErr');
       if (code.length < 4) { $('attCodeNew').classList.add('err'); return; }
@@ -898,6 +904,79 @@
 
   const localDt = ms => new Date(ms + 7 * 3600e3).toISOString().slice(0, 16);
   const fromLocal = s => s ? new Date(s + ':00+07:00').toISOString() : '';
+  // Any lead: correct filmed hours / SD on a DC's EOD (0.7.3). The DC's own numbers stay on the record.
+  function drawFixEod() {
+    const U = APP(), L = A.lead, el = $('attFixE'); if (!el) return;
+    const dcs = L.dcs.filter(d => !d.internal && d.linked);
+    el.innerHTML = `<div class="small muted">${esc(t('fixHintE'))}</div>
+      <select class="in" id="fxDc" style="margin-top:6px"><option value="">${esc(t('pickDc'))}</option>${dcs.map(d => `<option value="${esc(d.employee_id)}">${esc(d.project_id || d.employee_id)} · ${esc(d.name)}</option>`).join('')}</select>
+      <label class="f" for="fxDate">${esc(t('trDate'))}</label><input class="in" type="date" id="fxDate" value="${esc(L.today)}" max="${esc(L.today)}">
+      <button class="btn" id="fxLook" style="margin-top:8px;width:100%">${esc(t('trLook'))}</button><div id="fxOut"></div>`;
+    const look = async () => {
+      const emp = $('fxDc').value, date = $('fxDate').value, out = $('fxOut');
+      if (!emp) { $('fxDc').classList.add('err'); return; }
+      busyBtn($('fxLook'), true);
+      const r = await U.api('attDayEods', { employeeId: emp, date });
+      busyBtn($('fxLook'), false);
+      if (!r.ok) { out.innerHTML = `<div class="badbox">${esc(U.errText(r))}</div>`; return; }
+      if (!r.eods.length) { out.innerHTML = `<div class="small muted" style="margin-top:8px">${esc(t('fixNone'))}</div>`; return; }
+      out.innerHTML = r.eods.map((e, i) => `<div class="infobox" style="margin-top:8px"><b>${esc(e.venue_name || '')}</b> <span class="small muted">${esc(e.kit === 'NONE' ? t('noKit') : e.kit)}${e.fixed ? ' · ' + esc(t('fixed')) : ''}${e.mode === 'practice' ? ' · ' + esc(t('practiceTag')) : ''}</span>
+          <div class="small muted">${esc(t('fixWas', fmtHM(e.original_hours), e.original_sd))}</div>
+          <label class="f">${esc(t('hours'))}</label>${hmPicker('fx' + i, e.filmed_hours)}
+          <label class="f">SD</label><input class="in" id="fx${i}Sd" inputmode="numeric" value="${esc(e.sd_cards)}">
+          <label class="f">${esc(t('reason'))}</label><textarea class="in" id="fx${i}Why" rows="2" maxlength="300"></textarea>
+          <button class="btn primary" data-fx="${i}" style="margin-top:8px;width:100%">${esc(t('fixSave'))}</button><div class="badbox hide" id="fx${i}Err"></div></div>`).join('');
+      r.eods.forEach((e, i) => {
+        hmBind('fx' + i);
+        out.querySelector(`[data-fx="${i}"]`).onclick = async ev => {
+          const hrs = hmRead('fx' + i), sd = Number($('fx' + i + 'Sd').value), why = $('fx' + i + 'Why').value.trim();
+          $('fx' + i + 'Sd').classList.toggle('err', !(sd >= 0 && Number.isInteger(sd)));
+          if (why.length < 3) $('fx' + i + 'Why').classList.add('err');
+          if (hrs == null || !(sd >= 0 && Number.isInteger(sd)) || why.length < 3) return;
+          busyBtn(ev.currentTarget, true);
+          const x = await U.api('attFixEod', { submissionId: U.uuid(), eodId: e.eod_id, filmedHours: hrs, sdCards: sd, reason: why });
+          busyBtn(ev.currentTarget, false);
+          if (!x.ok) { $('fx' + i + 'Err').textContent = U.errText(x); $('fx' + i + 'Err').classList.remove('hide'); return; }
+          U.toast(t('fixSaved')); look();
+        };
+      });
+    };
+    $('fxLook').onclick = look;
+  }
+  // Approvers: allow / deny / clear travel on any DC-day (0.7.3), not only days still in the review queue.
+  function drawTravelOverride() {
+    const U = APP(), L = A.lead, el = $('attTrOv'); if (!el) return;
+    const dcs = L.dcs.filter(d => !d.internal && d.linked);
+    el.innerHTML = `<div class="small muted">${esc(t('trOvHint'))}</div>
+      <select class="in" id="ovDc" style="margin-top:6px"><option value="">${esc(t('pickDc'))}</option>${dcs.map(d => `<option value="${esc(d.employee_id)}">${esc(d.project_id || d.employee_id)} · ${esc(d.name)}</option>`).join('')}</select>
+      <label class="f" for="ovDate">${esc(t('trDate'))}</label><input class="in" type="date" id="ovDate" value="${esc(L.today)}" max="${esc(L.today)}">
+      <button class="btn" id="ovLook" style="margin-top:8px;width:100%">${esc(t('trLook'))}</button><div id="ovOut"></div>`;
+    const keep = A.ovKeep; A.ovKeep = null;
+    if (keep) { $('ovDc').value = keep.emp; $('ovDate').value = keep.date; setTimeout(() => { const b = $('ovLook'); if (b) b.click(); }, 0); }
+    $('ovLook').onclick = async () => {
+      const emp = $('ovDc').value, date = $('ovDate').value, out = $('ovOut');
+      if (!emp) { $('ovDc').classList.add('err'); return; }
+      busyBtn($('ovLook'), true);
+      const r = await U.api('attDayInfo', { employeeId: emp, date });
+      busyBtn($('ovLook'), false);
+      if (!r.ok) { out.innerHTML = `<div class="badbox">${esc(U.errText(r))}</div>`; return; }
+      if (!r.day) { out.innerHTML = `<div class="small muted" style="margin-top:8px">${esc(t('trNoDay'))}</div>`; return; }
+      const tr = { Eligible: t('trE'), Ineligible: t('trI'), Pending: t('trP'), 'N/A': t('trN') }[r.day.travel] || r.day.travel;
+      out.innerHTML = `<div class="infobox" style="margin-top:8px"><b>${esc(t('trNow'))}: ${esc(t('travel'))} ${esc(tr)}</b><div class="small">${esc(r.day.travelReason || '')}${r.decided ? ' · ' + esc(t('trByAppr')) : ''}</div></div>
+        <label class="f" for="ovWhy">${esc(t('reason'))}</label><textarea class="in" id="ovWhy" rows="2" maxlength="300"></textarea>
+        <div class="att-btns" style="margin-top:8px"><button class="btn att-sm primary" data-ov="allow">✅ ${esc(t('travelAllow'))}</button><button class="btn att-sm" data-ov="deny">✖ ${esc(t('travelDeny'))}</button>${r.decided ? `<button class="btn att-sm" data-ov="clear">${esc(t('trClear'))}</button>` : ''}</div><div class="badbox hide" id="ovErr"></div>`;
+      out.querySelectorAll('[data-ov]').forEach(btn => btn.onclick = async () => {
+        const d = btn.dataset.ov, why = $('ovWhy').value.trim();
+        if (d !== 'clear' && why.length < 3) { $('ovWhy').classList.add('err'); $('ovWhy').focus(); return; }
+        busyBtn(btn, true);
+        const x = await U.api('attDecide', { submissionId: U.uuid(), employeeId: emp, date, item: 'travel', decision: d, reason: why });
+        busyBtn(btn, false);
+        if (!x.ok) { $('ovErr').textContent = U.errText(x); $('ovErr').classList.remove('hide'); return; }
+        U.toast(t('trOvSaved')); A.ovKeep = { emp, date };   // the lead view redraws with the fresh queue; the card reopens on this DC-day
+        if (A.tab === 'lead' && $('attReview')) drawReview(true); else $('ovLook').click();
+      });
+    };
+  }
   function drawManual() {
     const L = A.lead, el = $('attManual'); if (!el) return;
     el.innerHTML = `<select class="in" id="mDc"><option value="">${esc(t('pickDc'))}</option>${L.dcs.map(d => `<option value="${esc(d.employee_id)}">${esc(d.project_id || d.employee_id)} · ${esc(d.name)}</option>`).join('')}</select>
