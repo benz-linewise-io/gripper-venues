@@ -6,11 +6,12 @@ vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname + '/../dashboar
 const { buildData_, summaryText_ } = ctx.module.exports;
 const T = {
   Settings: [],
+  'Work schedule': [{ venue_uuid: 'u15', work_start: '9:00', work_end: '21:00', ot_end: '' }],
   DCs: [{ employee_id: 'VN-TH-091', project_id: 'GRA-TH-001', nickname: 'นัท', kit: 'GR11' }, { employee_id: 'VN-TH-092', project_id: 'GRA-TH-002', nickname: 'ปกป้อง', kit: 'GR12' },
     { employee_id: 'VN-TH-020', project_id: 'SUP', nickname: 'Bank', kit: 'NONE' }, { employee_id: 'TEST-001', project_id: 'TEST', nickname: 'TEST', kit: 'GR20' }],
   Sessions: [{ session_id: 's1', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'NSP', venue_id: 'BKK-15', work_date: '2026-12-17', status: 'closed', mode: 'official' },
     { session_id: 's2', employee_id: 'VN-TH-020', kit: 'NONE', venue_name: 'โรงงาน', venue_id: 'SKN-01', work_date: '2026-12-17', status: 'closed', mode: 'official' },
-    { session_id: 's3', employee_id: 'VN-TH-092', kit: 'GR12', venue_name: 'NSP', venue_id: 'BKK-15', work_date: '2026-12-17', status: 'open', mode: 'official' },
+    { session_id: 's3', employee_id: 'VN-TH-092', kit: 'GR12', venue_name: 'NSP', venue_id: 'BKK-15', venue_uuid: 'u15', work_date: '2026-12-17', status: 'open', mode: 'official', photo_time: '2026-12-17T09:40:10.000+07:00', photo_id: 'PH1', venue_start: '9:00' },
     { session_id: 's4', employee_id: 'TEST-001', kit: 'GR20', venue_name: 'x', work_date: '2026-12-17', status: 'closed', mode: 'official' },
     { session_id: 's5', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'TDP', work_date: '2026-12-16', status: 'closed', mode: 'practice' }],
   EODs: [{ eod_id: 'e1', session_id: 's1', employee_id: 'VN-TH-091', work_date: '2026-12-17', mode: 'official', filmed_hours: 6.5, sd_cards: 2, kit_condition: 'ok', tasks_json: '["แพ็คของ"]' },
@@ -25,6 +26,9 @@ const off = D.rows.filter(r => r.mode !== 'practice');
 assert.deepStrictEqual(off.map(r => [r.org, r.kit, r.h]).sort(), [['BKK', 'GR11', 6.5], ['Samut Sakhon', 'GR01', 7.5], ['Samut Sakhon', 'GR02', 6]].sort());
 assert.ok(off.filter(r => r.org === 'Samut Sakhon').every(r => r.sup) && off.filter(r => r.org === 'BKK').every(r => !r.sup), 'sup flag');
 assert.deepStrictEqual(D.orgs.map(o => [o.name, o.kits.length]), [['BKK', 2], ['Samut Sakhon', 10]]);
+const s3 = D.sess.find(x => x.who === 'ปกป้อง');
+assert.deepStrictEqual([s3.tin, s3.ws, s3.we, s3.late, s3.photo], ['09:40', '09:00', '21:00', 40, 'PH1'], 'check-in time, shift, late');
+assert.strictEqual(D.sess.find(x => x.who === 'Bank').late, 0, 'no schedule → never late');
 assert.deepStrictEqual(D.openToday, ['ปกป้อง'], 'checked in without EOD');
 const txt = summaryText_(buildData_(T, '2026-12-17'), '2026-12-17', 'https://x');
 assert.ok(/20\.0 h filmed from 3 cameras/.test(txt), txt);
@@ -45,8 +49,8 @@ sample.unassigned = ['GR16']; sample.orgs[0].kits = ['GR11','GR12','GR13','GR14'
 sample.sess = [];
 sample.rows.filter(r => r.org === 'BKK').forEach(r => sample.sess.push({ d: r.d, mode: 'official', emp: r.emp, who: r.who, org: 'BKK', kit: r.kit, own: r.kit, venue: r.venue, vid: r.vid, status: 'closed', flags: [], dist: 20, eod: { flags: [], h: r.h, bad: false, note: '', lead: false } }));
 sample.sess.push({ d: '2026-12-16', mode: 'official', emp: 'e9', who: 'มาร์ค', org: 'BKK', kit: 'GR14', own: 'GR14', venue: 'NSP', vid: 'BKK-15', status: 'open', flags: [], dist: 10, eod: null });
-sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e8', who: 'X', org: 'BKK', kit: 'GR18', own: 'GR18', venue: 'Choice Mart', vid: 'BKK-02', status: 'open', flags: ['far'], dist: 24778, eod: null });
-sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e7', who: 'แพท', org: 'BKK', kit: 'GR12', own: 'GR19', venue: 'Winnergem Group', vid: 'BKK-07', status: 'closed', flags: [], dist: 30, eod: { flags: ['filmed_over_span'], h: 9, bad: true, note: 'เลนส์มีรอย', lead: false } });
+sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e8', who: 'X', org: 'BKK', kit: 'GR18', own: 'GR18', venue: 'Choice Mart', vid: 'BKK-02', status: 'open', flags: ['far'], dist: 24778, tin: '09:43', ws: '09:00', we: '17:00', ot: '', late: 43, photo: 'abc', eod: null });
+sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e7', who: 'แพท', org: 'BKK', kit: 'GR12', own: 'GR19', venue: 'Winnergem Group', vid: 'BKK-07', status: 'closed', flags: [], dist: 30, tin: '08:44', ws: '09:00', we: '17:30', ot: '20:00', late: 0, photo: 'p2', eod: { flags: ['filmed_over_span'], h: 9, bad: true, note: 'เลนส์มีรอย', lead: false } });
 sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org: 'Samut Sakhon', kit: 'NONE', own: 'NONE', venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', status: 'closed', flags: [], dist: null, eod: { flags: [], h: 40, bad: false, note: '', lead: false } });
 fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
 console.log('dashboard data + slack text ok');

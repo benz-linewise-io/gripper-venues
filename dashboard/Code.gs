@@ -26,6 +26,14 @@ function day_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
   return String(v || '').slice(0, 10);
 }
+function hm_(v) {   // a sheet time (Date or "9:00") → "09:00"
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'HH:mm');
+  var m = String(v || '').match(/(\d{1,2})[:.](\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+}
+function tin_(v) {  // check-in timestamp → "08:20"
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'HH:mm');
+  var m = String(v || '').match(/T(\d{2}:\d{2})/); return m ? m[1] : '';
+}
 function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
 
 /** Raw tables → footage rows (one per camera per EOD). Pure: also used by tests/dashboard.test.js. */
@@ -67,11 +75,16 @@ function buildData_(T, today) {
   // who checked in today but has no EOD yet (for the alert)
   var openToday = (T.Sessions || []).filter(function (s) { return day_(s.work_date) === today && s.status === 'open' && s.mode !== 'practice' && !isTest(s.employee_id); }).map(function (s) { return name(s.employee_id); });
   // every check-in (for missing EODs, who had which camera, moves, field checks)
+  var ws = {}; (T['Work schedule'] || []).forEach(function (w) { if (w.venue_uuid) ws[w.venue_uuid] = { s: hm_(w.work_start), e: hm_(w.work_end), ot: hm_(w.ot_end) }; });
+  var lateMin = Number(cfg.lateFlagMin) || 15, mins = function (t) { var p = String(t).split(':'); return p.length === 2 ? +p[0] * 60 + +p[1] : null; };
   var eodBySess = {}; (T.EODs || []).forEach(function (e) { eodBySess[e.session_id] = e; });
   var sessOut = (T.Sessions || []).filter(function (s) { return !isTest(s.employee_id) && s.status !== 'replaced'; }).map(function (s) {
     var d = dcs[s.employee_id] || {}, e = eodBySess[s.session_id], sup = isSup(d);
+    var sch = ws[s.venue_uuid] || { s: hm_(s.venue_start), e: '', ot: '' }, tin = tin_(s.original_photo_time || s.photo_time);
+    var late = sch.s && tin && mins(tin) - mins(sch.s) > lateMin ? mins(tin) - mins(sch.s) : 0;
     return { d: day_(s.work_date), mode: String(s.mode || 'official'), emp: s.employee_id, who: name(s.employee_id), org: sup ? cfg.supOrg : cfg.dcOrg,
       kit: String(s.kit || '').toUpperCase(), own: String(d.kit || '').toUpperCase(), venue: String(s.venue_name || ''), vid: String(s.venue_id || ''),
+      tin: tin, ws: sch.s, we: sch.e, ot: sch.ot, late: late, photo: String(s.photo_id || ''),
       status: String(s.status || ''), flags: String(s.flags || '').split(',').filter(Boolean), dist: s.distance_m === '' ? null : Number(s.distance_m),
       eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
   });
@@ -81,7 +94,7 @@ function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return 
 
 function loadData_() {
   var book = SpreadsheetApp.openById(ATT_ID), T = {};
-  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours'].forEach(function (n) { T[n] = tab_(book, n); });
+  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule'].forEach(function (n) { T[n] = tab_(book, n); });
   return buildData_(T, today_());
 }
 /** Called by the page. */
