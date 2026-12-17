@@ -8,7 +8,7 @@
  */
 var ATT_ID = '1MbdLTk3g8yH-JqUxGEDA9gFGHElKFYXzk1VZrPwzjRU';
 var TZ = 'Asia/Bangkok';
-var DEF = { supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'], supOrg: 'Samut Sakhon', dcOrg: 'BKK' };
+var DEF = { kits: ['GR01','GR02','GR03','GR04','GR05','GR06','GR07','GR08','GR09','GR10','GR11','GR12','GR13','GR14','GR15','GR16','GR17','GR18','GR19','GR20'], supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'], supOrg: 'Samut Sakhon', dcOrg: 'BKK' };
 
 function doGet() {
   return HtmlService.createTemplateFromFile('Index').evaluate()
@@ -55,11 +55,17 @@ function buildData_(T, today) {
     });
   });
   // cameras each org owns (to show "x of y reporting")
-  var dcKits = Object.keys(dcs).map(function (k) { return dcs[k]; }).filter(function (d) { return !isSup(d) && !isTest(d.employee_id) && /^GR/i.test(d.kit || ''); }).map(function (d) { return String(d.kit).toUpperCase(); });
+  var holders = Object.keys(dcs).map(function (k) { return dcs[k]; }).filter(function (d) { return !isSup(d) && !isTest(d.employee_id) && /^GR/i.test(d.kit || ''); });
+  var dcKits = holders.map(function (d) { return String(d.kit).toUpperCase(); });
   var orgs = [{ name: cfg.dcOrg, kits: uniq_(dcKits).sort() }, { name: cfg.supOrg, kits: (cfg.supKits || []).slice() }];
+  // who holds each camera (a DC with no name in HR = nobody, e.g. a no-show)
+  var holder = {};
+  holders.forEach(function (d) { if (d.nickname || d.name_th || d.name_en) holder[String(d.kit).toUpperCase()] = name(d.employee_id); });
+  (cfg.supKits || []).forEach(function (k) { if (!holder[k]) holder[k] = cfg.supOrg + ' team'; });
+  var unassigned = (cfg.kits || []).map(function (k) { return String(k).toUpperCase(); }).filter(function (k) { return !holder[k]; });
   // who checked in today but has no EOD yet (for the alert)
   var openToday = (T.Sessions || []).filter(function (s) { return day_(s.work_date) === today && s.status === 'open' && s.mode !== 'practice' && !isTest(s.employee_id); }).map(function (s) { return name(s.employee_id); });
-  return { today: today, orgs: orgs, rows: rows, openToday: uniq_(openToday), generatedAt: new Date().toISOString() };
+  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, rows: rows, openToday: uniq_(openToday), generatedAt: new Date().toISOString() };
 }
 function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
 
@@ -87,6 +93,15 @@ function summaryText_(D, day, url) {
   var bad = rows.filter(function (r) { return r.bad; }).map(function (r) { return r.kit; });
   if (bad.length) L.push('⚠️ Damaged: ' + uniq_(bad).join(', '));
   if (day === D.today && D.openToday.length) L.push('⏳ Checked in, no EOD yet: ' + D.openToday.join(', '));
+  // idle = has a holder but no filmed hours reported today
+  var used = {}; rows.forEach(function (r) { if (r.h > 0) used[r.org + '|' + r.kit] = 1; });
+  var idle = D.orgs.map(function (o) {
+    var k = o.kits.filter(function (x) { return !used[o.name + '|' + x] && D.holder[x]; });
+    if (!k.length) return '';
+    return o.name + ' ' + k.map(function (x) { return o.name === D.orgs[0].name ? x + ' (' + D.holder[x] + ')' : x; }).join(', ');
+  }).filter(String);
+  if (idle.length) L.push('💤 Idle today: ' + idle.join(' · '));
+  if (D.unassigned.length) L.push('🚫 No one assigned: ' + D.unassigned.join(', '));
   if (url) L.push('<' + url + '|Open the dashboard>');
   return L.join('\n');
 }
