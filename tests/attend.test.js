@@ -183,7 +183,7 @@ t('official check-in: snapshot of start time + policy, flags clean, kit, distanc
   assert.strictEqual(row.venue_start, '09:00');
   assert.ok(/^https:\/\/lh3\.googleusercontent\.com\/d\//.test(r.session.photo_url), 'public photo link for the LINE post');
   assert.strictEqual(env.DriveApp.files[row.photo_id].sharing, 'ANYONE_WITH_LINK:VIEW');
-  assert.strictEqual(JSON.parse(row.policy_json).lateAllowMin, 1);
+  assert.strictEqual(JSON.parse(row.policy_json).lateAllowMin, 0);
   assert.ok(row.photo_id && row.server_time && row.original_photo_time);
   open1 = r.session;
 });
@@ -370,7 +370,7 @@ t('pure helpers: dates, times, practice rules', () => {
 // ---------------- Phase 2: hours, OT, travel, review ----------------
 t('calc: hours, OT, travel rules (pure)', () => {
   const C = ctx.ATTC;
-  const cfg = { normalH: 8, lateAllowMin: 1, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: ['2026-12-31'], restDays: [0] };
+  const cfg = { normalH: 8, lateAllowMin: 0, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: ['2026-12-31'], restDays: [0] };
   const ms = (d, hm) => Date.parse(d + 'T' + hm + ':00+07:00');
   const S1 = (d, o) => Object.assign({ id: 's1', venue: 'A', start: '09:00', end: '17:00', otEnd: '', checkinMs: ms(d, '08:55'), flags: [], manual: false, eod: { ms: ms(d, '17:00'), flags: [] } }, o || {});
   const day = (d, sessions, extra) => C.day(cfg, Object.assign({ date: d, type: C.dayType(cfg, d), leave: false, closed: true, sessions, decisions: { acks: {} } }, extra || {}));
@@ -384,10 +384,12 @@ t('calc: hours, OT, travel rules (pure)', () => {
   assert.strictEqual(r.countedEnd, '17:00'); assert.deepStrictEqual(open(r), ['over_end']);
   r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '17:30'), flags: [] } })], { decisions: { extraOt: true, acks: {} } });
   assert.strictEqual(r.countedEnd, '17:30'); assert.strictEqual(r.net, 7.5); assert.deepStrictEqual(open(r), []);
-  // 1 minute late = still OK; 2 minutes = allowance lost, hours from check-in
-  assert.strictEqual(day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:01') })]).travel, 'Eligible');
+  // no grace: 09:00:59 still on time; 09:01:00 = late, allowance lost, hours from check-in
+  assert.strictEqual(day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:00') + 59000 })]).travel, 'Eligible');
+  r = day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:01') })]);
+  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 1/.test(r.travelReason)); assert.strictEqual(r.countedStart, '09:01'); assert.ok(r.items.some(i => i.type === 'late'));
   r = day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:02') })]);
-  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 2/.test(r.travelReason)); assert.strictEqual(r.countedStart, '09:02');
+  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 2/.test(r.travelReason));
   // OT end 20:00: EOD 20:30 capped at 20:00 → net 10 = 8 normal + 2 OT 1.5x
   r = day('2026-12-18', [S1('2026-12-18', { otEnd: '20:00', eod: { ms: ms('2026-12-18', '20:30'), flags: [] } })]);
   assert.strictEqual(r.cap, '20:00'); assert.strictEqual(r.normal, 8); assert.strictEqual(r.ot15, 2); assert.deepStrictEqual(open(r), ['over_end']);

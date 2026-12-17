@@ -148,8 +148,9 @@
     let tl = `🕘 เข้า ${hm(body.photoTime)}`;
     if (v.start) {
       const late = Math.floor((Date.parse(body.photoTime) - Date.parse(bkkDate(Date.parse(body.photoTime)) + 'T' + v.start + ':00+07:00')) / 60000);
-      tl += ` · เริ่มงาน ${v.start}` + (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) ? '' : ' ✓');
-      if (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
+      const grace = A.data.cfg.lateAllowMin == null ? 0 : Number(A.data.cfg.lateAllowMin);   // same rule as the server
+      tl += ` · เริ่มงาน ${v.start}` + (late > grace ? '' : ' ✓');
+      if (late > grace && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
     }
     L.push(tl, body.kit === 'NONE' ? '📷 ไม่มีกล้อง (หัวหน้างาน)' : `📷 กล้อง ${body.kit}`);
     if (dist != null && dist > radius) warn.push(`ห่างร้าน ${thDist(dist)}`);

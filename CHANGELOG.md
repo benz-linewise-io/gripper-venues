@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.7.1 — faster + a way out of every sheet
+- **Late = no grace (Benz, 17 Dec):** start 09:00 → 09:00:59 on time, 09:01:00 late. Late loses travel, is flagged in review and shows ⚠️ in the group post. `lateAllowMin` is now whole minutes of grace (default and Settings value 0).
 - Every sheet has ✕; tapping outside closes it, except sheets with typed input (EOD, reasons, close for). The confirm screen resets when closed.
 - Check-in: the stamped photo uploads while the confirm screen is open; ยืนยัน only sends its id (falls back to sending the photo if needed). Measured before: 11 s on the phone.
 - Lead decisions no longer rewrite Daily summary / Adecco hours in the request; a 1-minute trigger (attRecomputeJob) does it. Measured before: 13 s.

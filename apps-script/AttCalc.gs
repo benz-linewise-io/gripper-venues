@@ -116,7 +116,8 @@ var ATTC = {
     if (isFinite(startMs)) {
       var late = (first.checkinMs - startMs) / 60000;
       out.lateMin = Math.max(0, Math.floor(late));
-      if (late > (cfg.lateAllowMin == null ? 1 : cfg.lateAllowMin)) { reasons.push('สาย ' + Math.floor(late) + ' นาที'); item('late', first.id); }
+      // no grace (17 Dec): start 09:00 → 09:00:59 on time, 09:01:00 late (lateAllowMin = whole minutes of grace)
+      if (Math.floor(late) > (cfg.lateAllowMin == null ? 0 : Number(cfg.lateAllowMin))) { reasons.push('สาย ' + Math.floor(late) + ' นาที'); item('late', first.id); }
     } else { pending.push('ร้านแรกไม่มีเวลาเริ่ม'); item('no_start_time', first.id); }
     // ---- per-session flags
     S.forEach(function (s, i) {
