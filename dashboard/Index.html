@@ -176,19 +176,23 @@
   const ownedKeys = R => uniq(orgsSel().flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(R.map(r => r.org + '|' + r.kit)));
 
   // ---------------- Overview ----------------
+  // one row per check-in, with every problem of that check-in as a tag on the same row
   function issues(a, b) {
     const D = S.D, out = [];
     sessNow(a, b).forEach(s => {
-      if (!s.eod) out.push({ d: s.d, lv: s.d === D.today ? 'a' : 'r', tag: s.d === D.today ? t('fOut') : t('fMiss'), who: s.who, txt: s.venue, kind: s.d === D.today ? 'out' : 'miss' });
+      const tags = [], det = [];
+      const add = (kind, lv, tag, txt) => { tags.push({ kind, lv, tag }); if (txt) det.push(txt); };
+      if (!s.eod) add(s.d === D.today ? 'out' : 'miss', s.d === D.today ? 'a' : 'r', s.d === D.today ? t('fOut') : t('fMiss'), '');
       else {
-        if (s.eod.bad) out.push({ d: s.d, lv: 'r', tag: t('fBad'), who: s.who, txt: (s.kit === 'NONE' ? '' : s.kit + ' · ') + s.eod.note, kind: 'bad' });
-        if (s.eod.flags.includes('filmed_over_span')) out.push({ d: s.d, lv: 'a', tag: t('fOver'), who: s.who, txt: t('overTxt', f1(s.eod.h)), kind: 'over' });
-        if (s.eod.lead) out.push({ d: s.d, lv: 'a', tag: t('fLead'), who: s.who, txt: s.venue, kind: 'lead' });
+        if (s.eod.bad) add('bad', 'r', t('fBad'), (s.kit === 'NONE' ? '' : s.kit + ' ') + s.eod.note);
+        if (s.eod.flags.includes('filmed_over_span')) add('over', 'a', t('fOver'), t('overTxt', f1(s.eod.h)));
+        if (s.eod.lead) add('lead', 'a', t('fLead'), '');
       }
-      if (s.flags.includes('far')) out.push({ d: s.d, lv: 'a', tag: t('fFar'), who: s.who, txt: s.dist != null ? t('farTxt', Math.round(s.dist).toLocaleString()) + ' · ' + s.venue : s.venue, kind: 'far' });
-      if (s.kit && s.kit !== 'NONE' && s.kit !== s.own) out.push({ d: s.d, lv: 'a', tag: t('fMove'), who: s.who, txt: t('moveTxt', s.kit, s.own && s.own !== 'NONE' ? s.own : ''), kind: 'move' });
+      if (s.flags.includes('far')) add('far', 'a', t('fFar'), s.dist != null ? t('farTxt', Math.round(s.dist).toLocaleString()) : '');
+      if (s.kit && s.kit !== 'NONE' && s.kit !== s.own) add('move', 'a', t('fMove'), t('moveTxt', s.kit, s.own && s.own !== 'NONE' ? s.own : ''));
+      if (tags.length) out.push({ d: s.d, who: s.who, venue: s.venue, tags, det, kinds: tags.map(x => x.kind) });
     });
-    return out.sort((a, b) => b.d.localeCompare(a.d));
+    return out.sort((x, y) => y.d.localeCompare(x.d));
   }
   function weekLights() {
     const D = S.D, [a0, b] = win(7), first = uniq(S.D.rows.map(r => r.d)).sort()[0] || b, a = a0 < first ? first : a0;
@@ -198,7 +202,7 @@
     const h = sum(wk, r => r.h), ph = sum(pw, r => r.h);
     const ss = sessNow(a, b).filter(s => s.d < D.today), sent = ss.filter(s => s.eod).length;
     const days = uniq(wk.map(r => r.d)), camsPerDay = days.length ? uniq(wk.map(r => r.d + '|' + r.org + '|' + r.kit)).length / days.length : 0, owned = ownedKeys(wk).length || 1;
-    const iss = issues(a, b).filter(x => x.kind !== 'out').length;
+    const iss = issues(a, b).filter(x => x.kinds.some(k => k !== 'out')).length;
     const pct = ph ? Math.round((h - ph) / ph * 100) : null, eodPct = ss.length ? Math.round(sent / ss.length * 100) : null, camPct = Math.round(camsPerDay / owned * 100);
     const card = (cls, l, v, s) => `<div class="light ${cls}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
     return `<div class="card" data-k="wkTitle"><h2>${esc(t('wkTitle'))}</h2><p class="sub">${esc(t('wkSub', dLabel(a), dLabel(b), n))}</p><div class="lights">
@@ -208,11 +212,13 @@
       ${card(!iss ? 'g' : iss <= 3 ? 'a' : 'r', t('wkIss'), iss, esc(t('wkIssS')))}</div></div>`;
   }
   function fixCard() {
-    const [a, b] = win(7), all = issues(a, b).concat(S.q ? [] : S.D.unassigned.map(k => ({ d: '', lv: 'a', tag: t('fUna'), who: k, txt: '', kind: 'una' })));
-    const kinds = uniq(all.map(x => x.kind)), list = all.filter(x => !S.fix || x.kind === S.fix);
-    const chips = kinds.length > 1 ? `<div class="chips"><button class="${S.fix ? '' : 'on'}" data-fix="">${esc(t('all'))} ${all.length}</button>${kinds.map(k => { const x = all.find(y => y.kind === k); return `<button class="${S.fix === k ? 'on' : ''}" data-fix="${k}">${esc(x.tag)} ${all.filter(y => y.kind === k).length}</button>`; }).join('')}</div>` : '';
+    const [a, b] = win(7), all = issues(a, b).concat(S.q ? [] : S.D.unassigned.map(k => ({ d: '', who: k, venue: '', det: [], tags: [{ kind: 'una', lv: 'a', tag: t('fUna') }], kinds: ['una'] })));
+    const tagOf = {}; all.forEach(x => x.tags.forEach(g => { tagOf[g.kind] = g.tag; }));
+    const kinds = Object.keys(tagOf), cnt = k => all.filter(x => x.kinds.includes(k)).length, list = all.filter(x => !S.fix || x.kinds.includes(S.fix));
+    const chips = kinds.length > 1 ? `<div class="chips"><button class="${S.fix ? '' : 'on'}" data-fix="">${esc(t('all'))} ${all.length}</button>${kinds.map(k => `<button class="${S.fix === k ? 'on' : ''}" data-fix="${k}">${esc(tagOf[k])} ${cnt(k)}</button>`).join('')}</div>` : '';
     const max = S.fixAll ? list.length : 25;
-    return `<div class="card" data-k="fix"><h2>${esc(t('fixTitle'))}</h2><p class="sub">${esc(t('fixSub'))}</p>${chips}${list.length ? `<ul class="fix">${list.slice(0, max).map(x => `<li><span class="tag ${x.lv}">${esc(x.tag)}</span>${x.d ? `<span class="muted">${esc(dLabel(x.d))}</span> · ` : ''}<b>${esc(x.who)}</b>${x.txt ? ' · ' + esc(x.txt) : ''}</li>`).join('')}</ul>${list.length > max ? `<button class="btn" id="fixMore" style="margin-top:6px">${esc(t('more', list.length - max))}</button>` : ''}` : `<p>${esc(t('fixNone'))}</p>`}</div>`;
+    const li = x => `<li>${x.tags.map(g => `<span class="tag ${g.lv}">${esc(g.tag)}</span>`).join('')}${x.d ? `<span class="muted">${esc(dLabel(x.d))}</span> · ` : ''}<b>${esc(x.who)}</b>${x.venue ? ' · ' + esc(x.venue) : ''}${x.det.length ? ` <span class="muted">· ${esc(x.det.join(' · '))}</span>` : ''}</li>`;
+    return `<div class="card" data-k="fix"><h2>${esc(t('fixTitle'))}</h2><p class="sub">${esc(t('fixSub'))}</p>${chips}${list.length ? `<ul class="fix">${list.slice(0, max).map(li).join('')}</ul>${list.length > max ? `<button class="btn" id="fixMore" style="margin-top:6px">${esc(t('more', list.length - max))}</button>` : ''}` : `<p>${esc(t('fixNone'))}</p>`}</div>`;
   }
   function missCard() {
     const D = S.D, [a, b] = win(14), list = sessNow(a, b).filter(s => !s.eod).sort((x, y) => y.d.localeCompare(x.d));
