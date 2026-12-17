@@ -75,7 +75,7 @@ function makeEnv(opts) {
       flush() { if (env.failNext.flush) { env.failNext.flush--; if (!env.failNext.flush) throw new Error('flush failed'); } },
       ProtectionType: { SHEET: 'SHEET' }
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; }, setProperties: o => Object.assign(props, o) }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), getAll: ks => { const o = {}; ks.forEach(k => { if (cache.has(k)) o[k] = cache.get(k); }); return o; }, putAll: o => Object.keys(o).forEach(k => cache.set(k, o[k])) }) },
     LockService: { getScriptLock: () => ({ tryLock() { env.locked = (env.locked || 0) + 1; return true; }, releaseLock() { env.locked--; }, hasLock: () => (env.locked || 0) > 0 }) },
     Utilities: {

@@ -478,12 +478,45 @@ function attCamRows_(s, rec, v, cfg) {
   });
 }
 
-/** Self-enrol as internal staff (no lead action). body: { submissionId } -> { dc } */
+// ---------------- internal team code (0.7.2) ----------------
+// One shared code, set by an admin in the app. Only its salted SHA-256 is kept (Script Properties), never the code.
+function attCodeHash_(code, salt) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + code, Utilities.Charset.UTF_8)
+    .map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+}
+function attCodeSet_() { return !!PropertiesService.getScriptProperties().getProperty('INT_CODE_HASH'); }
+/** Admin: set or change the code. body: { submissionId, code } */
+function attSetInternalCode_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.ADMIN });
+  checkSubmissionId_(b.submissionId);
+  var code = String(b.code || '').trim();
+  if (code.length < 4 || code.length > 32) throw new AppError('invalid', 'รหัสต้องยาว 4–32 ตัว', { errors: [{ field: 'code', code: 'length' }] });
+  var P = PropertiesService.getScriptProperties(), salt = Utilities.getUuid();
+  P.setProperties({ INT_CODE_SALT: salt, INT_CODE_HASH: attCodeHash_(code, salt) });
+  attAudit_(me.sub, 'internal.code_set', 'setting', 'INT_CODE', null, { changed: true }, '');   // the code itself is never logged
+  return { ok: true, set: true };
+}
+/** Wrong codes: 5 per hour per LINE account. */
+function attCodeCheck_(me, code) {
+  var P = PropertiesService.getScriptProperties(), hash = P.getProperty('INT_CODE_HASH');
+  if (!hash) throw new AppError('setup', 'ยังไม่ได้ตั้งรหัสทีมงาน กรุณาแจ้งแอดมิน');
+  var c = CacheService.getScriptCache(), k = 'intfail_' + me.sub, fails = Number(c.get(k) || 0);
+  if (fails >= 5) throw new AppError('rate_limited', 'ใส่รหัสผิดเกิน 5 ครั้ง กรุณารอ 1 ชั่วโมงแล้วลองใหม่');
+  if (attCodeHash_(String(code || '').trim(), P.getProperty('INT_CODE_SALT') || '') !== hash) {
+    c.put(k, String(fails + 1), 3600);
+    attError_('joinInternal', me, 'bad_code', 'wrong team code (' + (fails + 1) + '/5)');
+    throw new AppError('invalid', 'รหัสทีมงานไม่ถูกต้อง', { errors: [{ field: 'code', code: 'wrong' }] });
+  }
+  c.remove(k);
+}
+
+/** Self-enrol as internal staff with the team code (no lead action). Already enrolled → no code needed. body: { submissionId, code } -> { dc } */
 function attJoinInternal_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!attOn_()) throw new AppError('setup', 'Attendance is not set up');
   checkSubmissionId_(b.submissionId);
   var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  if (!attTbl_('DCs').find('line_user_id', me.sub)) attCodeCheck_(me, b.code);   // outside the lock
   return withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var D = attTbl_('DCs'), d = D.find('line_user_id', me.sub);
@@ -538,7 +571,7 @@ function attLeadData_(b) {
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
   var names = {}; allUsers.forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
   var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
-  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
+  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_() };
 }
 
 /** body: { submissionId, employeeId, lineUserId?, kit?, consent?, unlink? } — link a LINE account to a DC (activates it), set kit / consent. */

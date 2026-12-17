@@ -334,3 +334,6 @@ table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.th
 .stepper.sm button { width: 34px; height: 34px; } .stepper.sm input { width: 46px; }
 .seg.sm button { min-height: 34px; padding: 0 10px; font-size: 13px; }
 .cambody > .small.muted { display: none; }
+
+/* 0.7.2: room under the last card so sticky / fixed action bars never cover it */
+body:has(.savebar:not(.hide)) #main, body:has(.bulkbar) #main { padding-bottom: 170px; }

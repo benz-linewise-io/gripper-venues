@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 — internal team code + covered buttons
+- **Team code to join as internal:** one shared code, set or changed by an admin in Clock in → Lead (card "รหัสทีมงานภายใน"). Only a salted SHA-256 is kept in Script Properties; the code is never stored or logged in clear. 5 wrong tries per hour per LINE account, then blocked for an hour. No code set = nobody new can join. People already joined (Benz, Bank) are not asked.
+- Approvals: the sticky save bar (and bulk bars) no longer cover the last card's buttons — the page gets room underneath.
+
 ## 0.7.1 — faster + a way out of every sheet
 - **Late = no grace (Benz, 17 Dec):** start 09:00 → 09:00:59 on time, 09:01:00 late. Late loses travel, is flagged in review and shows ⚠️ in the group post. `lateAllowMin` is now whole minutes of grace (default and Settings value 0).
 - Every sheet has ✕; tapping outside closes it, except sheets with typed input (EOD, reasons, close for). The confirm screen resets when closed.
