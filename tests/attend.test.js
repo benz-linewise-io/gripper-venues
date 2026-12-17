@@ -568,10 +568,23 @@ t('internal staff: self-enrol, check in without consent/kit, never counted, hidd
   assert.strictEqual(call({ action: 'attJoinInternal', idToken: NEWU, submissionId: uuid() }).ok, false, 'not active yet → cannot join');
   const st = call({ action: 'attBootstrap', idToken: STAFF });
   if (st.dc) return assert.fail('STAFF should not have a profile yet');
-  const j = call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() });
+  // team code: none set → blocked; only an admin can set it; wrong code counted, 5 per hour; never stored in clear
+  assert.strictEqual(call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid(), code: 'x' }).code, 'setup', 'no code set yet');
+  assert.strictEqual(call({ action: 'attSetInternalCode', idToken: LEAD, submissionId: uuid(), code: 'grape2026' }).code, 'forbidden', 'leads cannot set it');
+  assert.strictEqual(call({ action: 'attSetInternalCode', idToken: ADMIN, submissionId: uuid(), code: 'ab' }).code, 'invalid', 'too short');
+  assert.ok(call({ action: 'attSetInternalCode', idToken: ADMIN, submissionId: uuid(), code: 'grape2026' }).ok);
+  assert.ok(env.props.INT_CODE_HASH && !JSON.stringify(env.props).includes('grape2026'), 'only the hash is kept');
+  assert.ok(!new ctx.Tbl('ATT', 'Audit').all().some(a => JSON.stringify(a).includes('grape2026')), 'code not in the audit log');
+  assert.strictEqual(call({ action: 'attLeadData', idToken: ADMIN }).intCodeSet, true);
+  const RATE = user('tk-rate', 'Urate', 'Rate'); call({ action: 'requestAccess', idToken: RATE, nickname: 'Rate', projects: ['grape'] });
+  call({ action: 'decideUsers', idToken: ADMIN, submissionId: uuid(), items: [{ lineUserId: 'Urate', userAction: 'approve', roles: ['staff'] }] });
+  for (let i = 0; i < 5; i++) assert.strictEqual(call({ action: 'attJoinInternal', idToken: RATE, submissionId: uuid(), code: 'nope' + i }).code, 'invalid');
+  assert.strictEqual(call({ action: 'attJoinInternal', idToken: RATE, submissionId: uuid(), code: 'grape2026' }).code, 'rate_limited', '6th try blocked even with the right code');
+  assert.strictEqual(call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() }).code, 'invalid', 'code required');
+  const j = call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid(), code: ' grape2026 ' });
   assert.ok(j.ok && j.dc.internal && j.dc.consent && /^INT-/.test(j.dc.employee_id), JSON.stringify(j));
   const j2 = call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() });
-  assert.strictEqual(j2.dc.employee_id, j.dc.employee_id, 'joining twice keeps one row');
+  assert.strictEqual(j2.dc.employee_id, j.dc.employee_id, 'already joined: no code needed, same row');
   assert.strictEqual(call({ action: 'bootstrap', idToken: STAFF }).me.grape_dc, true, 'clock-in tab shows');
   const ci = checkIn(STAFF, { kit: '' });
   assert.ok(ci.ok, JSON.stringify(ci)); assert.strictEqual(ci.session.kit, 'NONE');

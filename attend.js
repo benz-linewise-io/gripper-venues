@@ -32,7 +32,8 @@
       sentNoPost: 'บันทึกแล้ว ✓ แต่ยังไม่ได้โพสต์ในกลุ่ม · ครั้งหน้าให้เปิดแอปจากลิงก์ในกลุ่ม LINE',
       noKit: 'ไม่มีกล้อง (หัวหน้างาน)', noKitInt: 'ไม่ใช้กล้อง', intTag: 'ทีมงานภายใน',
       intQ: 'คุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intBody: 'หัวหน้างาน รันเนอร์ และทีมงานภายใน สามารถลงเวลาได้ทันทีโดยไม่ต้องเชื่อมบัญชี สำหรับ DC กรุณารอให้หัวหน้างานเชื่อมบัญชีให้ก่อน',
-      intBtn: '🧑‍💼 ลงเวลาสำหรับทีมงานภายใน', intConfirm: 'ยืนยันว่าคุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intSent: 'บันทึกเรียบร้อย ✓ (ไม่ส่งแจ้งเตือนในกลุ่ม)',
+      intBtn: '🧑‍💼 ลงเวลาสำหรับทีมงานภายใน', intConfirm: 'ยืนยันว่าคุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intSent: 'บันทึกเรียบร้อย ✓ (ไม่ส่งแจ้งเตือนในกลุ่ม)', intCode: 'รหัสทีมงาน', intCodePh: 'ใส่รหัสที่ได้รับจากหัวหน้างาน',
+      codeTitle: 'รหัสทีมงานภายใน', codeSet: 'ตั้งรหัสแล้ว', codeNotSet: 'ยังไม่ได้ตั้งรหัส · ทีมงานภายในยังเข้าร่วมไม่ได้', codeNew: 'รหัสใหม่ (4–32 ตัว)', codeSave: 'บันทึกรหัส', codeHint: 'คนที่เข้าร่วมแล้วไม่ต้องใส่รหัสใหม่ · เปลี่ยนรหัสได้ตลอด', codeSaved: 'บันทึกรหัสแล้ว',
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
       reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ',
       hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
@@ -69,7 +70,8 @@
       sentNoPost: 'Saved ✓ but not posted to the group · next time open the app from the link in the LINE group',
       noKit: 'No camera (supervisor)', noKitInt: 'No camera', intTag: 'Internal team',
       intQ: 'Are you on the Linewise team (not a DC)?', intBody: 'Supervisors, runners and the internal team can clock in right away without linking. DCs: please wait for your supervisor to link your account first.',
-      intBtn: '🧑‍💼 Clock in as internal team', intConfirm: 'Confirm you are on the Linewise team (not a DC)?', intSent: 'Saved ✓ (no group notification)',
+      intBtn: '🧑‍💼 Clock in as internal team', intConfirm: 'Confirm you are on the Linewise team (not a DC)?', intSent: 'Saved ✓ (no group notification)', intCode: 'Team code', intCodePh: 'Enter the code from your supervisor',
+      codeTitle: 'Internal team code', codeSet: 'Code is set', codeNotSet: 'No code yet · the internal team cannot join', codeNew: 'New code (4–32 characters)', codeSave: 'Save code', codeHint: 'People who already joined don\'t need the new code · you can change it any time', codeSaved: 'Code saved',
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
       reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review',
       hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
@@ -278,12 +280,14 @@
     const box = $('attBody'), d = A.data, S = APP().S;
     if (!d.dc) {
       box.innerHTML = `<div class="card center"><h3>${esc(t('notLinked'))}</h3><p class="muted">${esc(t('notLinkedBody', S.me.display_name || S.me.nickname || ''))}</p><button class="btn primary big" id="attAgain">${esc(t('checkAgain'))}</button></div>
-        <div class="card center"><h3>${esc(t('intQ'))}</h3><p class="small muted">${esc(t('intBody'))}</p><button class="btn big" id="attInt">${esc(t('intBtn'))}</button><div class="badbox hide" id="attIntErr"></div></div>`;
+        <div class="card center"><h3>${esc(t('intQ'))}</h3><p class="small muted">${esc(t('intBody'))}</p><label class="f" for="attIntCode" style="text-align:left">${esc(t('intCode'))}</label><input class="in" id="attIntCode" type="password" autocomplete="off" maxlength="32" placeholder="${esc(t('intCodePh'))}">
+        <button class="btn big" id="attInt" style="margin-top:8px">${esc(t('intBtn'))}</button><div class="badbox hide" id="attIntErr"></div></div>`;
       $('attAgain').onclick = async () => { $('attAgain').disabled = true; await load(); render(); };
       $('attInt').onclick = async () => {
-        if (!confirm(t('intConfirm'))) return;
+        const code = $('attIntCode').value.trim();
+        if (!code) { $('attIntCode').classList.add('err'); $('attIntCode').focus(); return; }
         busyBtn($('attInt'), true);
-        const r = await APP().api('attJoinInternal', { submissionId: APP().uuid() });
+        const r = await APP().api('attJoinInternal', { submissionId: APP().uuid(), code });
         if (!r.ok) { busyBtn($('attInt'), false); $('attIntErr').textContent = APP().errText(r); $('attIntErr').classList.remove('hide'); return; }
         await load(); render();
       };
@@ -659,9 +663,21 @@
     const nIn = linkedDcs.filter(d => (L.board[d.employee_id] || []).some(s => s.status === 'open')).length;
     box.innerHTML = `<div id="attReview"></div>
       ${U.secHead('lboard', `${esc(t('board'))} · ${esc(dLabel(L.today))}`, `${nIn}/${linkedDcs.length}`)}${U.secBody('lboard', `<div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}${tog ? `<div style="margin-top:6px">${tog}</div>` : ''}</div>`)}
-      ${U.secHead('lmanual', esc(t('manual')))}${U.secBody('lmanual', '<div class="card" id="attManual"></div>')}<div id="attLeadMsg"></div>`;
+      ${U.secHead('lmanual', esc(t('manual')))}${U.secBody('lmanual', '<div class="card" id="attManual"></div>')}
+      ${L.admin ? U.secHead('lcode', esc(t('codeTitle')), L.intCodeSet ? '· ✅' : '· ⚠️') + U.secBody('lcode', `<div class="card"><div class="small ${L.intCodeSet ? 'muted' : 'errtxt'}">${esc(L.intCodeSet ? t('codeSet') : t('codeNotSet'))}</div>
+        <label class="f" for="attCodeNew">${esc(t('codeNew'))}</label><input class="in" id="attCodeNew" type="password" autocomplete="new-password" maxlength="32">
+        <div class="small muted" style="margin-top:4px">${esc(t('codeHint'))}</div><button class="btn primary" id="attCodeGo" style="margin-top:8px;width:100%">${esc(t('codeSave'))}</button><div class="badbox hide" id="attCodeErr"></div></div>`) : ''}<div id="attLeadMsg"></div>`;
     const hd = $('attHideDone'); if (hd) hd.onclick = () => { U.ls.set('gv_hideDone', !hide); renderLead(); };
     drawManual();
+    const cg = $('attCodeGo'); if (cg) cg.onclick = async () => {
+      const code = $('attCodeNew').value.trim(), er = $('attCodeErr');
+      if (code.length < 4) { $('attCodeNew').classList.add('err'); return; }
+      busyBtn(cg, true);
+      const r = await U.api('attSetInternalCode', { submissionId: U.uuid(), code });
+      busyBtn(cg, false);
+      if (!r.ok) { er.textContent = U.errText(r); er.classList.remove('hide'); return; }
+      $('attCodeNew').value = ''; A.lead.intCodeSet = true; ls.set(leadKey(), A.lead); U.toast(t('codeSaved')); renderLead();
+    };
     drawReview(fetched);
     box.querySelectorAll('[data-close]').forEach(b => b.onclick = () => leadClose(b.dataset.close, b.dataset.who));
   }
