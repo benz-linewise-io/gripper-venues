@@ -66,8 +66,9 @@
   tr.det > td { background: #fafbfc; padding: 4px 8px 10px 22px; } tr.det table td, tr.det table th { font-size: 12.5px; padding: 5px 6px; }
   .pick { border: 0; background: #eef4ff; color: var(--a); border-radius: 999px; padding: 2px 9px; margin: 1px 2px; font: inherit; font-size: 12.5px; cursor: pointer; } .pick:hover { background: #dce8ff; }
   .link { border: 0; background: none; color: var(--a); font: inherit; font-size: 12.5px; cursor: pointer; padding: 0; }
+  .show-sm { display: none; } .show-sm .tag { margin-bottom: 3px; }
   .when { font-size: 12px; color: #4b5563; margin-top: 2px; } .when span { white-space: nowrap; } .when b.late { color: #b45309; } .when a { color: var(--a); text-decoration: none; white-space: nowrap; } .when a:hover { text-decoration: underline; }
-  @media (max-width: 760px) { tr.det > td { padding-left: 8px; } th, td { padding: 7px 5px; } .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
+  @media (max-width: 760px) { .show-sm { display: block; } tr.det > td { padding-left: 8px; } th, td { padding: 7px 5px; } .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
 </style>
 </head>
 <body>
@@ -261,8 +262,8 @@
     const kinds = Object.keys(tagOf), cnt = k => all.filter(x => x.kinds.includes(k)).length, list = all.filter(x => !S.fix || x.kinds.includes(S.fix));
     const chips = kinds.length > 1 ? `<div class="chips"><button class="${S.fix ? '' : 'on'}" data-fix="">${esc(t('all'))} ${all.length}</button>${kinds.map(k => `<button class="${S.fix === k ? 'on' : ''}" data-fix="${k}">${esc(tagOf[k])} ${cnt(k)}</button>`).join('')}</div>` : '';
     const shown = S.fixAll ? list : list.slice(0, 25);
-    const row = x => `<tr><td>${esc(dLabel(x.d))}</td><td><b>${esc(x.who)}</b><div class="muted" style="font-size:12px">${esc(x.venue)}</div>${when(x.s)}</td><td>${x.tags.map(g => `<span class="tag ${g.lv}">${esc(g.tag)}</span>`).join(' ')}</td><td class="hide-sm">${esc(x.det.join(' · '))}</td></tr>`;
-    return `<div class="card" data-k="fix"><h2>${esc(t('fixTitle'))}</h2><p class="sub">${esc(t('fixSub'))}</p>${chips}${list.length ? `<table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cWho'))}</th><th>${esc(t('cIssue'))}</th><th class="hide-sm">${esc(t('cDetail'))}</th></tr>${grouped(shown, 4, row)}</table>${list.length > shown.length ? `<button class="btn" id="fixMore" style="margin-top:6px">${esc(t('more', list.length - shown.length))}</button>` : ''}` : `<p>${esc(t('fixNone'))}</p>`}</div>`;
+    const row = x => `<tr><td>${esc(dLabel(x.d))}</td><td><b>${esc(x.who)}</b><div class="muted" style="font-size:12px">${esc(x.venue)}</div>${when(x.s)}<div class="show-sm" style="margin-top:4px">${x.tags.map(g => `<span class="tag ${g.lv}">${esc(g.tag)}</span>`).join(' ')}</div></td><td class="hide-sm">${x.tags.map(g => `<span class="tag ${g.lv}">${esc(g.tag)}</span>`).join(' ')}</td><td class="hide-sm">${esc(x.det.join(' · '))}</td></tr>`;
+    return `<div class="card" data-k="fix"><h2>${esc(t('fixTitle'))}</h2><p class="sub">${esc(t('fixSub'))}</p>${chips}${list.length ? `<table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cWho'))}</th><th class="hide-sm">${esc(t('cIssue'))}</th><th class="hide-sm">${esc(t('cDetail'))}</th></tr>${grouped(shown, 4, row)}</table>${list.length > shown.length ? `<button class="btn" id="fixMore" style="margin-top:6px">${esc(t('more', list.length - shown.length))}</button>` : ''}` : `<p>${esc(t('fixNone'))}</p>`}</div>`;
   }
   function missCard() {
     const D = S.D, [a, b] = win(14), list = sessNow(a, b).filter(s => !s.eod).sort((x, y) => y.d.localeCompare(x.d));
