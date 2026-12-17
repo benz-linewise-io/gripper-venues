@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.7.0';
+var APP_VERSION = '0.7.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -664,6 +664,7 @@ var ACTIONS = {
   decideUsers: function (b) { return decideUsers_(b); },
   attBootstrap: function (b) { return attBootstrap_(b); },
   attCheckIn: function (b) { return attCheckIn_(b); },
+  attPhoto: function (b) { return attPhoto_(b); },
   attJoinInternal: function (b) { return attJoinInternal_(b); },
   attEod: function (b) { return attEod_(b); },
   attHistory: function (b) { return attHistory_(b); },
@@ -676,7 +677,7 @@ var ACTIONS = {
   attDecide: function (b) { return attDecide_(b); },
   attDecideMany: function (b) { return attDecideMany_(b); }
 };
-var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000 };
+var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000, attPhoto: 1500000 };
 
 function doPost(e) {
   var body = {}, action = '', t0 = Date.now(), okFlag = 'fail';
@@ -1560,6 +1561,7 @@ function keepWarm() {
   var h = Number(Utilities.formatDate(new Date(), 'Asia/Bangkok', 'H'));
   if (h < 7 || h >= 21) return;
   cfg_(); listCached_();
+  try { if (attOn_()) { attCfg_(); attVenues_(); } } catch (e) { }   // 0.7.1: attendance caches too
 }
 
 /** Refresh button: anyone active can pull the latest from the Leads master. At most once a minute for non-admins. */
@@ -1993,11 +1995,12 @@ function testNotify() {
   return n;
 }
 
-/** 0.3: run once after deploying 0.3 — adds the keep-warm trigger (every 5 min, 07:00–21:00 Bangkok). */
+/** Run once after deploying (0.3, again for 0.7.1): keep-warm every 5 min (07:00–21:00 Bangkok) + summary refresh every minute after decisions. */
 function installSpeedTriggers() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (['keepWarm', 'attRecomputeJob'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
-  Logger.log('keepWarm trigger installed');
+  ScriptApp.newTrigger('attRecomputeJob').timeBased().everyMinutes(1).create();
+  Logger.log('keepWarm + attRecomputeJob triggers installed');
 }
 /**
  * Attend.gs — Project Grape attendance + EOD (Phase 1).
@@ -2289,6 +2292,26 @@ function savePhoto_(subId, data, me, practice) {
   }
   return { id: f.getId(), pub: pub };
 }
+/** Photo pre-upload (0.7.1): the app sends the stamped photo while the person looks at the confirm screen, so the
+ *  check-in itself only saves the record. body: { uploadId, photo } -> { photoId }. The id is remembered (6 h) for this
+ *  LINE account only; attCheckIn accepts it instead of the photo, or answers photo_missing so the app resends the photo. */
+function attPhoto_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!attOn_()) throw new AppError('setup', 'Attendance is not set up');
+  if (!myDc_(me)) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
+  var up = checkUuid_(b.uploadId, 'uploadId');
+  var ph = savePhoto_(up, b.photo, me, false);
+  CacheService.getScriptCache().put('attph_' + ph.id, JSON.stringify({ sub: me.sub, pub: ph.pub }), 21600);
+  return { ok: true, photoId: ph.id };
+}
+/** A pre-uploaded photo of this caller, renamed practice_ when the check-in is practice. null = not usable (app resends). */
+function attPhotoUse_(photoId, me, practice) {
+  var hit = CacheService.getScriptCache().get('attph_' + String(photoId || '').slice(0, 100));
+  if (!hit) return null;
+  var o = JSON.parse(hit); if (o.sub !== me.sub) return null;
+  if (practice) { try { var f = DriveApp.getFileById(photoId); if (!/^practice_/.test(f.getName())) f.setName('practice_' + f.getName()); } catch (e) { return null; } }
+  return { id: photoId, pub: !!o.pub };
+}
 function checkUuid_(v, what) { if (!/^[0-9a-f-]{36}$/i.test(String(v || ''))) throw new AppError('bad_request', what + ' must be a UUID'); return String(v).toLowerCase(); }
 
 /**
@@ -2320,7 +2343,10 @@ function attCheckIn_(b) {
   var dayMs = f.flags.indexOf('clock_skew') >= 0 ? serverMs : photoMs, workDate = ATT.bkkDate(dayMs);
   var mode = ATT.isPractice(cfg, workDate, v.id) || v.practice ? ATT_MODES.PRACTICE : ATT_MODES.OFFICIAL;
   if (!v.start) f.flags.push('no_start_time');
-  var photo = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE), photoId = photo.id;   // outside the lock; retry-safe (named by submissionId)
+  var photo = b.photoId ? attPhotoUse_(b.photoId, me, mode === ATT_MODES.PRACTICE) : null;
+  if (b.photoId && !photo && !b.photo) throw new AppError('photo_missing', 'Photo not found, sending it again');
+  if (!photo) photo = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE);   // outside the lock; retry-safe (named by submissionId)
+  var photoId = photo.id;
   return withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var S = attTbl_('Sessions');
@@ -2502,7 +2528,8 @@ function attLeadData_(b) {
   var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id && !attIsInternal_(d)) linked[d.line_user_id] = d.employee_id; });   // self-enrolled internal accounts stay linkable to a DC row
   // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
-  var users = new Tbl('ADMIN', 'Users').filter(function (u) {
+  var allUsers = new Tbl('ADMIN', 'Users').all();
+  var users = allUsers.filter(function (u) {
     if (linked[u.line_user_id]) return false;
     var st = String(u.status).toLowerCase(), roles = String(u.roles || '').toLowerCase().split(/\s*,\s*/).filter(Boolean), pr = String(u.projects || '').toLowerCase().split(/\s*,\s*/);
     return st === 'requested' || (st === 'active' && roles.every(function (r) { return r === 'staff'; }) && (pr.indexOf('grape') >= 0 || pr.indexOf('all') >= 0));   // 'all' = default when approved in the user list
@@ -2512,7 +2539,7 @@ function attLeadData_(b) {
   var today = ATT.bkkDate(Date.now()), byEmp = {};
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (wd_(e.work_date) === today) eods[e.session_id] = e; });
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
-  var names = {}; new Tbl('ADMIN', 'Users').all().forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
+  var names = {}; allUsers.forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
   var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
   return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
 }
@@ -2932,7 +2959,16 @@ function attCalcAll_(opt) {
   return { rows: rows, cfg: cfg, today: today };
 }
 
-/** Rewrite Daily summary + Adecco hours. Called by syncJob (15 min) and after each decision. */
+/** Decisions mark the summary sheets out of date; attRecomputeJob (1-min trigger) rewrites them. */
+function attDirty_() { PropertiesService.getScriptProperties().setProperty('ATT_DIRTY', String(Date.now())); }
+function attRecomputeJob() {
+  var P = PropertiesService.getScriptProperties(), d = P.getProperty('ATT_DIRTY');
+  if (!d || !attOn_()) return 0;
+  P.deleteProperty('ATT_DIRTY');
+  try { attRecompute_(); } catch (e) { P.setProperty('ATT_DIRTY', d); attError_('recompute', { sub: 'job' }, e.code || 'server', e.message); }
+  return 1;
+}
+/** Rewrite Daily summary + Adecco hours. Called by syncJob (15 min) and attRecomputeJob (after decisions). */
 function attRecompute_() {
   var all = attCalcAll_(), cfg = all.cfg, at = CORE.nowIso();
   attRecompute_.last = all;
@@ -3022,9 +3058,8 @@ function attDecide_(b) {
     attTbl_('Decisions').insert(rec);
     attAudit_(me.sub, 'decision.' + item.split(':')[0], 'day', emp + '|' + date, null, rec, reason);
     var out = { ok: true };
-    var all = null;
-    try { attRecompute_(); all = attRecompute_.last; } catch (e) { attError_('recompute', me, e.code || 'server', e.message); }
-    var day = (all || attCalcAll_({ employeeId: emp })).rows.filter(function (x) { return x.dc.employee_id === emp && x.date === date; })[0];
+    attDirty_();   // sheets (Daily summary, Adecco hours) refresh within a minute (attRecomputeJob); the app reads the queue fresh
+    var day = attCalcAll_({ employeeId: emp }).rows.filter(function (x) { return x.dc.employee_id === emp && x.date === date; })[0];
     if (day) out.day = { travel: day.r.travel, travelReason: day.r.travelReason, hoursStatus: day.r.hoursStatus, net: day.r.net,
       items: day.r.items.filter(function (i) { return i.open; }).map(function (it) { return attPublicItem_(day, it); }) };
     idemPut_(b.submissionId, me.sub, 'attDecide', out);
@@ -3057,7 +3092,7 @@ function attDecideMany_(b) {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var T = attTbl_('Decisions');
     recs.forEach(function (rec) { T.insert(rec); attAudit_(me.sub, 'decision.' + rec.item.split(':')[0], 'day', rec.employee_id + '|' + rec.work_date, null, rec, reason); });
-    if (recs.length) { try { attRecompute_(); } catch (e) { attError_('recompute', me, e.code || 'server', e.message); } }
+    if (recs.length) attDirty_();
     var out = { ok: true, saved: recs.length, results: results };
     idemPut_(b.submissionId, me.sub, 'attDecideMany', out);
     return out;

@@ -501,6 +501,9 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.day.travel, 'Eligible');
   r = dec(LEAD, ov.key, 'approve', 'งานเสร็จช้า');
   assert.ok(r.ok); assert.strictEqual(r.day.items.length, 0);
+  assert.ok(env.props.ATT_DIRTY, 'decision marks the summary sheets dirty');
+  assert.strictEqual(ctx.attRecomputeJob(), 1); assert.ok(!env.props.ATT_DIRTY); assert.strictEqual(ctx.attRecomputeJob(), 0, 'nothing to do twice');
+  ctx.tblReset_(true);
   const d11b = new ctx.Tbl('ATT', 'Daily summary').all().find(x => x.employee_id === 'VN-TH-091' && String(x.work_date).slice(0, 10) === '2026-12-11');
   assert.strictEqual(d11b.counted_end, '17:40'); assert.strictEqual(d11b.travel, 'Eligible'); assert.ok(/รถติดหนัก/.test(d11b.travel_reason));
   assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'decision.travel'));
@@ -599,6 +602,21 @@ t('internal staff: self-enrol, check in without consent/kit, never counted, hidd
   assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'internal.unlink_for_dc'));
   // a DC account cannot be moved by joining as internal
   assert.strictEqual(call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() }).dc.internal, false, 'already a DC → stays DC');
+});
+
+t('photo pre-upload: check-in with photoId (fast path), fallback when unknown, owner only', () => {
+  const up = call({ action: 'attPhoto', idToken: DC2, uploadId: uuid(), photo: JPEG });
+  assert.ok(up.ok && up.photoId, JSON.stringify(up));
+  assert.strictEqual(call({ action: 'attPhoto', idToken: user('tk-nobody', 'Unobody', 'X'), uploadId: uuid(), photo: JPEG }).ok, false, 'not linked → refused');
+  const open = S().filter(s => s.employee_id === 'VN-TH-092' && s.status === 'open');
+  open.forEach(s => assert.ok(eod(DC2, s.session_id).ok));
+  const sid = uuid(), sub1 = uuid();
+  const other = checkIn(DC3, { photoId: up.photoId, photo: undefined });
+  assert.strictEqual(other.code, 'photo_missing', "someone else's upload is not usable");
+  const ci = call({ action: 'attCheckIn', idToken: DC2, submissionId: sub1, sessionId: sid, venueUuid: 'ven-1', photoTime: now(), sentTime: now(), lat: VEN.lat, lng: VEN.lng, acc: 12, kit: 'GR12', photoId: up.photoId });
+  assert.ok(ci.ok, JSON.stringify(ci));
+  assert.strictEqual(new ctx.Tbl('ATT', 'Sessions').find('session_id', sid).photo_id, up.photoId);
+  assert.strictEqual(checkIn(DC2, { photoId: 'nope', photo: undefined }).code, 'photo_missing');
 });
 
 console.log('\n' + n + ' attendance tests passed');

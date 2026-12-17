@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 — faster + a way out of every sheet
+- Every sheet has ✕; tapping outside closes it, except sheets with typed input (EOD, reasons, close for). The confirm screen resets when closed.
+- Check-in: the stamped photo uploads while the confirm screen is open; ยืนยัน only sends its id (falls back to sending the photo if needed). Measured before: 11 s on the phone.
+- Lead decisions no longer rewrite Daily summary / Adecco hours in the request; a 1-minute trigger (attRecomputeJob) does it. Measured before: 13 s.
+- Lead tab: lead data and review queue load at the same time; the last board shows at once from the phone. Users read once.
+- keepWarm also warms attendance settings and venues. Run installSpeedTriggers once after deploy.
+
 ## 0.7.0 — internal clock-in + new name
 - **Internal staff can clock in.** Any active app user who is not a DC (leads, runners, supervisors) taps "ลงเวลาสำหรับทีมงานภายใน" once and can then check in. No lead action and no consent tick are needed. The check-in is the same (GPS, live photo, EOD), and the kit is optional ("ไม่ใช้กล้อง").
 - Internal records are saved in Sessions/EODs (DCs tab `type` = Internal, ID `INT-…`). They are **never** counted in Daily summary, Adecco hours, travel, absent or review, and they are **never posted to the DC group**. Leads see them on the board with a "ทีมงานภายใน" tag. The HR roster lists DCs only.

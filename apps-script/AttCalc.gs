@@ -257,7 +257,16 @@ function attCalcAll_(opt) {
   return { rows: rows, cfg: cfg, today: today };
 }
 
-/** Rewrite Daily summary + Adecco hours. Called by syncJob (15 min) and after each decision. */
+/** Decisions mark the summary sheets out of date; attRecomputeJob (1-min trigger) rewrites them. */
+function attDirty_() { PropertiesService.getScriptProperties().setProperty('ATT_DIRTY', String(Date.now())); }
+function attRecomputeJob() {
+  var P = PropertiesService.getScriptProperties(), d = P.getProperty('ATT_DIRTY');
+  if (!d || !attOn_()) return 0;
+  P.deleteProperty('ATT_DIRTY');
+  try { attRecompute_(); } catch (e) { P.setProperty('ATT_DIRTY', d); attError_('recompute', { sub: 'job' }, e.code || 'server', e.message); }
+  return 1;
+}
+/** Rewrite Daily summary + Adecco hours. Called by syncJob (15 min) and attRecomputeJob (after decisions). */
 function attRecompute_() {
   var all = attCalcAll_(), cfg = all.cfg, at = CORE.nowIso();
   attRecompute_.last = all;
@@ -347,9 +356,8 @@ function attDecide_(b) {
     attTbl_('Decisions').insert(rec);
     attAudit_(me.sub, 'decision.' + item.split(':')[0], 'day', emp + '|' + date, null, rec, reason);
     var out = { ok: true };
-    var all = null;
-    try { attRecompute_(); all = attRecompute_.last; } catch (e) { attError_('recompute', me, e.code || 'server', e.message); }
-    var day = (all || attCalcAll_({ employeeId: emp })).rows.filter(function (x) { return x.dc.employee_id === emp && x.date === date; })[0];
+    attDirty_();   // sheets (Daily summary, Adecco hours) refresh within a minute (attRecomputeJob); the app reads the queue fresh
+    var day = attCalcAll_({ employeeId: emp }).rows.filter(function (x) { return x.dc.employee_id === emp && x.date === date; })[0];
     if (day) out.day = { travel: day.r.travel, travelReason: day.r.travelReason, hoursStatus: day.r.hoursStatus, net: day.r.net,
       items: day.r.items.filter(function (i) { return i.open; }).map(function (it) { return attPublicItem_(day, it); }) };
     idemPut_(b.submissionId, me.sub, 'attDecide', out);
@@ -382,7 +390,7 @@ function attDecideMany_(b) {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var T = attTbl_('Decisions');
     recs.forEach(function (rec) { T.insert(rec); attAudit_(me.sub, 'decision.' + rec.item.split(':')[0], 'day', rec.employee_id + '|' + rec.work_date, null, rec, reason); });
-    if (recs.length) { try { attRecompute_(); } catch (e) { attError_('recompute', me, e.code || 'server', e.message); } }
+    if (recs.length) attDirty_();
     var out = { ok: true, saved: recs.length, results: results };
     idemPut_(b.submissionId, me.sub, 'attDecideMany', out);
     return out;

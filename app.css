@@ -154,7 +154,7 @@ details > summary { list-style: none; color: var(--blue); } details > summary::-
 
 .sheetbg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 3000; display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
-.sheet h3 { margin: 0 0 10px; } .sheet pre.msg { max-height: 34vh; overflow: auto; }
+.sheet { position: relative; } .sheetx { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; border-radius: 20px; background: #f1f3f5; font-size: 18px; color: #555; cursor: pointer; } .sheet h3 { margin: 0 44px 10px 0; } .sheet pre.msg { max-height: 34vh; overflow: auto; }
 .sheet .actions { display: flex; gap: 8px; margin-top: 12px; } .sheet .actions .btn { flex: 1; }
 @media (min-width: 600px) { .sheetbg { align-items: center; } .sheet { border-radius: 16px; } }
 .busybg { position: fixed; inset: 0; background: rgba(245,246,247,.96); z-index: 3100; display: flex; align-items: center; justify-content: center; }

@@ -288,6 +288,26 @@ function savePhoto_(subId, data, me, practice) {
   }
   return { id: f.getId(), pub: pub };
 }
+/** Photo pre-upload (0.7.1): the app sends the stamped photo while the person looks at the confirm screen, so the
+ *  check-in itself only saves the record. body: { uploadId, photo } -> { photoId }. The id is remembered (6 h) for this
+ *  LINE account only; attCheckIn accepts it instead of the photo, or answers photo_missing so the app resends the photo. */
+function attPhoto_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!attOn_()) throw new AppError('setup', 'Attendance is not set up');
+  if (!myDc_(me)) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
+  var up = checkUuid_(b.uploadId, 'uploadId');
+  var ph = savePhoto_(up, b.photo, me, false);
+  CacheService.getScriptCache().put('attph_' + ph.id, JSON.stringify({ sub: me.sub, pub: ph.pub }), 21600);
+  return { ok: true, photoId: ph.id };
+}
+/** A pre-uploaded photo of this caller, renamed practice_ when the check-in is practice. null = not usable (app resends). */
+function attPhotoUse_(photoId, me, practice) {
+  var hit = CacheService.getScriptCache().get('attph_' + String(photoId || '').slice(0, 100));
+  if (!hit) return null;
+  var o = JSON.parse(hit); if (o.sub !== me.sub) return null;
+  if (practice) { try { var f = DriveApp.getFileById(photoId); if (!/^practice_/.test(f.getName())) f.setName('practice_' + f.getName()); } catch (e) { return null; } }
+  return { id: photoId, pub: !!o.pub };
+}
 function checkUuid_(v, what) { if (!/^[0-9a-f-]{36}$/i.test(String(v || ''))) throw new AppError('bad_request', what + ' must be a UUID'); return String(v).toLowerCase(); }
 
 /**
@@ -319,7 +339,10 @@ function attCheckIn_(b) {
   var dayMs = f.flags.indexOf('clock_skew') >= 0 ? serverMs : photoMs, workDate = ATT.bkkDate(dayMs);
   var mode = ATT.isPractice(cfg, workDate, v.id) || v.practice ? ATT_MODES.PRACTICE : ATT_MODES.OFFICIAL;
   if (!v.start) f.flags.push('no_start_time');
-  var photo = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE), photoId = photo.id;   // outside the lock; retry-safe (named by submissionId)
+  var photo = b.photoId ? attPhotoUse_(b.photoId, me, mode === ATT_MODES.PRACTICE) : null;
+  if (b.photoId && !photo && !b.photo) throw new AppError('photo_missing', 'Photo not found, sending it again');
+  if (!photo) photo = savePhoto_(b.submissionId, b.photo, me, mode === ATT_MODES.PRACTICE);   // outside the lock; retry-safe (named by submissionId)
+  var photoId = photo.id;
   return withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var S = attTbl_('Sessions');
@@ -501,7 +524,8 @@ function attLeadData_(b) {
   var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id && !attIsInternal_(d)) linked[d.line_user_id] = d.employee_id; });   // self-enrolled internal accounts stay linkable to a DC row
   // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
-  var users = new Tbl('ADMIN', 'Users').filter(function (u) {
+  var allUsers = new Tbl('ADMIN', 'Users').all();
+  var users = allUsers.filter(function (u) {
     if (linked[u.line_user_id]) return false;
     var st = String(u.status).toLowerCase(), roles = String(u.roles || '').toLowerCase().split(/\s*,\s*/).filter(Boolean), pr = String(u.projects || '').toLowerCase().split(/\s*,\s*/);
     return st === 'requested' || (st === 'active' && roles.every(function (r) { return r === 'staff'; }) && (pr.indexOf('grape') >= 0 || pr.indexOf('all') >= 0));   // 'all' = default when approved in the user list
@@ -511,7 +535,7 @@ function attLeadData_(b) {
   var today = ATT.bkkDate(Date.now()), byEmp = {};
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (wd_(e.work_date) === today) eods[e.session_id] = e; });
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
-  var names = {}; new Tbl('ADMIN', 'Users').all().forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
+  var names = {}; allUsers.forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
   var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
   return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits };
 }
