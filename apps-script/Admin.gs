@@ -23,7 +23,7 @@ function requestAccess_(b) {
     return { status: 'requested', _first: !r };
   });
   if (out._first) {   // tell the people who can approve staff (only on the first request, not on retries)
-    notifyRole_(/user_approver|admin/, '🙋 มีคนขอสิทธิ์ใช้ Gripper Venues: ' + nick + (me.display_name && me.display_name !== nick ? ' (LINE: ' + me.display_name + ')' : '') +
+    notifyRole_(/user_approver|admin/, '🙋 มีคนขอสิทธิ์เข้าใช้งาน Vision Lab Field App: ' + nick + (me.display_name && me.display_name !== nick ? ' (LINE: ' + me.display_name + ')' : '') +
       '\nอนุมัติได้ที่แอป > แท็บ "อนุมัติ"\n' + appLink_('review'));
   }
   delete out._first;

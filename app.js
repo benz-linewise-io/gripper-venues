@@ -1,4 +1,4 @@
-/* Gripper Venues — LIFF + desktop client. Vanilla JS, no build step. */
+/* Vision Lab Field App (repo gripper-venues) — LIFF + desktop client. Vanilla JS, no build step. */
 (function () {
   'use strict';
   const CFG = window.GV_CONFIG, I18N = window.GV_I18N;
@@ -1214,7 +1214,7 @@
     const id = r.masterId || v.master_id || '';
     const kind = it.kind === 'new' ? 'NEW VENUE' : 'UPDATE';
     if (decision === 'approve') return [`✅ APPROVED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), more.status ? `Status: ${more.status}` : '', more.followUp ? `Follow-up: ${more.followUp}` : '', `Approved by ${me}`, who].filter(Boolean).join('\n');
-    if (decision === 'needs_info') return [`📝 MORE INFO NEEDED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), `ขอข้อมูลเพิ่ม: ${more.reason}`, 'แก้ไขและส่งใหม่ได้ที่แอป Gripper Venues > แท็บ "ของฉัน"', `Requested by ${me}`, who].filter(Boolean).join('\n');
+    if (decision === 'needs_info') return [`📝 MORE INFO NEEDED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), `ขอข้อมูลเพิ่ม: ${more.reason}`, 'สามารถแก้ไขและส่งใหม่ได้ที่ Vision Lab Field App > แท็บ "ของฉัน"', `Requested by ${me}`, who].filter(Boolean).join('\n');
     return [`❌ NOT APPROVED · ${kind} · ${projs}`, name + (id ? ` (${id})` : ''), `เหตุผล: ${more.reason}`, `Reviewed by ${me}`, who].filter(Boolean).join('\n');
   }
 

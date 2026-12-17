@@ -13,7 +13,7 @@
 var ATT_SCHEMA = {
   Settings: ['key', 'value', 'notes'],
   DCs: ['employee_id', 'project_id', 'name_th', 'name_en', 'nickname', 'hr_status', 'official_start', 'last_day',
-    'line_user_id', 'kit', 'consent_signed', 'consent_by', 'consent_at', 'linked_by', 'linked_at', 'synced_at'],
+    'line_user_id', 'kit', 'consent_signed', 'consent_by', 'consent_at', 'linked_by', 'linked_at', 'synced_at', 'type'],   // type: '' = DC, 'Internal' = linewise staff
   Sessions: ['session_id', 'submission_id', 'employee_id', 'line_user_id', 'work_date', 'mode', 'seq', 'venue_uuid', 'venue_id', 'venue_name',
     'venue_lat', 'venue_lng', 'photo_time', 'sent_time', 'server_time', 'clock_skew_s', 'offline_delay_s', 'original_photo_time',
     'lat', 'lng', 'gps_acc_m', 'distance_m', 'kit', 'photo_id', 'venue_start', 'policy_json', 'flags', 'status',
@@ -50,7 +50,10 @@ var ATT_DEFAULTS = {
 /** Supervisors (DCs tab rows with project_id SUP, added by hand) can check in without a camera: kit 'NONE'. */
 var ATT_NO_KIT = 'NONE';
 function attIsSup_(d) { return String(d && d.project_id || '').toUpperCase() === 'SUP'; }
-function attKitOk_(cfg, d, kit) { return cfg.kits.indexOf(kit) >= 0 || (kit === ATT_NO_KIT && attIsSup_(d)); }
+function attKitOk_(cfg, d, kit) { return cfg.kits.indexOf(kit) >= 0 || (kit === ATT_NO_KIT && (attIsSup_(d) || attIsInternal_(d))); }
+/** Internal = linewise staff (leads, runners, supervisors). Same check-in/EOD, no consent, never counted in hours, allowance,
+ *  absent, review or group posts. Self-enrolled by LINE account (attJoinInternal_), or type set to 'Internal' by hand. */
+function attIsInternal_(d) { return String(d && d.type || '').trim().toLowerCase() === 'internal'; }
 var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
 
 // ---------------- plumbing ----------------
@@ -105,6 +108,8 @@ var ATT = {
   normTime: function (s) {
     if (s instanceof Date) return isNaN(s) ? '' : ('0' + s.getHours()).slice(-2) + ':' + ('0' + s.getMinutes()).slice(-2);
     if (typeof s === 'number' && s >= 0 && s < 1) { var mm = Math.round(s * 1440); return ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + mm % 60).slice(-2); }
+    var iso = String(s || '').match(/^1899-12-30T(\d{2}):(\d{2}):(\d{2})/);   // time-only cell read back as text: 1899 date, Bangkok LMT (+06:42:04) shown as +07:00 → 17m56s too late
+    if (iso) { var mm2 = (+iso[1] * 3600 + +iso[2] * 60 + +iso[3] - 1076); mm2 = Math.round(((mm2 % 86400) + 86400) % 86400 / 60); return ('0' + Math.floor(mm2 / 60)).slice(-2) + ':' + ('0' + mm2 % 60).slice(-2); }
     var m = String(s || '').trim().match(/^(\d{1,2})[:.](\d{2})(?:\s*(?:น\.?|นาฬิกา))?$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; },
   /** HR sheet date cell -> 'YYYY-MM-DD' or ''. Accepts Date, '17 Dec 2026', '12/17/2026', '2026-12-17'. */
   hrDate: function (v) {
@@ -163,7 +168,8 @@ function attSyncDcs_(force) {
 function dcName_(d) { return d ? (d.nickname || d.name_th || d.name_en || d.employee_id) : ''; }
 function dcOut_(d) {
   return { employee_id: d.employee_id, project_id: d.project_id, name: dcName_(d), name_th: d.name_th, name_en: d.name_en, hr_status: d.hr_status,
-    official_start: wd_(d.official_start), last_day: wd_(d.last_day), kit: d.kit, consent: String(d.consent_signed) === 'TRUE', linked: !!d.line_user_id, line_user_id: d.line_user_id };
+    official_start: wd_(d.official_start), last_day: wd_(d.last_day), kit: d.kit, consent: attIsInternal_(d) || String(d.consent_signed) === 'TRUE', linked: !!d.line_user_id, line_user_id: d.line_user_id,
+    internal: attIsInternal_(d), sup: attIsSup_(d) };
 }
 function myDc_(me) { return attTbl_('DCs').find('line_user_id', me.sub); }
 /** Is this LINE account linked to a Grape DC? Cached 10 min; cleared when a lead links/unlinks. Used by bootstrap to open the right tab. */
@@ -297,14 +303,14 @@ function attCheckIn_(b) {
   var serverMs = Date.now(), cfg = attCfg_();
   var d = myDc_(me);
   if (!d) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
-  if (String(d.consent_signed) !== 'TRUE') throw new AppError('no_consent', 'ยังไม่ได้บันทึกใบยินยอม กรุณาแจ้งหัวหน้า');
+  if (!attIsInternal_(d) && String(d.consent_signed) !== 'TRUE') throw new AppError('no_consent', 'ยังไม่ได้บันทึกใบยินยอม กรุณาแจ้งหัวหน้า');
   var photoMs = ATT.parseTime(b.photoTime), sentMs = ATT.parseTime(b.sentTime);
   if (!isFinite(photoMs)) throw new AppError('invalid', 'Missing photo time');
   if (photoMs > serverMs + 864e5 || photoMs < serverMs - 3 * 864e5) throw new AppError('invalid', 'Photo time is not today. Check the phone clock.');
   var venues = attVenues_(), v = venues.filter(function (x) { return x.uuid === String(b.venueUuid || ''); })[0];
   if (!v) throw new AppError('invalid', 'Venue not found');
   var kit = CORE.clean(b.kit, 10).toUpperCase();
-  if (!kit && attIsSup_(d)) kit = ATT_NO_KIT;
+  if (!kit && (attIsSup_(d) || attIsInternal_(d))) kit = ATT_NO_KIT;
   if (!attKitOk_(cfg, d, kit)) throw new AppError('invalid', 'Unknown kit');
   var g = checkGps_(b), hasVG = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
   var dist = g.lat != null && hasVG ? Math.round(CORE.haversineM({ lat: g.lat, lng: g.lng }, { lat: v.lat, lng: v.lng })) : null;
@@ -411,7 +417,9 @@ function eodCamValues_(b, cfg) {
     cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
 }
 function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
-  if (s.kit === ATT_NO_KIT && !v.cams && !enteredBy) throw new AppError('invalid', 'Please report the team cameras', { errors: [{ field: 'cameras', code: 'required' }] });
+  var owner = attTbl_('DCs').find('employee_id', s.employee_id) || {};
+  if (s.kit === ATT_NO_KIT && !v.cams && !enteredBy && !(attIsInternal_(owner) && !attIsSup_(owner))) throw new AppError('invalid', 'Please report the team cameras', { errors: [{ field: 'cameras', code: 'required' }] });
+  if (s.kit === ATT_NO_KIT && !v.cams && attIsInternal_(owner) && !attIsSup_(owner)) v = Object.assign({}, v, { hrs: 0, sd: 0, cond: 'ok', note: '' });   // internal, no camera: nothing filmed
   if (s.kit !== ATT_NO_KIT && v.cams) throw new AppError('invalid', 'Camera list is for supervisors only');
   var submitMs = ATT.parseTime(b.submitTime), sentMs = ATT.parseTime(b.sentTime);
   if (!isFinite(submitMs)) throw new AppError('invalid', 'Missing submit time');
@@ -421,7 +429,7 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var pol = {}; try { pol = JSON.parse(s.policy_json || '{}'); } catch (e) { }
   var f = enteredBy ? { flags: ['manual'], skewS: null, delayS: null } : ATT.flags(cfg, { photoMs: submitMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: pol.gpsRadiusM });
   var spanH = (submitMs - ATT.parseTime(s.photo_time)) / 3600e3, leeway = (cfg.filmedLeewayMin == null ? 15 : cfg.filmedLeewayMin) / 60;
-  if (!v.cams && isFinite(spanH) && v.hrs > spanH + leeway) f.flags.push('filmed_over_span');   // team cameras (supervisor) can run longer than his own visit   // still saved; leads review it
+  if (!v.cams && s.kit !== ATT_NO_KIT && isFinite(spanH) && v.hrs > spanH + leeway) f.flags.push('filmed_over_span');   // team cameras (supervisor) can run longer than his own visit   // still saved; leads review it
   var eodId = CORE.uuid();
   var rec = { eod_id: eodId, submission_id: b.submissionId || '', session_id: s.session_id, employee_id: s.employee_id, work_date: wd_(s.work_date), mode: s.mode,
     submit_time: CORE.nowIso(new Date(submitMs)), sent_time: isFinite(sentMs) ? CORE.nowIso(new Date(sentMs)) : '', server_time: CORE.nowIso(new Date(serverMs)),
@@ -436,13 +444,37 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
 }
 
 function attCamRows_(s, rec, v, cfg) {
-  var d = attTbl_('DCs').find('employee_id', s.employee_id) || {}, sup = attIsSup_(d);
+  var d = attTbl_('DCs').find('employee_id', s.employee_id) || {}, sup = attIsSup_(d) || !!v.cams;
   var cams = v.cams || (s.kit && s.kit !== ATT_NO_KIT ? [{ kit: s.kit, hrs: v.hrs, sd: v.sd, cond: v.cond, note: v.note }] : []);
   var T = attTbl_('Camera hours');
   cams.forEach(function (c) {
     T.insert({ eod_id: rec.eod_id, session_id: s.session_id, work_date: rec.work_date, mode: rec.mode, org: sup ? (cfg.supOrg || '') : (cfg.dcOrg || ''), employee_id: s.employee_id,
       reporter: d.nickname || d.name_th || s.employee_id, venue_id: s.venue_id || '', venue_name: s.venue_name || '', kit: c.kit, filmed_hours: c.hrs, sd_cards: c.sd,
       kit_condition: c.cond, kit_note: c.note || '', entered_by: rec.entered_by || '', created_at: rec.created_at });
+  });
+}
+
+/** Self-enrol as internal staff (no lead action). body: { submissionId } -> { dc } */
+function attJoinInternal_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!attOn_()) throw new AppError('setup', 'Attendance is not set up');
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var D = attTbl_('DCs'), d = D.find('line_user_id', me.sub);
+    if (!d) {
+      var base = 'INT-' + String(me.sub).slice(-6).toUpperCase(), id = base, n = 2;
+      while (D.find('employee_id', id)) id = base + '-' + n++;
+      var nm = CORE.clean(me.nickname || me.display_name || '', 30), now = CORE.nowIso();
+      d = D.insert({ employee_id: id, project_id: 'INT', name_th: CORE.clean(me.display_name || nm, 80), name_en: '', nickname: nm, hr_status: '', official_start: '', last_day: '',
+        line_user_id: me.sub, kit: '', consent_signed: '', consent_by: '', consent_at: '', linked_by: me.sub, linked_at: now, synced_at: '', type: 'Internal' });
+      attAudit_(me.sub, 'internal.join', 'dc', id, null, dcOut_(d), 'self-enrolled');
+      CacheService.getScriptCache().remove('attdc_' + me.sub);
+    }
+    var out = { ok: true, dc: dcOut_(d) };
+    idemPut_(b.submissionId, me.sub, 'attJoinInternal', out);
+    return out;
   });
 }
 
@@ -467,7 +499,7 @@ function attLeadData_(b) {
   try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
   var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
-  var linked = {}; dcs.forEach(function (d) { if (d.line_user_id) linked[d.line_user_id] = d.employee_id; });
+  var linked = {}; dcs.forEach(function (d) { if (d.line_user_id && !attIsInternal_(d)) linked[d.line_user_id] = d.employee_id; });   // self-enrolled internal accounts stay linkable to a DC row
   // Link candidates: people waiting for access, or plain staff (no approver roles) on Grape or all projects, not linked yet.
   var users = new Tbl('ADMIN', 'Users').filter(function (u) {
     if (linked[u.line_user_id]) return false;
@@ -506,7 +538,12 @@ function attLinkDc_(b) {
       var consentNow = String(patch.consent_signed !== undefined ? patch.consent_signed : d.consent_signed) === 'TRUE';
       if (!consentNow) throw new AppError('no_consent', 'ติ๊กใบยินยอมก่อนเชื่อมบัญชี');
       var other = D.find('line_user_id', sub);
-      if (other && other.employee_id !== d.employee_id) throw new AppError('invalid', 'This LINE account is already linked to ' + dcName_(other));
+      if (other && other.employee_id !== d.employee_id) {
+        if (!attIsInternal_(other) || attIsInternal_(d)) throw new AppError('invalid', 'This LINE account is already linked to ' + dcName_(other));
+        if (attTbl_('Sessions').filter(function (s) { return s.employee_id === other.employee_id && s.status === 'open'; }).length) throw new AppError('open_session', dcName_(other) + ' has an open internal check-in. Close it first.');
+        D.update(other, { line_user_id: '', linked_by: me.sub, linked_at: now });   // internal history stays on the internal row
+        attAudit_(me.sub, 'internal.unlink_for_dc', 'dc', other.employee_id, { line_user_id: sub }, { line_user_id: '' }, 'LINE account linked to DC ' + d.employee_id);
+      }
       var U = new Tbl('ADMIN', 'Users'), u = U.find('line_user_id', sub);
       if (!u) throw new AppError('not_found', 'LINE account not found');
       if (String(u.status).toLowerCase() === 'disabled') throw new AppError('forbidden', 'This account is disabled');

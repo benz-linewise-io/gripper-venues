@@ -242,6 +242,7 @@ function attCalcAll_(opt) {
     if (!from || from > to) return;
     if (opt.employeeId && d.employee_id !== opt.employeeId) return;
     if (String(d.project_id).toUpperCase() === 'TEST') return;   // test rows never count
+    if (attIsInternal_(d)) return;   // internal staff: logged only, never in hours, allowance, absent or review
     // Days with no check-in count as absent only for people expected at work: an official start date, a name, and not
     // 'Not started' / 'Resigned' / 'Left' / 'Withdrawn' in HR. Days they did check in always count.
     var expected = !!wd_(d.official_start) && !!(d.name_th || d.nickname || d.name_en) && !/not started|resign|left|withdraw/i.test(String(d.hr_status || ''));

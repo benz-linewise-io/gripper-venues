@@ -345,7 +345,7 @@ t('0.2.1: a new access request alerts staff approvers once', () => {
   env.props.LINE_MSG_TOKEN = 'test-token'; env.pushes = [];
   const NEWBIE = user('tk-new3', 'Unew3', 'Newbie LINE');
   call({ action: 'requestAccess', idToken: NEWBIE, nickname: 'Pim' });
-  const hits = env.pushes.filter(p => /ขอสิทธิ์ใช้ Gripper Venues: Pim/.test(p.messages[0].text));
+  const hits = env.pushes.filter(p => /ขอสิทธิ์เข้าใช้งาน Vision Lab Field App: Pim/.test(p.messages[0].text));
   assert.ok(hits.length >= 1 && hits.every(p => p.to !== 'Unew3'), JSON.stringify(env.pushes));
   assert.ok(/view=review/.test(hits[0].messages[0].text));
   env.pushes = [];

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — internal clock-in + new name
+- **Internal staff can clock in.** Any active app user who is not a DC (leads, runners, supervisors) taps "ลงเวลาสำหรับทีมงานภายใน" once and can then check in. No lead action and no consent tick are needed. The check-in is the same (GPS, live photo, EOD), and the kit is optional ("ไม่ใช้กล้อง").
+- Internal records are saved in Sessions/EODs (DCs tab `type` = Internal, ID `INT-…`). They are **never** counted in Daily summary, Adecco hours, travel, absent or review, and they are **never posted to the DC group**. Leads see them on the board with a "ทีมงานภายใน" tag. The HR roster lists DCs only.
+- A supervisor row (SUP) set to `type` = Internal (Bank) still reports team cameras in the EOD, and those go to Camera hours. It is no longer in the Daily summary.
+- If a DC joins as internal by mistake, a lead can still link that LINE account to the DC row. The internal row is released (audited).
+- Leads without a DC row now see the "ของฉัน" tab, so they can clock in.
+- Lead board: the "ต้องตรวจ" chip now follows the review queue, so it clears after รับทราบ or a travel decision (it used to read the raw check-in flags and never cleared). A travel decision now shows on the review row ("ค่าเดินทาง: ได้").
+- Snapshot times saved by Sheets as 1899 times (e.g. 09:17:56) are read back correctly (09:00).
+- Rename: app title "Vision Lab Field App". Tab "ลงเวลา" / "Clock in", title "ลงเวลาเข้า-ออกงาน" / "Clock in / out".
+
 ## 0.6.0 — combined release (16 Dec review)
 Everything open in one release: Phase 2 (hours, OT, travel allowance, review queue), the new group messages, the roster fixes, plus these fixes from the full review:
 - Check-in lists **approved** Grape venues only. Pending venue leads (like the "TRUE" demo) can't be checked into.

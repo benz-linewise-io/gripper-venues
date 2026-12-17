@@ -65,7 +65,7 @@
     { uuid: 'mv3', id: 'BKK-22', name: 'NSP (ตัวอย่าง)', lat: 13.80, lng: 100.60, start: '08:30', practice: false },
     { uuid: 'PRAC-TDP', id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', practice: true, radiusM: 400 }];
   const attReview = [
-    { employee_id: 'VN-TH-92', name: 'สอง', date: '2026-12-18', type: 'work', status: 'worked', firstVenue: 'ร่วมแสงศิลป์ 1', venueStart: '09:00', firstCheckin: '09:12', finalEod: '17:40', cap: '17:00', net: 6.8, normal: 6.8, ot15: 0, ot1: 0, ot3: 0, hoursStatus: 'final', travel: 'Ineligible', travelReason: 'สาย 12 นาที',
+    { employee_id: 'VN-TH-92', name: 'สอง', date: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), type: 'work', status: 'worked', firstVenue: 'ร่วมแสงศิลป์ 1', venueStart: '09:00', firstCheckin: '09:12', finalEod: '17:40', cap: '17:00', net: 6.8, normal: 6.8, ot15: 0, ot1: 0, ot3: 0, hoursStatus: 'final', travel: 'Ineligible', travelReason: 'สาย 12 นาที',
       items: [{ key: 'late:x1', type: 'late', th: 'เข้างานสาย', fix: 'ack', blocks: '', session: 'x1' }, { key: 'over_end:x1', type: 'over_end', th: 'ส่ง EOD หลังเวลาเลิกงาน (ชั่วโมงถูกตัดที่เวลาเลิก)', fix: 'extra_ot', blocks: '', session: 'x1' }] },
     { employee_id: 'VN-TH-93', name: 'สาม', date: '2026-12-18', type: 'work', status: 'worked', firstVenue: 'NSP', venueStart: '', firstCheckin: '08:50', finalEod: '', cap: '21:00', net: 0, normal: 0, ot15: 0, ot1: 0, ot3: 0, hoursStatus: 'pending', travel: 'Pending', travelReason: 'ร้านแรกไม่มีเวลาเริ่ม',
       items: [{ key: 'no_start_time:x2', type: 'no_start_time', th: 'ร้านยังไม่มีเวลาเริ่มงาน', fix: 'schedule', blocks: 'travel', session: 'x2' }, { key: 'missing_eod:x2', type: 'missing_eod', th: 'ไม่มี EOD', fix: 'eod', blocks: 'hours', session: 'x2' }] }
@@ -77,6 +77,7 @@
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
   if (as === 'dcsup') Object.assign(attDcs[0], { project_id: 'SUP', kit: 'NONE', name: 'แบงค์' });
+  if (as === 'admin') attDcs.push({ employee_id: 'INT-ABC123', project_id: 'INT', name: 'ทีมงาน', name_th: 'ทีมงาน', kit: '', consent: true, linked: true, line_user_id: 'Uint', internal: true, sup: false });
   attDcs.forEach((d, i) => { d.nickname = ['เดโม', 'บี', 'ซี', 'ดี', 'อี', 'เอฟ', 'ฝน', 'เอช', 'ไอ', 'เจ'][i]; d.line_name = d.linked ? 'LINE ' + d.nickname : ''; });
   attDcs[9].name_th = attDcs[9].name = ''; attDcs[9].nickname = ''; attDcs[9].kit = '';   // a no-show with no name in HR (hidden in the roster)
   const attSess = JSON.parse(sessionStorage.getItem('mock_attSess') || '[]');   // survives the simulated app close (reload)
@@ -85,8 +86,10 @@
   const attOut = s => Object.assign({}, s);
   async function attMock(b) {
     const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-    const dc = as === 'dcnew' ? null : attDcs[0];
+    const joined = sessionStorage.getItem('mock_attInt') === '1';
+    const dc = as === 'dcnew' ? (joined ? { employee_id: 'INT-DEMO', project_id: 'INT', name: 'ทีมงานเดโม', kit: '', consent: true, linked: true, internal: true, sup: false } : null) : attDcs[0];
     switch (b.action) {
+      case 'attJoinInternal': sessionStorage.setItem('mock_attInt', '1'); return { ok: true, dc: { employee_id: 'INT-DEMO', internal: true } };
       case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, supKits: attKits.slice(0, 10), maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut) };
       case 'attCheckIn': {
         if (attSess.some(s => s.employee_id === 'VN-TH-91' && s.status === 'open' && s.session_id !== b.replaceSessionId)) return { ok: false, code: 'open_session', message: 'ยังมีงานที่ยังไม่ได้ส่ง EOD' };
