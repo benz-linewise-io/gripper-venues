@@ -87,7 +87,7 @@
   const A = { data: null, tab: 'mine', gps: null, gpsErr: '', watch: null, venuePick: '', shot: null, kit: '', stream: null, flushing: false, lead: null, fixing: null };
   const sub = () => APP().S.sub || 'anon';
   const ls = { get: (k, d) => APP().ls.get(k, d), set: (k, v) => APP().ls.set(k, v) };
-  const obKey = () => 'gv_att_ob:' + sub(), dataKey = () => 'gv_att_data:' + sub();
+  const obKey = () => 'gv_att_ob:' + sub(), dataKey = () => 'gv_att_data:' + sub(), leadKey = () => 'gv_att_lead:' + sub();
   const outbox = () => ls.get(obKey(), []);
   const obSet = l => { try { localStorage.setItem(obKey(), JSON.stringify(l)); return true; } catch (e) { return false; } };
   const hm = iso => iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }) : '—';
@@ -148,8 +148,9 @@
     let tl = `🕘 เข้า ${hm(body.photoTime)}`;
     if (v.start) {
       const late = Math.floor((Date.parse(body.photoTime) - Date.parse(bkkDate(Date.parse(body.photoTime)) + 'T' + v.start + ':00+07:00')) / 60000);
-      tl += ` · เริ่มงาน ${v.start}` + (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) ? '' : ' ✓');
-      if (late > ((A.data.cfg.lateAllowMin == null) ? 1 : A.data.cfg.lateAllowMin) && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
+      const grace = A.data.cfg.lateAllowMin == null ? 0 : Number(A.data.cfg.lateAllowMin);   // same rule as the server
+      tl += ` · เริ่มงาน ${v.start}` + (late > grace ? '' : ' ✓');
+      if (late > grace && !practiceNow(v)) warn.push(`เข้างานสาย ${thSpan(late * 60000)}`);
     }
     L.push(tl, body.kit === 'NONE' ? '📷 ไม่มีกล้อง (หัวหน้างาน)' : `📷 กล้อง ${body.kit}`);
     if (dist != null && dist > radius) warn.push(`ห่างร้าน ${thDist(dist)}`);
@@ -404,8 +405,24 @@
     return d;
   }
 
+  // Upload the stamped photo while the person checks the confirm screen (0.7.1). Check-in then only sends its id.
+  function startUpload(data) {
+    if (navigator.onLine === false) { A.up = null; return; }
+    const up = A.up = { data, id: null, p: null };
+    up.p = APP().api('attPhoto', { uploadId: APP().uuid(), photo: data }).then(r => { if (r && r.ok) up.id = r.photoId; return up.id; }).catch(() => null);
+  }
   // ---------------- confirm check-in ----------------
-  function sheet(html) { const bg = document.createElement('div'); bg.className = 'sheetbg'; bg.id = 'attSheet'; bg.innerHTML = `<div class="sheet">${html}</div>`; document.body.appendChild(bg); return bg; }
+  // Every sheet has ✕; tapping outside also closes it unless the sheet holds typed input (EOD, reasons). onClose runs on either.
+  function sheet(html, opt) {
+    opt = opt || {};
+    const bg = document.createElement('div'); bg.className = 'sheetbg'; bg.id = 'attSheet';
+    bg.innerHTML = `<div class="sheet"><button type="button" class="sheetx" aria-label="${esc(t('cancel'))}">✕</button>${html}</div>`;
+    document.body.appendChild(bg);
+    const close = () => { closeSheet(); if (opt.onClose) opt.onClose(); };
+    bg.querySelector('.sheetx').onclick = close;
+    if (opt.tapOut !== false) bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    return bg;
+  }
   const closeSheet = () => { const s = $('attSheet'); if (s) s.remove(); };
   function openConfirm() {
     const v = chosenVenue(); if (!v || !A.shot) return;
@@ -418,25 +435,32 @@
       <div class="att-kv"><span>🕘</span><b>${esc(hm(A.shot.at))}</b>${practiceNow(v) ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>
       ${v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}${!A.shot.gps ? `<div class="warnbox">${esc(t('gpsOff'))}</div>` : ''}
       <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option value="${esc(k)}" ${k === A.kit ? 'selected' : ''}>${esc(k === 'NONE' ? noKitTxt() : k)}</option>`).join('')}</select>
-      <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div><div class="badbox hide" id="attGoErr"></div>`);
-    const prev = () => { $('attPrev').src = stamped(v); };
+      <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div><div class="badbox hide" id="attGoErr"></div>`, { onClose: () => { A.shot = null; A.fixing = null; A.up = null; } });
+    const prev = () => { $('attPrev').src = stamped(v); startUpload($('attPrev').src); };
     prev();
     $('attKit').onchange = e => { A.kit = e.target.value; prev(); };
     $('attRetake').onclick = () => { closeSheet(); startCamera(); };
-    $('attGo').onclick = () => {
+    $('attGo').onclick = async () => {
       if ($('attGo').disabled) return;
       const g = A.shot.gps, body = { submissionId: APP().uuid(), sessionId: APP().uuid(), venueUuid: v.uuid, photoTime: A.shot.at, lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null, kit: A.kit, photo: $('attPrev').src };
       if (A.fixing) body.replaceSessionId = A.fixing.session_id;
       const msg = srv => msgCheckIn(body, v, srv);
       $('attRetake').disabled = true;
-      A.shot = null; A.fixing = null; A.venuePick = '';
+      const up = A.up;
+      A.shot = null; A.fixing = null; A.venuePick = ''; A.up = null;
+      if (up && up.data === body.photo) {   // photo already uploading since the sheet opened: wait a little for its id
+        $('attGo').disabled = true;
+        const id = up.id || await Promise.race([up.p, new Promise(r => setTimeout(() => r(null), 6000))]);
+        if (id) body.photoId = id;
+        $('attGo').disabled = false;
+      }
       submit('checkin', body, $('attGo'), $('attGoErr'), msg);
     };
     void s;
   }
   function openFix() {
     const s = sheet(`<h3>${esc(t('fixTitle'))}</h3><div class="infobox">${esc(t('fixHint'))}</div><div id="attLoc"></div>
-      <div class="actions"><button class="btn" id="attFixX">${esc(t('cancel'))}</button><button class="btn primary" id="attFixGo">📷 ${esc(t('retake'))}</button></div>`);
+      <div class="actions"><button class="btn" id="attFixX">${esc(t('cancel'))}</button><button class="btn primary" id="attFixGo">📷 ${esc(t('retake'))}</button></div>`, { onClose: () => { A.fixing = null; } });
     drawLoc();
     $('attFixX').onclick = () => { A.fixing = null; closeSheet(); };
     $('attFixGo').onclick = () => { if (!chosenVenue()) { $('attVenue').classList.add('err'); return; } closeSheet(); startCamera(); };
@@ -507,7 +531,7 @@
       <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><textarea class="in" id="eIssues" maxlength="800"></textarea>
-      <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`);
+      <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`, { tapOut: false });
     hmBind('eH'); if (nk && !nc) camBind();
     $('eNote').oninput = () => { $('eNote').classList.remove('err'); $('eNoteErr').classList.add('hide'); };
     document.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { const cur = parseInt($('eSd').value, 10) || 0; $('eSd').value = Math.max(0, Math.min(30, cur + +b.dataset.sd)); });
@@ -557,6 +581,7 @@
         if (blocked) { setState(it.id, { state: 'failed', err: t('stFailed') }); settle(it.id, { final: true, err: t('stFailed') }); continue; }
         setState(it.id, { state: 'sending' }); if (APP().S.view === 'work') renderSoft();
         const body = Object.assign({}, it.body, { sentTime: new Date().toISOString(), clientVersion: APP().version });
+        if (body.photoId) delete body.photo;   // photo already on the server
         const r = await APP().api(it.kind === 'checkin' ? 'attCheckIn' : 'attEod', body);
         if (r.ok) {
           obSet(outbox().filter(x => x.id !== it.id));
@@ -567,6 +592,9 @@
           }
           if (!settle(it.id, { ok: true, session: r.session }) && it.post && APP().canPost()) { try { await APP().liff().sendMessages([{ type: 'text', text: it.post.slice(0, 4900) }]); } catch (e) { } }
           continue;
+        }
+        if (r.code === 'photo_missing' && it.body.photoId) {   // pre-upload expired or failed: send the photo itself
+          const l2 = outbox().map(x => { if (x.id === it.id) delete x.body.photoId; return x; }); obSet(l2); continue;
         }
         if (FINAL.includes(r.code) && !(r.code === 'not_found' && it.kind === 'eod' && (it.tries || 0) < 3)) {
           setState(it.id, { state: 'failed', err: APP().errText(r) });
@@ -601,7 +629,21 @@
   }
   async function renderLead(resync) {
     const box = $('attBody'), fetched = !A.lead || !!resync;
-    if (!A.lead || resync) { box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`; const r = await APP().api('attLeadData', { resync: !!resync }); if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; } A.lead = r; }
+    if (!A.lead || resync) {
+      // Lead data and the review queue load at the same time; the last board shows at once while they load.
+      const lp = APP().api('attLeadData', { resync: !!resync });
+      if (!A.reviewP) A.reviewP = APP().api('attReview', {}).finally(() => { setTimeout(() => { A.reviewP = null; }, 0); });
+      const cached = !resync && !A.leadSeen && ls.get(leadKey(), null);   // only on the first open; later refreshes wait for fresh data
+      A.leadSeen = true;
+      if (cached) {
+        A.lead = cached;
+        lp.then(r => { if (!r.ok) return; A.lead = r; ls.set(leadKey(), r); if (A.tab === 'lead' && $('attBody') === box && box.isConnected) renderLead(); });
+      } else {
+        box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`;
+        const r = await lp; if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
+        A.lead = r; ls.set(leadKey(), r);
+      }
+    }
     if (!box.isConnected || A.tab !== 'lead') return;   // user moved on while loading
     const L = A.lead, dcs = L.dcs.slice().sort((a, b) => String(a.project_id || a.employee_id).localeCompare(String(b.project_id || b.employee_id)));
     const U = APP(), isDone = d => { const ss = L.board[d.employee_id] || []; return ss.length && !ss.some(s => s.status === 'open'); };
@@ -638,7 +680,7 @@
     const el = $('attReview'); if (!el) return;
     if (!A.review || fresh) {
       if (!A.review) el.innerHTML = APP().secHead('lq', esc(t('review', '…'))) + APP().secBody('lq', `<div class="card center muted small"><div class="spin" style="width:28px;height:28px;border-width:4px"></div></div>`);
-      const r = await APP().api('attReview', {});
+      const r = await (A.reviewP || APP().api('attReview', {}));
       if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
       A.review = r;
       if (A.tab === 'lead' && $('attReview') === el) return renderLead();   // redraw the board with the fresh queue (this calls drawReview again from cache)
@@ -733,7 +775,7 @@
   function askReason(title, sub, go) {
     sheet(`<h3>${esc(t('decideTitle'))}</h3><div class="small muted">${esc(title)}${sub ? ' · ' + esc(sub) : ''}</div>
       <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
-      <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`);
+      <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`, { tapOut: false });
     $('decX').onclick = closeSheet; setTimeout(() => { const i = $('decWhy'); if (i) i.focus(); }, 50);
     $('decGo').onclick = () => { const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return; closeSheet(); go(why); };
   }
@@ -867,7 +909,7 @@
     sheet(`<h3>${esc(t('closeFor'))} · ${esc(who)}</h3><label class="f">${esc(t('end'))}</label><input class="in" type="datetime-local" id="lcEnd" value="${localDt(Date.now())}">
       <label class="f">${esc(t('hours'))}</label>${hmPicker('lcH', null)}<label class="f">${esc(t('sd'))}</label><input class="in" id="lcSd" inputmode="numeric" value="0">
       <label class="f">${esc(t('reason'))}</label><input class="in" id="lcWhy" maxlength="200">
-      <div class="actions"><button class="btn" id="lcX">${esc(t('cancel'))}</button><button class="btn primary" id="lcGo">${esc(t('save'))}</button></div>`);
+      <div class="actions"><button class="btn" id="lcX">${esc(t('cancel'))}</button><button class="btn primary" id="lcGo">${esc(t('save'))}</button></div>`, { tapOut: false });
     hmBind('lcH');
     $('lcX').onclick = closeSheet;
     $('lcGo').onclick = async () => {

@@ -32,6 +32,7 @@ function keepWarm() {
   var h = Number(Utilities.formatDate(new Date(), 'Asia/Bangkok', 'H'));
   if (h < 7 || h >= 21) return;
   cfg_(); listCached_();
+  try { if (attOn_()) { attCfg_(); attVenues_(); } } catch (e) { }   // 0.7.1: attendance caches too
 }
 
 /** Refresh button: anyone active can pull the latest from the Leads master. At most once a minute for non-admins. */

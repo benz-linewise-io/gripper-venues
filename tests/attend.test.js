@@ -183,7 +183,7 @@ t('official check-in: snapshot of start time + policy, flags clean, kit, distanc
   assert.strictEqual(row.venue_start, '09:00');
   assert.ok(/^https:\/\/lh3\.googleusercontent\.com\/d\//.test(r.session.photo_url), 'public photo link for the LINE post');
   assert.strictEqual(env.DriveApp.files[row.photo_id].sharing, 'ANYONE_WITH_LINK:VIEW');
-  assert.strictEqual(JSON.parse(row.policy_json).lateAllowMin, 1);
+  assert.strictEqual(JSON.parse(row.policy_json).lateAllowMin, 0);
   assert.ok(row.photo_id && row.server_time && row.original_photo_time);
   open1 = r.session;
 });
@@ -370,7 +370,7 @@ t('pure helpers: dates, times, practice rules', () => {
 // ---------------- Phase 2: hours, OT, travel, review ----------------
 t('calc: hours, OT, travel rules (pure)', () => {
   const C = ctx.ATTC;
-  const cfg = { normalH: 8, lateAllowMin: 1, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: ['2026-12-31'], restDays: [0] };
+  const cfg = { normalH: 8, lateAllowMin: 0, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: ['2026-12-31'], restDays: [0] };
   const ms = (d, hm) => Date.parse(d + 'T' + hm + ':00+07:00');
   const S1 = (d, o) => Object.assign({ id: 's1', venue: 'A', start: '09:00', end: '17:00', otEnd: '', checkinMs: ms(d, '08:55'), flags: [], manual: false, eod: { ms: ms(d, '17:00'), flags: [] } }, o || {});
   const day = (d, sessions, extra) => C.day(cfg, Object.assign({ date: d, type: C.dayType(cfg, d), leave: false, closed: true, sessions, decisions: { acks: {} } }, extra || {}));
@@ -384,10 +384,12 @@ t('calc: hours, OT, travel rules (pure)', () => {
   assert.strictEqual(r.countedEnd, '17:00'); assert.deepStrictEqual(open(r), ['over_end']);
   r = day('2026-12-18', [S1('2026-12-18', { eod: { ms: ms('2026-12-18', '17:30'), flags: [] } })], { decisions: { extraOt: true, acks: {} } });
   assert.strictEqual(r.countedEnd, '17:30'); assert.strictEqual(r.net, 7.5); assert.deepStrictEqual(open(r), []);
-  // 1 minute late = still OK; 2 minutes = allowance lost, hours from check-in
-  assert.strictEqual(day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:01') })]).travel, 'Eligible');
+  // no grace: 09:00:59 still on time; 09:01:00 = late, allowance lost, hours from check-in
+  assert.strictEqual(day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:00') + 59000 })]).travel, 'Eligible');
+  r = day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:01') })]);
+  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 1/.test(r.travelReason)); assert.strictEqual(r.countedStart, '09:01'); assert.ok(r.items.some(i => i.type === 'late'));
   r = day('2026-12-18', [S1('2026-12-18', { checkinMs: ms('2026-12-18', '09:02') })]);
-  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 2/.test(r.travelReason)); assert.strictEqual(r.countedStart, '09:02');
+  assert.strictEqual(r.travel, 'Ineligible'); assert.ok(/สาย 2/.test(r.travelReason));
   // OT end 20:00: EOD 20:30 capped at 20:00 → net 10 = 8 normal + 2 OT 1.5x
   r = day('2026-12-18', [S1('2026-12-18', { otEnd: '20:00', eod: { ms: ms('2026-12-18', '20:30'), flags: [] } })]);
   assert.strictEqual(r.cap, '20:00'); assert.strictEqual(r.normal, 8); assert.strictEqual(r.ot15, 2); assert.deepStrictEqual(open(r), ['over_end']);
@@ -501,6 +503,9 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.day.travel, 'Eligible');
   r = dec(LEAD, ov.key, 'approve', 'งานเสร็จช้า');
   assert.ok(r.ok); assert.strictEqual(r.day.items.length, 0);
+  assert.ok(env.props.ATT_DIRTY, 'decision marks the summary sheets dirty');
+  assert.strictEqual(ctx.attRecomputeJob(), 1); assert.ok(!env.props.ATT_DIRTY); assert.strictEqual(ctx.attRecomputeJob(), 0, 'nothing to do twice');
+  ctx.tblReset_(true);
   const d11b = new ctx.Tbl('ATT', 'Daily summary').all().find(x => x.employee_id === 'VN-TH-091' && String(x.work_date).slice(0, 10) === '2026-12-11');
   assert.strictEqual(d11b.counted_end, '17:40'); assert.strictEqual(d11b.travel, 'Eligible'); assert.ok(/รถติดหนัก/.test(d11b.travel_reason));
   assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'decision.travel'));
@@ -599,6 +604,21 @@ t('internal staff: self-enrol, check in without consent/kit, never counted, hidd
   assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'internal.unlink_for_dc'));
   // a DC account cannot be moved by joining as internal
   assert.strictEqual(call({ action: 'attJoinInternal', idToken: STAFF, submissionId: uuid() }).dc.internal, false, 'already a DC → stays DC');
+});
+
+t('photo pre-upload: check-in with photoId (fast path), fallback when unknown, owner only', () => {
+  const up = call({ action: 'attPhoto', idToken: DC2, uploadId: uuid(), photo: JPEG });
+  assert.ok(up.ok && up.photoId, JSON.stringify(up));
+  assert.strictEqual(call({ action: 'attPhoto', idToken: user('tk-nobody', 'Unobody', 'X'), uploadId: uuid(), photo: JPEG }).ok, false, 'not linked → refused');
+  const open = S().filter(s => s.employee_id === 'VN-TH-092' && s.status === 'open');
+  open.forEach(s => assert.ok(eod(DC2, s.session_id).ok));
+  const sid = uuid(), sub1 = uuid();
+  const other = checkIn(DC3, { photoId: up.photoId, photo: undefined });
+  assert.strictEqual(other.code, 'photo_missing', "someone else's upload is not usable");
+  const ci = call({ action: 'attCheckIn', idToken: DC2, submissionId: sub1, sessionId: sid, venueUuid: 'ven-1', photoTime: now(), sentTime: now(), lat: VEN.lat, lng: VEN.lng, acc: 12, kit: 'GR12', photoId: up.photoId });
+  assert.ok(ci.ok, JSON.stringify(ci));
+  assert.strictEqual(new ctx.Tbl('ATT', 'Sessions').find('session_id', sid).photo_id, up.photoId);
+  assert.strictEqual(checkIn(DC2, { photoId: 'nope', photo: undefined }).code, 'photo_missing');
 });
 
 console.log('\n' + n + ' attendance tests passed');

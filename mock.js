@@ -91,7 +91,9 @@
     switch (b.action) {
       case 'attJoinInternal': sessionStorage.setItem('mock_attInt', '1'); return { ok: true, dc: { employee_id: 'INT-DEMO', internal: true } };
       case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, supKits: attKits.slice(0, 10), maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut) };
+      case 'attPhoto': { const n = +(sessionStorage.getItem('mock_photo_n') || 0) + 1; sessionStorage.setItem('mock_photo_n', n); await new Promise(r => setTimeout(r, 300)); return { ok: true, photoId: 'ph-' + n }; }
       case 'attCheckIn': {
+        sessionStorage.setItem('mock_lastCheckin', JSON.stringify({ photoId: b.photoId || '', hasPhoto: !!b.photo }));
         if (attSess.some(s => s.employee_id === 'VN-TH-91' && s.status === 'open' && s.session_id !== b.replaceSessionId)) return { ok: false, code: 'open_session', message: 'ยังมีงานที่ยังไม่ได้ส่ง EOD' };
         const v = attVen.find(x => x.uuid === b.venueUuid);
         if (b.replaceSessionId) { const o = attSess.find(s => s.session_id === b.replaceSessionId); if (o) o.status = 'replaced'; }

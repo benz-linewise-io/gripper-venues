@@ -122,9 +122,10 @@ function testNotify() {
   return n;
 }
 
-/** 0.3: run once after deploying 0.3 — adds the keep-warm trigger (every 5 min, 07:00–21:00 Bangkok). */
+/** Run once after deploying (0.3, again for 0.7.1): keep-warm every 5 min (07:00–21:00 Bangkok) + summary refresh every minute after decisions. */
 function installSpeedTriggers() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'keepWarm') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (['keepWarm', 'attRecomputeJob'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('keepWarm').timeBased().everyMinutes(5).create();
-  Logger.log('keepWarm trigger installed');
+  ScriptApp.newTrigger('attRecomputeJob').timeBased().everyMinutes(1).create();
+  Logger.log('keepWarm + attRecomputeJob triggers installed');
 }

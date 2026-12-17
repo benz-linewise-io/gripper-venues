@@ -75,7 +75,7 @@ function makeEnv(opts) {
       flush() { if (env.failNext.flush) { env.failNext.flush--; if (!env.failNext.flush) throw new Error('flush failed'); } },
       ProtectionType: { SHEET: 'SHEET' }
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k), getAll: ks => { const o = {}; ks.forEach(k => { if (cache.has(k)) o[k] = cache.get(k); }); return o; }, putAll: o => Object.keys(o).forEach(k => cache.set(k, o[k])) }) },
     LockService: { getScriptLock: () => ({ tryLock() { env.locked = (env.locked || 0) + 1; return true; }, releaseLock() { env.locked--; }, hasLock: () => (env.locked || 0) > 0 }) },
     Utilities: {
@@ -90,7 +90,7 @@ function makeEnv(opts) {
       const files = {}, folders = {}; let fid = 1;
       const mkFolder = name => { const id = 'fold' + fid++; const f = { id, name, getId: () => id,
         getFilesByName: n => { const hit = Object.values(files).filter(x => x.parent === id && x.name === n); return { hasNext: () => hit.length > 0, next: () => hit.shift() }; },
-        createFile: blob => { const fileId = 'file' + fid++; const file = { id: fileId, name: blob.name, parent: id, bytes: blob.bytes, getId: () => fileId, setDescription() { }, setSharing(a, p) { file.sharing = a + ':' + p; },
+        createFile: blob => { const fileId = 'file' + fid++; const file = { id: fileId, name: blob.name, parent: id, bytes: blob.bytes, getId: () => fileId, getName: () => file.name, setName(n) { file.name = n; }, setDescription() { }, setSharing(a, p) { file.sharing = a + ':' + p; },
           getBlob: () => ({ getBytes: () => file.bytes }), getParents: () => { const p = [folders[id]]; return { hasNext: () => p.length > 0, next: () => p.shift() }; } };
           files[fileId] = file; return file; } };
         folders[id] = f; return f; };
