@@ -32,8 +32,8 @@ assert.ok(/\*BKK\*: 6\.5 h · 1 of 2 cameras · reported by นัท/.test(txt)
 assert.ok(/\*Samut Sakhon\*: 13\.5 h · 2 of 10 cameras · reported by Bank/.test(txt), txt);
 assert.ok(/Damaged: GR02/.test(txt) && /no EOD yet: ปกป้อง/.test(txt) && /<https:\/\/x\|Open the dashboard>/.test(txt), txt);
 assert.ok(!/practice/i.test(txt));
-assert.ok(/💤 Idle today: BKK GR12 \(ปกป้อง\) · Samut Sakhon GR03, GR04, GR05, GR06, GR07, GR08, GR09, GR10/.test(txt), txt);
-assert.ok(/🚫 No one assigned: GR13, GR14, GR15, GR16, GR17, GR18, GR19, GR20/.test(txt), txt);
+assert.ok(/💤 Idle: BKK GR12 \(ปกป้อง\) · Samut Sakhon GR03, GR04, GR05, GR06, GR07, GR08, GR09, GR10/.test(txt), txt);
+assert.ok(/🚫 Not assigned: GR13, GR14, GR15, GR16, GR17, GR18, GR19, GR20/.test(txt), txt);
 // sample data for the page render test
 const sample = JSON.parse(JSON.stringify(buildData_(T, '2026-12-17')));
 for (let i = 1; i <= 12; i++) { const d = '2026-12-' + String(5 + i).padStart(2, '0');

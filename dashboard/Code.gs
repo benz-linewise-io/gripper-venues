@@ -110,8 +110,8 @@ function summaryText_(D, day, url) {
     if (!k.length) return '';
     return o.name + ' ' + k.map(function (x) { return o.name === D.orgs[0].name ? x + ' (' + D.holder[x] + ')' : x; }).join(', ');
   }).filter(String);
-  if (idle.length) L.push('💤 Idle today: ' + idle.join(' · '));
-  if (D.unassigned.length) L.push('🚫 No one assigned: ' + D.unassigned.join(', '));
+  if (idle.length) L.push('💤 Idle: ' + idle.join(' · '));
+  if (D.unassigned.length) L.push('🚫 Not assigned: ' + D.unassigned.join(', '));
   if (url) L.push('<' + url + '|Open the dashboard>');
   return L.join('\n');
 }
