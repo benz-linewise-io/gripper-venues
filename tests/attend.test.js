@@ -551,6 +551,12 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
 });
 
+t('normTime: 1899 time cells from Sheets (Bangkok LMT) read back as the real time', () => {
+  assert.strictEqual(ctx.ATT.normTime('1899-12-30T09:17:56.000+07:00'), '09:00');
+  assert.strictEqual(ctx.ATT.normTime('1899-12-30T17:47:56.000+07:00'), '17:30');
+  assert.strictEqual(ctx.ATT.normTime('8:30'), '08:30');
+});
+
 t('internal staff: self-enrol, check in without consent/kit, never counted, hidden from DC roster', () => {
   const NEWU = user('tk-new', 'Unewbie', 'New');
   call({ action: 'requestAccess', idToken: NEWU, nickname: 'New', projects: ['grape'] });

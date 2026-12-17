@@ -1745,7 +1745,7 @@ function requestAccess_(b) {
     return { status: 'requested', _first: !r };
   });
   if (out._first) {   // tell the people who can approve staff (only on the first request, not on retries)
-    notifyRole_(/user_approver|admin/, '🙋 มีคนขอสิทธิ์ใช้ Vision Lab Field App: ' + nick + (me.display_name && me.display_name !== nick ? ' (LINE: ' + me.display_name + ')' : '') +
+    notifyRole_(/user_approver|admin/, '🙋 มีคนขอสิทธิ์เข้าใช้งาน Vision Lab Field App: ' + nick + (me.display_name && me.display_name !== nick ? ' (LINE: ' + me.display_name + ')' : '') +
       '\nอนุมัติได้ที่แอป > แท็บ "อนุมัติ"\n' + appLink_('review'));
   }
   delete out._first;
@@ -2109,6 +2109,8 @@ var ATT = {
   normTime: function (s) {
     if (s instanceof Date) return isNaN(s) ? '' : ('0' + s.getHours()).slice(-2) + ':' + ('0' + s.getMinutes()).slice(-2);
     if (typeof s === 'number' && s >= 0 && s < 1) { var mm = Math.round(s * 1440); return ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + mm % 60).slice(-2); }
+    var iso = String(s || '').match(/^1899-12-30T(\d{2}):(\d{2}):(\d{2})/);   // time-only cell read back as text: 1899 date, Bangkok LMT (+06:42:04) shown as +07:00 → 17m56s too late
+    if (iso) { var mm2 = (+iso[1] * 3600 + +iso[2] * 60 + +iso[3] - 1076); mm2 = Math.round(((mm2 % 86400) + 86400) % 86400 / 60); return ('0' + Math.floor(mm2 / 60)).slice(-2) + ':' + ('0' + mm2 % 60).slice(-2); }
     var m = String(s || '').trim().match(/^(\d{1,2})[:.](\d{2})(?:\s*(?:น\.?|นาฬิกา))?$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; },
   /** HR sheet date cell -> 'YYYY-MM-DD' or ''. Accepts Date, '17 Dec 2026', '12/17/2026', '2026-12-17'. */
   hrDate: function (v) {

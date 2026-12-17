@@ -30,9 +30,9 @@
       rosTitle: 'DC โปรเจกต์ Grape', rosHint: 'แต่ละแถวคือรายชื่อจากชีต HR · กล้องผูกตามชีต HR · เลือกบัญชี LINE ที่ขอเข้ามาของคนนั้น แล้วกด เชื่อม (เป็นการอนุมัติด้วย)', rosPick: 'เลือกบัญชี LINE ที่ขอเข้า', rosLink: 'เชื่อม', rosNotYet: '⏳ ยังไม่ได้ขอสิทธิ์ในแอป', rosNoName: 'ไม่มีชื่อในชีต HR', rosCount: (a, b) => `เชื่อมแล้ว ${a}/${b}`, rosCam: 'กล้อง', rosNoCam: 'ยังไม่มีกล้องในชีต HR', rosOthers: 'พนักงานอื่น (ไม่ใช่ DC Grape)', leadLinkMoved: 'เชื่อมบัญชี DC: ไปที่แท็บ อนุมัติ → พนักงาน → DC โปรเจกต์ Grape', rosLinked: n => `✅ LINE: ${n}`,
       camSteps: '📱 iPhone: ตั้งค่า → LINE → กล้อง → เปิด\n🤖 Android: ตั้งค่า → แอป → LINE → สิทธิ์ → กล้อง → อนุญาต\nแล้วปิดแอป LINE ทั้งหมดแล้วเปิดใหม่', camLead: 'ถ้ายังไม่ได้ ให้หัวหน้า "บันทึกแทน" ให้ก่อน แล้วค่อยแก้กล้องทีหลัง',
       sentNoPost: 'บันทึกแล้ว ✓ แต่ยังไม่ได้โพสต์ในกลุ่ม · ครั้งหน้าให้เปิดแอปจากลิงก์ในกลุ่ม LINE',
-      noKit: 'ไม่มีกล้อง (หัวหน้างาน)', noKitInt: 'ไม่ใช้กล้อง', intTag: 'พนักงานภายใน',
-      intQ: 'เป็นทีมงาน linewise (ไม่ใช่ DC)?', intBody: 'หัวหน้า รันเนอร์ และทีมงานภายใน ลงเวลาได้เลย ไม่ต้องรอเชื่อมบัญชี · DC ไม่ต้องกด ให้รอหัวหน้าเชื่อมบัญชี',
-      intBtn: '🧑‍💼 ลงเวลาแบบพนักงานภายใน', intConfirm: 'ยืนยันว่าคุณเป็นทีมงาน linewise ไม่ใช่ DC?', intSent: 'บันทึกแล้ว ✓ (พนักงานภายใน ไม่โพสต์ในกลุ่ม)',
+      noKit: 'ไม่มีกล้อง (หัวหน้างาน)', noKitInt: 'ไม่ใช้กล้อง', intTag: 'ทีมงานภายใน',
+      intQ: 'คุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intBody: 'หัวหน้างาน รันเนอร์ และทีมงานภายใน สามารถลงเวลาได้ทันทีโดยไม่ต้องเชื่อมบัญชี สำหรับ DC กรุณารอให้หัวหน้างานเชื่อมบัญชีให้ก่อน',
+      intBtn: '🧑‍💼 ลงเวลาสำหรับทีมงานภายใน', intConfirm: 'ยืนยันว่าคุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intSent: 'บันทึกเรียบร้อย ✓ (ไม่ส่งแจ้งเตือนในกลุ่ม)',
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
       reason: 'เหตุผล (บังคับ)', save: 'บันทึก', resync: 'ดึงรายชื่อจาก HR ใหม่', none: '—', manualOpen: 'ยังมีงานเปิดอยู่ ต้องปิดงานก่อน', practiceTag: 'ฝึก', flagsT: 'ต้องตรวจ',
       hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
@@ -67,9 +67,9 @@
       rosTitle: 'Grape DCs', rosHint: 'One row per person in the HR sheet · camera as in the HR sheet · pick the LINE request that belongs to that person, then Link (this also approves them)', rosPick: 'Pick their LINE request', rosLink: 'Link', rosNotYet: '⏳ Has not requested access yet', rosNoName: 'No name in the HR sheet', rosCount: (a, b) => `${a}/${b} linked`, rosCam: 'Camera', rosNoCam: 'No camera in the HR sheet yet', rosOthers: 'Other staff (not Grape DCs)', leadLinkMoved: 'Link DC accounts: Review → Staff → Grape DCs', rosLinked: n => `✅ LINE: ${n}`,
       camSteps: '📱 iPhone: Settings → LINE → Camera → on\n🤖 Android: Settings → Apps → LINE → Permissions → Camera → Allow\nThen fully close LINE and open it again', camLead: 'Still not working? Ask your lead to "enter it for you" now and fix the camera later',
       sentNoPost: 'Saved ✓ but not posted to the group · next time open the app from the link in the LINE group',
-      noKit: 'No camera (supervisor)', noKitInt: 'No camera', intTag: 'Internal staff',
-      intQ: 'linewise team (not a DC)?', intBody: 'Leads, runners and internal staff can clock in right away, no linking needed · DCs: don\'t tap this, wait for your lead to link you',
-      intBtn: '🧑‍💼 Clock in as internal staff', intConfirm: 'Confirm you are linewise staff, not a DC?', intSent: 'Saved ✓ (internal staff, not posted to the group)',
+      noKit: 'No camera (supervisor)', noKitInt: 'No camera', intTag: 'Internal team',
+      intQ: 'Are you on the Linewise team (not a DC)?', intBody: 'Supervisors, runners and the internal team can clock in right away without linking. DCs: please wait for your supervisor to link your account first.',
+      intBtn: '🧑‍💼 Clock in as internal team', intConfirm: 'Confirm you are on the Linewise team (not a DC)?', intSent: 'Saved ✓ (no group notification)',
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
       reason: 'Reason (required)', save: 'Save', resync: 'Reload names from HR', none: '—', manualOpen: 'Has an open check-in. Close it first.', practiceTag: 'practice', flagsT: 'review',
       hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
@@ -594,6 +594,11 @@
   function logErr(where, code, message) { const k = where + '|' + code; A.logged = A.logged || {}; if (A.logged[k]) return; A.logged[k] = 1; try { APP().api('attLogError', { where, code: String(code || ''), message: String(message || '').slice(0, 280), clientVersion: APP().version }); } catch (e) { } }
 
   // ---------------- lead ----------------
+  // Board chip: does the review queue still have an open item (or undecided travel) for this person today? Unknown until the queue loads.
+  function openToday(emp) {
+    const R = A.review; if (!R) return false;
+    return R.days.some(d => d.employee_id === emp && d.date === R.today && (d.items.length || qTravelOpen(d)));
+  }
   async function renderLead(resync) {
     const box = $('attBody'), fetched = !A.lead || !!resync;
     if (!A.lead || resync) { box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`; const r = await APP().api('attLeadData', { resync: !!resync }); if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; } A.lead = r; }
@@ -604,7 +609,7 @@
     const board = linkedDcs.filter(d => !(hide && isDone(d))).map(d => {
       const ss = L.board[d.employee_id] || [], op = ss.find(s => s.status === 'open'), last = ss[ss.length - 1];
       const st = op ? `<span class="stchip ok">${esc(op.venue_name)} · ${esc(hm(op.photo_time))}</span>` : last ? `<span class="stchip">${esc(t('done'))} ${esc(hm(last.eod && last.eod.submit_time))}</span>` : `<span class="stchip pend">${esc(t('notIn'))}</span>`;
-      const fl = ss.some(s => s.flags.length || (s.eod && s.eod.flags.length)) ? ` <span class="stchip bad">${esc(t('flagsT'))}</span>` : '';
+      const fl = openToday(d.employee_id) ? ` <span class="stchip bad">${esc(t('flagsT'))}</span>` : '';   // open review items today (acks / decisions clear it)
       const pr = ss.some(s => s.mode === 'practice') ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : '';
       return `<div class="att-hrow"><div><b>${esc(d.name)}</b>${d.internal ? ` <span class="stchip">${esc(t('intTag'))}</span>` : ''} <span class="small muted">${esc(d.kit === 'NONE' ? (d.internal && !d.sup ? t('noKitInt') : t('noKit')) : (d.kit || ''))}</span><div>${st}${pr}${fl}</div></div>${op ? `<button class="btn att-sm" data-close="${esc(op.session_id)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>` : ''}</div>`;
     }).join('');
@@ -636,6 +641,7 @@
       const r = await APP().api('attReview', {});
       if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
       A.review = r;
+      if (A.tab === 'lead' && $('attReview') === el) return renderLead();   // redraw the board with the fresh queue (this calls drawReview again from cache)
     }
     A.qsel = A.qsel || new Set();
     const R = A.review, days = R.days, keys = new Set(days.map(qKey));
@@ -665,7 +671,7 @@
       return `<div class="qrow ${A.qopen === k ? 'open' : ''}" data-q="${esc(k)}">
         <div class="qhead"><input type="checkbox" data-qs ${A.qsel.has(k) ? 'checked' : ''} aria-label="select">
           <div class="qname"><b>${esc(d.name)}</b> <span class="muted small" style="display:inline">${esc(dShort(d.date))}${d.firstCheckin ? ' · ' + esc(d.firstCheckin) : ''}</span>
-          <span class="small">${sum ? '⚠️ ' + esc(sum) : ''}${qTravelOpen(d) ? ` <span class="stchip ${trCls(d)}">${esc(t('travel'))}: ${esc(trTxt(d))}</span>` : ''}</span></div><span class="qchev">›</span></div>
+          <span class="small">${sum ? '⚠️ ' + esc(sum) : ''}${qTravelOpen(d) || /^(อนุมัติ|ไม่อนุมัติ)/.test(d.travelReason || '') ? ` <span class="stchip ${trCls(d)}">${esc(t('travel'))}: ${esc(trTxt(d))}</span>` : ''}</span></div><span class="qchev">›</span></div>
         <div class="qbody">${times ? `<div class="small muted">${times}${hrs ? ' · ' + hrs : ''}</div>` : ''}${d.travelReason ? `<div class="small">${esc(t('travel'))}: ${esc(d.travelReason)}</div>` : ''}${items}${tr}</div></div>`;
     };
     const cnt = f => days.filter(d => qIn(d, f)).length;
@@ -755,7 +761,7 @@
     U.busyUi('');
     if (ok) U.toast(bad.length ? t('bulkSome', ok, bad.length) : t('bulkDone', ok), !!bad.length);
     A.qsel = new Set(bad.map(x => x.k));
-    drawReview();
+    if (A.tab === 'lead' && $('attReview')) renderLead(); else drawReview();   // board chips follow the decisions too
   }
   // ---------------- Grape DC roster (Review → Staff): one row per HR name, link the LINE request here ----------------
   async function renderRoster(el, resync) {
