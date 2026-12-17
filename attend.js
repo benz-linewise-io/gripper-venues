@@ -33,7 +33,7 @@
       noKit: 'ไม่มีกล้อง (หัวหน้างาน)', noKitInt: 'ไม่ใช้กล้อง', intTag: 'ทีมงานภายใน',
       intQ: 'คุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intBody: 'หัวหน้างาน รันเนอร์ และทีมงานภายใน สามารถลงเวลาได้ทันทีโดยไม่ต้องเชื่อมบัญชี สำหรับ DC กรุณารอให้หัวหน้างานเชื่อมบัญชีให้ก่อน',
       intBtn: '🧑‍💼 ลงเวลาสำหรับทีมงานภายใน', intConfirm: 'ยืนยันว่าคุณเป็นทีมงาน Linewise (ไม่ใช่ DC) ใช่หรือไม่?', intSent: 'บันทึกเรียบร้อย ✓ (ไม่ส่งแจ้งเตือนในกลุ่ม)', intCode: 'รหัสทีมงาน', intCodePh: 'ใส่รหัสที่ได้รับจากหัวหน้างาน',
-      fixTitleE: 'แก้ชั่วโมงถ่าย / SD (ย้อนหลังได้)', fixHintE: 'หัวหน้าทุกคน · ตัวเลขเดิมที่ DC ส่งยังเก็บไว้ · ต้องใส่เหตุผล', fixWas: (h, sd) => `DC ส่งมา: ${h} · SD ${sd}`, fixSave: 'บันทึกการแก้ไข', fixSaved: 'แก้แล้ว · ชีตสรุปอัปเดตภายใน 1 นาที', fixNone: 'ไม่มี EOD ของ DC คนนี้ในวันนั้น', fixed: 'แก้แล้ว',
+      fixTitleE: 'แก้ชั่วโมงถ่าย / SD (ย้อนหลังได้)', fixCamHint: 'เอาติ๊กออก = กล้องที่ไม่ได้ใช้ (ลบออกจากชีต Camera hours)', fixCamNone: 'ต้องเหลืออย่างน้อย 1 กล้อง', fixHintE: 'หัวหน้าทุกคน · ตัวเลขเดิมที่ DC ส่งยังเก็บไว้ · ต้องใส่เหตุผล', fixWas: (h, sd) => `DC ส่งมา: ${h} · SD ${sd}`, fixSave: 'บันทึกการแก้ไข', fixSaved: 'แก้แล้ว · ชีตสรุปอัปเดตภายใน 1 นาที', fixNone: 'ไม่มี EOD ของ DC คนนี้ในวันนั้น', fixed: 'แก้แล้ว',
       trOvTitle: 'แก้ค่าเดินทาง (ย้อนหลังได้)', trOvHint: 'เฉพาะ Benz / Nene · ใช้ได้กับทุกวัน แม้ไม่อยู่ในคิวต้องตรวจแล้ว', trDate: 'วันที่', trLook: 'ดูสถานะ', trNow: 'ตอนนี้', trClear: 'ล้างการตัดสิน (กลับไปใช้กฎ)', trNoDay: 'ไม่มีข้อมูลของ DC คนนี้ในวันนั้น', trOvSaved: 'บันทึกแล้ว · ชีตสรุปอัปเดตภายใน 1 นาที', trByAppr: 'ตัดสินโดยหัวหน้า',
       codeTitle: 'รหัสทีมงานภายใน', codeSet: 'ตั้งรหัสแล้ว', codeNotSet: 'ยังไม่ได้ตั้งรหัส · ทีมงานภายในยังเข้าร่วมไม่ได้', codeNew: 'รหัสใหม่ (4–32 ตัว)', codeSave: 'บันทึกรหัส', codeHint: 'คนที่เข้าร่วมแล้วไม่ต้องใส่รหัสใหม่ · เปลี่ยนรหัสได้ตลอด', codeSaved: 'บันทึกรหัสแล้ว',
       againTitle: 'เช็คอินอีกครั้ง?', againBody: (v, t) => `วันนี้คุณเลิกงานที่ ${v} ไปแล้วเมื่อ ${t}`, againSame: v => `⚠️ นี่คือสถานที่เดิม (${v}) ถ้าแค่กลับมาทำต่อ ให้เช็คอินใหม่ได้ แต่ถ้ากดผิด กด "ยกเลิก"`, againNew: 'จะเช็คอินที่สถานที่ใหม่ใช่ไหม?', againGo: '📷 ใช่ เช็คอินใหม่',
@@ -41,7 +41,7 @@
       hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
       review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
       fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
-      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
+      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', closeRest: 'ปิดเรื่องอื่นของวันเดียวกันด้วย', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
       fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
@@ -73,7 +73,7 @@
       noKit: 'No camera (supervisor)', noKitInt: 'No camera', intTag: 'Internal team',
       intQ: 'Are you on the Linewise team (not a DC)?', intBody: 'Supervisors, runners and the internal team can clock in right away without linking. DCs: please wait for your supervisor to link your account first.',
       intBtn: '🧑‍💼 Clock in as internal team', intConfirm: 'Confirm you are on the Linewise team (not a DC)?', intSent: 'Saved ✓ (no group notification)', intCode: 'Team code', intCodePh: 'Enter the code from your supervisor',
-      fixTitleE: 'Fix filmed hours / SD (any day)', fixHintE: 'Any lead · the DC\'s own numbers are kept · reason required', fixWas: (h, sd) => `DC sent: ${h} · SD ${sd}`, fixSave: 'Save fix', fixSaved: 'Fixed · summary sheets update within a minute', fixNone: 'No EOD for this DC on that day', fixed: 'fixed',
+      fixTitleE: 'Fix filmed hours / SD (any day)', fixCamHint: 'Untick = camera not used (removed from Camera hours)', fixCamNone: 'Keep at least 1 camera', fixHintE: 'Any lead · the DC\'s own numbers are kept · reason required', fixWas: (h, sd) => `DC sent: ${h} · SD ${sd}`, fixSave: 'Save fix', fixSaved: 'Fixed · summary sheets update within a minute', fixNone: 'No EOD for this DC on that day', fixed: 'fixed',
       trOvTitle: 'Change travel allowance (any day)', trOvHint: 'Benz / Nene only · works on any day, even after it left the review queue', trDate: 'Date', trLook: 'Check', trNow: 'Now', trClear: 'Clear decision (back to the rules)', trNoDay: 'No record for this DC on that day', trOvSaved: 'Saved · summary sheets update within a minute', trByAppr: 'decided by a lead',
       codeTitle: 'Internal team code', codeSet: 'Code is set', codeNotSet: 'No code yet · the internal team cannot join', codeNew: 'New code (4–32 characters)', codeSave: 'Save code', codeHint: 'People who already joined don\'t need the new code · you can change it any time', codeSaved: 'Code saved',
       againTitle: 'Check in again?', againBody: (v, t) => `You already finished at ${v} today at ${t}`, againSame: v => `⚠️ This is the same venue (${v}). Fine if you went back to work there; if you tapped by mistake, cancel.`, againNew: 'Check in at a new venue?', againGo: '📷 Yes, check in',
@@ -81,7 +81,7 @@
       hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
       review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
       fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
-      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
+      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', closeRest: 'Also close the other items for the same day', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
       fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
@@ -765,8 +765,14 @@
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
       const d = days[+b.dataset.dec], one = [{ employeeId: d.employee_id, date: d.date, item: b.dataset.item, decision: b.dataset.d, k: qKey(d) }];
       if (!b.dataset.why) return runDecisions(one, '');
-      askReason(`${d.name} · ${b.textContent.trim()}`, dLabel(d.date), why => runDecisions(one, why));
+      const extra = b.dataset.item === 'travel' ? restOf([d]) : [];
+      askReason(`${d.name} · ${b.textContent.trim()}`, dLabel(d.date), (why, all) => runDecisions(all ? one.concat(extra) : one, why), extra);
     });
+  }
+  // the other open items of these days that one save can close too: early leave etc. → รับทราบ, past end time → ตัดที่เวลาเลิก
+  function restOf(days) {
+    return days.flatMap(d => d.items.filter(it => it.open !== false && (it.fix === 'ack' || it.fix === 'extra_ot'))
+      .map(it => ({ employeeId: d.employee_id, date: d.date, item: it.key, decision: it.fix === 'ack' ? 'ack' : 'keep_cap', k: qKey(d), th: it.th })));
   }
   // what the selected rows allow, as decision lists
   function bulkPlan() {
@@ -792,16 +798,19 @@
     $('qClear').onclick = () => { A.qsel.clear(); drawReview(); };
     bar.querySelectorAll('[data-bulk]').forEach(btn => btn.onclick = () => {
       const k = btn.dataset.bulk, list = P[k];
-      if (k === 'allow' || k === 'deny' || k === 'ot') askReason(t('bulkWhy', people(list), btn.textContent.replace(/\s*\(\d+\)$/, '').trim()), '', why => runDecisions(list, why));
+      const extra = k === 'allow' || k === 'deny' ? restOf(P.sel) : [];
+      if (k === 'allow' || k === 'deny' || k === 'ot') askReason(t('bulkWhy', people(list), btn.textContent.replace(/\s*\(\d+\)$/, '').trim()), '', (why, all) => runDecisions(all ? list.concat(extra) : list, why), extra);
       else runDecisions(list, '');
     });
   }
-  function askReason(title, sub, go) {
+  function askReason(title, sub, go, extra) {
+    const ex = extra && extra.length ? Object.entries(extra.reduce((a, x) => { const k = x.th + ' → ' + (x.decision === 'ack' ? t('ack') : t('keepCap')); a[k] = (a[k] || 0) + 1; return a; }, {})) : [];
     sheet(`<h3>${esc(t('decideTitle'))}</h3><div class="small muted">${esc(title)}${sub ? ' · ' + esc(sub) : ''}</div>
       <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
+      ${ex.length ? `<label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="decAll" checked><span><b>${esc(t('closeRest'))}</b><br><span class="small muted">${ex.map(([k, n]) => esc(k) + (n > 1 ? ` (${n})` : '')).join('<br>')}</span></span></label>` : ''}
       <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`, { tapOut: false });
     $('decX').onclick = closeSheet; setTimeout(() => { const i = $('decWhy'); if (i) i.focus(); }, 50);
-    $('decGo').onclick = () => { const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return; closeSheet(); go(why); };
+    $('decGo').onclick = () => { const why = $('decWhy').value.trim(), all = !!($('decAll') && $('decAll').checked); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return; closeSheet(); go(why, all); };
   }
   // Save one or many decisions with a visible "saving" overlay, then fade the finished rows out and refresh.
   async function runDecisions(list, reason) {
@@ -909,7 +918,7 @@
   // Any lead: correct filmed hours / SD on a DC's EOD (0.7.3). The DC's own numbers stay on the record.
   function drawFixEod() {
     const U = APP(), L = A.lead, el = $('attFixE'); if (!el) return;
-    const dcs = L.dcs.filter(d => !d.internal && d.linked);
+    const dcs = L.dcs.filter(d => d.linked && (!d.internal || d.sup));   // DCs + supervisors who report team cameras
     el.innerHTML = `<div class="small muted">${esc(t('fixHintE'))}</div>
       <select class="in" id="fxDc" style="margin-top:6px"><option value="">${esc(t('pickDc'))}</option>${dcs.map(d => `<option value="${esc(d.employee_id)}">${esc(d.project_id || d.employee_id)} · ${esc(d.name)}</option>`).join('')}</select>
       <label class="f" for="fxDate">${esc(t('trDate'))}</label><input class="in" type="date" id="fxDate" value="${esc(L.today)}" max="${esc(L.today)}">
@@ -922,13 +931,38 @@
       busyBtn($('fxLook'), false);
       if (!r.ok) { out.innerHTML = `<div class="badbox">${esc(U.errText(r))}</div>`; return; }
       if (!r.eods.length) { out.innerHTML = `<div class="small muted" style="margin-top:8px">${esc(t('fixNone'))}</div>`; return; }
-      out.innerHTML = r.eods.map((e, i) => `<div class="infobox" style="margin-top:8px"><b>${esc(e.venue_name || '')}</b> <span class="small muted">${esc(e.kit === 'NONE' ? t('noKit') : e.kit)}${e.fixed ? ' · ' + esc(t('fixed')) : ''}${e.mode === 'practice' ? ' · ' + esc(t('practiceTag')) : ''}</span>
+      const camRows = (e, i) => e.cams.map((c, j) => `<div class="fxcam" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <label style="display:flex;gap:6px;align-items:center;min-width:72px"><input type="checkbox" id="fx${i}c${j}" checked> <b>${esc(c.kit)}</b></label>
+          ${hmPicker('fx' + i + 'h' + j, c.filmed_hours)}<span class="small">SD</span><input class="in" id="fx${i}s${j}" inputmode="numeric" value="${esc(c.sd_cards)}" style="width:60px;min-height:40px"></div>`).join('');
+      out.innerHTML = r.eods.map((e, i) => e.cams ? `<div class="infobox" style="margin-top:8px"><b>${esc(e.venue_name || '')}</b> <span class="small muted">${esc(t('camTeam'))}${e.fixed ? ' · ' + esc(t('fixed')) : ''}</span>
+          <div class="small muted">${esc(t('fixCamHint'))}</div>${camRows(e, i)}
+          <label class="f">${esc(t('reason'))}</label><textarea class="in" id="fx${i}Why" rows="2" maxlength="300"></textarea>
+          <button class="btn primary" data-fx="${i}" style="margin-top:8px;width:100%">${esc(t('fixSave'))}</button><div class="badbox hide" id="fx${i}Err"></div></div>`
+        : `<div class="infobox" style="margin-top:8px"><b>${esc(e.venue_name || '')}</b> <span class="small muted">${esc(e.kit === 'NONE' ? t('noKit') : e.kit)}${e.fixed ? ' · ' + esc(t('fixed')) : ''}${e.mode === 'practice' ? ' · ' + esc(t('practiceTag')) : ''}</span>
           <div class="small muted">${esc(t('fixWas', fmtHM(e.original_hours), e.original_sd))}</div>
           <label class="f">${esc(t('hours'))}</label>${hmPicker('fx' + i, e.filmed_hours)}
           <label class="f">SD</label><input class="in" id="fx${i}Sd" inputmode="numeric" value="${esc(e.sd_cards)}">
           <label class="f">${esc(t('reason'))}</label><textarea class="in" id="fx${i}Why" rows="2" maxlength="300"></textarea>
           <button class="btn primary" data-fx="${i}" style="margin-top:8px;width:100%">${esc(t('fixSave'))}</button><div class="badbox hide" id="fx${i}Err"></div></div>`).join('');
       r.eods.forEach((e, i) => {
+        if (e.cams) {
+          e.cams.forEach((c, j) => { hmBind('fx' + i + 'h' + j); $('fx' + i + 'c' + j).onchange = ev => { ev.target.closest('.fxcam').style.opacity = ev.target.checked ? 1 : .45; }; });
+          out.querySelector(`[data-fx="${i}"]`).onclick = async ev => {
+            const why = $('fx' + i + 'Why').value.trim(); let bad = false;
+            const cams = e.cams.map((c, j) => { const keep = $('fx' + i + 'c' + j).checked, h = keep ? hmRead('fx' + i + 'h' + j) : 0, sd = Number($('fx' + i + 's' + j).value);
+              if (keep && (h == null || !(sd >= 0 && Number.isInteger(sd)))) { bad = true; $('fx' + i + 's' + j).classList.add('err'); }
+              return { kit: c.kit, keep, filmedHours: h, sdCards: sd }; });
+            if (why.length < 3) { $('fx' + i + 'Why').classList.add('err'); bad = true; }
+            if (!cams.some(c => c.keep)) { $('fx' + i + 'Err').textContent = t('fixCamNone'); $('fx' + i + 'Err').classList.remove('hide'); bad = true; }
+            if (bad) return;
+            busyBtn(ev.currentTarget, true);
+            const x = await U.api('attFixEod', { submissionId: U.uuid(), eodId: e.eod_id, cams, reason: why });
+            busyBtn(ev.currentTarget, false);
+            if (!x.ok) { $('fx' + i + 'Err').textContent = U.errText(x); $('fx' + i + 'Err').classList.remove('hide'); return; }
+            U.toast(t('fixSaved')); look();
+          };
+          return;
+        }
         hmBind('fx' + i);
         out.querySelector(`[data-fx="${i}"]`).onclick = async ev => {
           const hrs = hmRead('fx' + i), sd = Number($('fx' + i + 'Sd').value), why = $('fx' + i + 'Why').value.trim();

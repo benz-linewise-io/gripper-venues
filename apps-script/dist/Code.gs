@@ -436,6 +436,14 @@ Tbl.prototype.update = function (rowObj, patch) {
   return rowObj;
 };
 
+/** Delete rows (bottom first so row numbers stay valid); the cached rows are dropped. Callers hold the lock. */
+Tbl.prototype.removeRows = function (rowObjs) {
+  this._check(); this._dirty();
+  var rs = rowObjs.map(function (o) { return o._row; }).filter(function (r) { return r > 1; }).sort(function (a, b) { return b - a; });
+  for (var i = 0; i < rs.length; i++) this.sh.deleteRows(rs[i], 1);
+  this._rows = null;
+};
+
 /** Config (ADMIN/Config): JSON values. Cached 5 min. */
 function cfg_() {
   var c = CacheService.getScriptCache(), hit = c.get('cfg_v1');
@@ -640,7 +648,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.7.3';
+var APP_VERSION = '0.7.4';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2050,7 +2058,7 @@ var ATT_DEFAULTS = {
   kits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10', 'GR11', 'GR12', 'GR13', 'GR14', 'GR15', 'GR16', 'GR17', 'GR18', 'GR19', 'GR20'],
   gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, clockSkewMin: 5, offlineFlagMin: 15,
   lateAllowMin: 0, lateFlagMin: 15,   // lateAllowMin = whole minutes of grace (0 = must be on time)
-  breakAfterH: 5, breakH: 1, normalH: 8,
+  breakAfterH: 5, breakH: 1, normalH: 8, otBasis: 'filmed', otBaseMin: 300, otBlockMin: 25, otBonusMin: 5,
   maxFilmedHours: 16, maxSdCards: 30, restDays: [0],   // 0 = Sunday
   employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7,
   photoLinkPublic: true,  // check-in photo viewable by link so the LINE group post can show it
@@ -2309,8 +2317,10 @@ function attDayEods_(b) {
   var ses = {}; attTbl_('Sessions').filter(function (s) { return s.employee_id === emp; }).forEach(function (s) { ses[s.session_id] = s; });
   var eods = attTbl_('EODs').filter(function (e) { return e.employee_id === emp && wd_(e.work_date) === date; }).map(function (e) {
     var s = ses[e.session_id] || {};
+    var cams = s.kit === ATT_NO_KIT ? attTbl_('Camera hours').filter(function (c) { return c.eod_id === e.eod_id; })
+      .map(function (c) { return { kit: c.kit, filmed_hours: Number(c.filmed_hours), sd_cards: Number(c.sd_cards) }; }) : null;   // supervisor: team cameras
     return { eod_id: e.eod_id, venue_name: s.venue_name || '', kit: s.kit || '', submit_time: e.submit_time, filmed_hours: attEodHrs_(e), sd_cards: attEodSd_(e),
-      original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: e.fixed_hours !== '' && e.fixed_hours != null, mode: e.mode };
+      original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: e.fixed_hours !== '' && e.fixed_hours != null, mode: e.mode, cams: cams };
   });
   return { ok: true, eods: eods };
 }
@@ -2319,6 +2329,7 @@ function attFixEod_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
   checkSubmissionId_(b.submissionId);
   var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  if (Array.isArray(b.cams)) return attFixTeamCams_(me, b);
   var cfg = attCfg_(), hrs = numOrNull_(b.filmedHours), sd = numOrNull_(b.sdCards), reason = CORE.cleanText(b.reason, 300), errs = [];
   if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'filmedHours', code: 'range' });
   if (sd == null || sd < 0 || sd > cfg.maxSdCards || Math.floor(sd) !== sd) errs.push({ field: 'sdCards', code: 'range' });
@@ -2337,6 +2348,40 @@ function attFixEod_(b) {
     attAudit_(me.sub, 'eod.fix', 'eod', e.eod_id, before, { filmed_hours: hrs, sd_cards: sd }, reason);
     attDirty_();
     var out = { ok: true, eod: { eod_id: e.eod_id, filmed_hours: hrs, sd_cards: sd, original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: true } };
+    idemPut_(b.submissionId, me.sub, 'attFixEod', out);
+    return out;
+  });
+}
+
+/** Supervisor EOD: keep / change / remove each team camera (0.7.4). body.cams: [{ kit, keep, filmedHours, sdCards }] — a camera left out or keep:false is removed. */
+function attFixTeamCams_(me, b) {
+  var cfg = attCfg_(), reason = CORE.cleanText(b.reason, 300), errs = [], want = {};
+  if (reason.length < 3) errs.push({ field: 'reason', code: 'required' });
+  b.cams.slice(0, 40).forEach(function (c) {
+    if (!c || c.keep === false) return;
+    var h = numOrNull_(c.filmedHours), n = numOrNull_(c.sdCards), k = String(c.kit || '');
+    if (h == null || h < 0 || h > cfg.maxFilmedHours || n == null || n < 0 || n > cfg.maxSdCards || Math.floor(n) !== n) errs.push({ field: 'cam_' + k, code: 'range' });
+    else want[k] = { h: Math.round(h * 100) / 100, n: n };
+  });
+  if (!Object.keys(want).length) errs.push({ field: 'cams', code: 'none_kept' });
+  if (errs.length) throw new AppError('invalid', 'กรุณาตรวจชั่วโมง / SD / เหตุผล (ต้องเหลืออย่างน้อย 1 กล้อง)', { errors: errs });
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var E = attTbl_('EODs'), e = E.find('eod_id', String(b.eodId || '').slice(0, 60));
+    if (!e) throw new AppError('not_found', 'ไม่พบ EOD');
+    var s = attTbl_('Sessions').find('session_id', e.session_id) || {};
+    if (s.kit !== ATT_NO_KIT) throw new AppError('invalid', 'EOD นี้ไม่ใช่กล้องของทีม');
+    var C = attTbl_('Camera hours'), rows = C.filter(function (c) { return c.eod_id === e.eod_id; });
+    var before = rows.map(function (c) { return { kit: c.kit, filmed_hours: Number(c.filmed_hours), sd_cards: Number(c.sd_cards) }; });
+    var drop = rows.filter(function (c) { return !want[c.kit]; });
+    rows.forEach(function (c) { var w = want[c.kit]; if (w && (Number(c.filmed_hours) !== w.h || Number(c.sd_cards) !== w.n)) C.update(c, { filmed_hours: w.h, sd_cards: w.n }); });
+    if (drop.length) C.removeRows(drop);
+    var total = 0, sds = 0; Object.keys(want).forEach(function (k) { if (rows.some(function (c) { return c.kit === k; })) { total += want[k].h; sds += want[k].n; } });
+    E.update(e, { fixed_hours: Math.round(total * 100) / 100, fixed_sd: sds, fixed_by: me.nickname || me.display_name || me.sub, fixed_at: CORE.nowIso(), fixed_reason: reason });
+    var after = rows.filter(function (c) { return want[c.kit]; }).map(function (c) { return { kit: c.kit, filmed_hours: want[c.kit].h, sd_cards: want[c.kit].n }; });
+    attAudit_(me.sub, 'eod.fix_cams', 'eod', e.eod_id, { cams: before }, { cams: after, removed: drop.map(function (c) { return c.kit; }) }, reason);
+    attDirty_();
+    var out = { ok: true, eod: { eod_id: e.eod_id, cams: after, removed: drop.map(function (c) { return c.kit; }) } };
     idemPut_(b.submissionId, me.sub, 'attFixEod', out);
     return out;
   });
@@ -2861,10 +2906,18 @@ var ATTC = {
     if ((cfg.holidays || []).indexOf(date) >= 0) return 'holiday';
     return (cfg.restDays || [0]).indexOf(ATTC.dow(date)) >= 0 ? 'rest' : 'work';
   },
-  /** Split net hours by day type. */
-  split: function (cfg, type, net) {
-    var n = cfg.normalH || 8, a = Math.min(net, n), b = Math.max(0, net - n);
+  /** Split hours by day type. Normal = on-site net (up to normalH). OT (since 17 Dec, Benz) = filmed-hours rule (otMin) when filmed hours are
+   *  given; otBasis 'onsite' brings back the old rule (net over normalH). Work day: OT at 1.5x; Sunday / holiday: normal at 1x, OT at 3x. */
+  split: function (cfg, type, net, filmedH) {
+    var n = cfg.normalH || 8, a = Math.min(net, n);
+    var b = cfg.otBasis === 'onsite' || filmedH == null ? Math.max(0, net - n) : ATTC.otMin(cfg, filmedH) / 60;
     return type === 'work' ? { normal: a, ot15: b, ot1: 0, ot3: 0 } : { normal: 0, ot15: 0, ot1: a, ot3: b };
+  },
+  /** OT minutes from filmed hours: every minute over otBaseMin (300 = 5 h), plus otBonusMin (5) for each FULL otBlockMin (25) over. */
+  otMin: function (cfg, filmedH) {
+    var base = cfg.otBaseMin == null ? 300 : Number(cfg.otBaseMin), blk = Number(cfg.otBlockMin) || 25, bonus = cfg.otBonusMin == null ? 5 : Number(cfg.otBonusMin);
+    var over = Math.max(0, Math.round(Number(filmedH || 0) * 60) - base);
+    return over + Math.floor(over / blk) * bonus;
   },
   r2: function (x) { return Math.round(x * 100) / 100; },
   /**
@@ -2946,7 +2999,9 @@ var ATTC = {
       out.countedEnd = ATTC.hm(countedEnd);
       var span = Math.max(0, (countedEnd - countedStart) / 3600e3);
       var brk = span > (cfg.breakAfterH == null ? 5 : cfg.breakAfterH) ? (cfg.breakH == null ? 1 : cfg.breakH) : 0;
-      var net = Math.max(0, span - brk), sp = ATTC.split(cfg, inp.type, net);
+      var filmed = S.reduce(function (a, s) { return a + (Number(s.eod.hrs) || 0); }, 0);
+      var net = Math.max(0, span - brk), sp = ATTC.split(cfg, inp.type, net, S.every(function (s) { return s.eod.hrs != null; }) ? filmed : null);
+      out.filmed = filmed;
       out.span = span; out.brk = brk; out.net = net; out.normal = sp.normal; out.ot15 = sp.ot15; out.ot1 = sp.ot1; out.ot3 = sp.ot3;
     }
     // ---- travel (first venue)
@@ -2970,7 +3025,7 @@ var ATTC = {
     // de-duplicate (gps_poor + gps_none on the same session)
     var seen = {}; out.items = out.items.filter(function (it) { if (seen[it.key]) return false; seen[it.key] = 1; return true; });
     out.openCount = out.items.filter(function (it) { return it.open; }).length;
-    ['span', 'brk', 'net', 'normal', 'ot15', 'ot1', 'ot3'].forEach(function (k) { out[k] = ATTC.r2(out[k]); });
+    ['span', 'brk', 'net', 'normal', 'ot15', 'ot1', 'ot3', 'filmed'].forEach(function (k) { if (out[k] != null) out[k] = ATTC.r2(out[k]); });
     return out;
   }
 };
@@ -3017,7 +3072,7 @@ function attCalcAll_(opt) {
       id: s.session_id, venue: s.venue_name, start: ATT.normTime(s.venue_start) || sc.start,
       end: ATT.normTime(s.venue_end) || sc.end, otEnd: ATT.normTime(s.venue_ot_end) || sc.ot,
       checkinMs: ATT.parseTime(s.photo_time), flags: String(s.flags || '').split(',').filter(Boolean), manual: !!s.entered_by,
-      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean) } : null
+      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e) } : null
     });
   });
   var leave = {}; attTbl_('Leave').all().forEach(function (l) { if (l.employee_id && l.date) leave[l.employee_id + '|' + wd_(l.date)] = l.type || 'leave'; });

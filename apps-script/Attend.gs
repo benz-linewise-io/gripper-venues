@@ -42,7 +42,7 @@ var ATT_DEFAULTS = {
   kits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10', 'GR11', 'GR12', 'GR13', 'GR14', 'GR15', 'GR16', 'GR17', 'GR18', 'GR19', 'GR20'],
   gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, clockSkewMin: 5, offlineFlagMin: 15,
   lateAllowMin: 0, lateFlagMin: 15,   // lateAllowMin = whole minutes of grace (0 = must be on time)
-  breakAfterH: 5, breakH: 1, normalH: 8,
+  breakAfterH: 5, breakH: 1, normalH: 8, otBasis: 'filmed', otBaseMin: 300, otBlockMin: 25, otBonusMin: 5,
   maxFilmedHours: 16, maxSdCards: 30, restDays: [0],   // 0 = Sunday
   employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7,
   photoLinkPublic: true,  // check-in photo viewable by link so the LINE group post can show it
@@ -301,8 +301,10 @@ function attDayEods_(b) {
   var ses = {}; attTbl_('Sessions').filter(function (s) { return s.employee_id === emp; }).forEach(function (s) { ses[s.session_id] = s; });
   var eods = attTbl_('EODs').filter(function (e) { return e.employee_id === emp && wd_(e.work_date) === date; }).map(function (e) {
     var s = ses[e.session_id] || {};
+    var cams = s.kit === ATT_NO_KIT ? attTbl_('Camera hours').filter(function (c) { return c.eod_id === e.eod_id; })
+      .map(function (c) { return { kit: c.kit, filmed_hours: Number(c.filmed_hours), sd_cards: Number(c.sd_cards) }; }) : null;   // supervisor: team cameras
     return { eod_id: e.eod_id, venue_name: s.venue_name || '', kit: s.kit || '', submit_time: e.submit_time, filmed_hours: attEodHrs_(e), sd_cards: attEodSd_(e),
-      original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: e.fixed_hours !== '' && e.fixed_hours != null, mode: e.mode };
+      original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: e.fixed_hours !== '' && e.fixed_hours != null, mode: e.mode, cams: cams };
   });
   return { ok: true, eods: eods };
 }
@@ -311,6 +313,7 @@ function attFixEod_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
   checkSubmissionId_(b.submissionId);
   var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  if (Array.isArray(b.cams)) return attFixTeamCams_(me, b);
   var cfg = attCfg_(), hrs = numOrNull_(b.filmedHours), sd = numOrNull_(b.sdCards), reason = CORE.cleanText(b.reason, 300), errs = [];
   if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'filmedHours', code: 'range' });
   if (sd == null || sd < 0 || sd > cfg.maxSdCards || Math.floor(sd) !== sd) errs.push({ field: 'sdCards', code: 'range' });
@@ -329,6 +332,40 @@ function attFixEod_(b) {
     attAudit_(me.sub, 'eod.fix', 'eod', e.eod_id, before, { filmed_hours: hrs, sd_cards: sd }, reason);
     attDirty_();
     var out = { ok: true, eod: { eod_id: e.eod_id, filmed_hours: hrs, sd_cards: sd, original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: true } };
+    idemPut_(b.submissionId, me.sub, 'attFixEod', out);
+    return out;
+  });
+}
+
+/** Supervisor EOD: keep / change / remove each team camera (0.7.4). body.cams: [{ kit, keep, filmedHours, sdCards }] — a camera left out or keep:false is removed. */
+function attFixTeamCams_(me, b) {
+  var cfg = attCfg_(), reason = CORE.cleanText(b.reason, 300), errs = [], want = {};
+  if (reason.length < 3) errs.push({ field: 'reason', code: 'required' });
+  b.cams.slice(0, 40).forEach(function (c) {
+    if (!c || c.keep === false) return;
+    var h = numOrNull_(c.filmedHours), n = numOrNull_(c.sdCards), k = String(c.kit || '');
+    if (h == null || h < 0 || h > cfg.maxFilmedHours || n == null || n < 0 || n > cfg.maxSdCards || Math.floor(n) !== n) errs.push({ field: 'cam_' + k, code: 'range' });
+    else want[k] = { h: Math.round(h * 100) / 100, n: n };
+  });
+  if (!Object.keys(want).length) errs.push({ field: 'cams', code: 'none_kept' });
+  if (errs.length) throw new AppError('invalid', 'กรุณาตรวจชั่วโมง / SD / เหตุผล (ต้องเหลืออย่างน้อย 1 กล้อง)', { errors: errs });
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var E = attTbl_('EODs'), e = E.find('eod_id', String(b.eodId || '').slice(0, 60));
+    if (!e) throw new AppError('not_found', 'ไม่พบ EOD');
+    var s = attTbl_('Sessions').find('session_id', e.session_id) || {};
+    if (s.kit !== ATT_NO_KIT) throw new AppError('invalid', 'EOD นี้ไม่ใช่กล้องของทีม');
+    var C = attTbl_('Camera hours'), rows = C.filter(function (c) { return c.eod_id === e.eod_id; });
+    var before = rows.map(function (c) { return { kit: c.kit, filmed_hours: Number(c.filmed_hours), sd_cards: Number(c.sd_cards) }; });
+    var drop = rows.filter(function (c) { return !want[c.kit]; });
+    rows.forEach(function (c) { var w = want[c.kit]; if (w && (Number(c.filmed_hours) !== w.h || Number(c.sd_cards) !== w.n)) C.update(c, { filmed_hours: w.h, sd_cards: w.n }); });
+    if (drop.length) C.removeRows(drop);
+    var total = 0, sds = 0; Object.keys(want).forEach(function (k) { if (rows.some(function (c) { return c.kit === k; })) { total += want[k].h; sds += want[k].n; } });
+    E.update(e, { fixed_hours: Math.round(total * 100) / 100, fixed_sd: sds, fixed_by: me.nickname || me.display_name || me.sub, fixed_at: CORE.nowIso(), fixed_reason: reason });
+    var after = rows.filter(function (c) { return want[c.kit]; }).map(function (c) { return { kit: c.kit, filmed_hours: want[c.kit].h, sd_cards: want[c.kit].n }; });
+    attAudit_(me.sub, 'eod.fix_cams', 'eod', e.eod_id, { cams: before }, { cams: after, removed: drop.map(function (c) { return c.kit; }) }, reason);
+    attDirty_();
+    var out = { ok: true, eod: { eod_id: e.eod_id, cams: after, removed: drop.map(function (c) { return c.kit; }) } };
     idemPut_(b.submissionId, me.sub, 'attFixEod', out);
     return out;
   });

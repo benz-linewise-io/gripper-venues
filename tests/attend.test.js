@@ -665,4 +665,49 @@ t('lead fixes EOD hours / SD (any lead, reason, audited, original kept, Camera h
   assert.strictEqual(call({ action: 'attDayInfo', idToken: ADMIN, employeeId: 'VN-TH-091', date }).decided, '');
 });
 
+t('lead fixes a supervisor\'s team cameras: change, untick = remove, audited', () => {
+  const S = new ctx.Tbl('ATT', 'Sessions'), E = new ctx.Tbl('ATT', 'EODs'), C = new ctx.Tbl('ATT', 'Camera hours');
+  S.insert({ session_id: 'sup-fx', employee_id: 'VN-TH-020', work_date: '2026-12-19', mode: 'official', venue_id: 'SKN-01', venue_name: 'x', kit: 'NONE', photo_time: '2026-12-19T08:00:00.000+07:00', status: 'closed', policy_json: '{}' });
+  E.insert({ eod_id: 'eod-fx', session_id: 'sup-fx', employee_id: 'VN-TH-020', work_date: '2026-12-19', mode: 'official', filmed_hours: 43.3, sd_cards: 10, kit_condition: 'ok' });
+  ['GR01', 'GR02', 'GR03'].forEach(k => C.insert({ eod_id: 'eod-fx', session_id: 'sup-fx', work_date: '2026-12-19', mode: 'official', employee_id: 'VN-TH-020', kit: k, filmed_hours: 4.33, sd_cards: 1, kit_condition: 'ok' }));
+  ctx.tblReset_(true);
+  const l = call({ action: 'attDayEods', idToken: LEAD, employeeId: 'VN-TH-020', date: '2026-12-19' });
+  assert.ok(l.ok && l.eods[0].cams.length === 3, JSON.stringify(l));
+  assert.strictEqual(call({ action: 'attFixEod', idToken: LEAD, submissionId: uuid(), eodId: 'eod-fx', reason: 'กดผิด', cams: [{ kit: 'GR01', keep: false }, { kit: 'GR02', keep: false }, { kit: 'GR03', keep: false }] }).code, 'invalid', 'at least one camera');
+  const r = call({ action: 'attFixEod', idToken: LEAD, submissionId: uuid(), eodId: 'eod-fx', reason: 'GR03 ไม่ได้ใช้', cams: [{ kit: 'GR01', keep: true, filmedHours: 5, sdCards: 2 }, { kit: 'GR02', keep: true, filmedHours: 4.33, sdCards: 1 }, { kit: 'GR03', keep: false }] });
+  assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(JSON.stringify(r.eod.removed), '["GR03"]');
+  ctx.tblReset_(true);
+  const rows = new ctx.Tbl('ATT', 'Camera hours').all().filter(c => c.eod_id === 'eod-fx');
+  assert.strictEqual(JSON.stringify(rows.map(c => c.kit + ':' + c.filmed_hours).sort()), '["GR01:5","GR02:4.33"]');
+  const e = new ctx.Tbl('ATT', 'EODs').find('eod_id', 'eod-fx');
+  assert.strictEqual(Number(e.filmed_hours), 43.3, 'supervisor\'s own report kept'); assert.strictEqual(Number(e.fixed_hours), 9.33); assert.strictEqual(Number(e.fixed_sd), 3);
+  assert.ok(new ctx.Tbl('ATT', 'Audit').all().some(a => a.action === 'eod.fix_cams'));
+  assert.ok(new ctx.Tbl('ATT', 'Camera hours').all().some(c => c.eod_id !== 'eod-fx'), 'other rows untouched');
+});
+
+t('OT from filmed hours (17 Dec rule): minutes over 5 h + 5 min per full 25 min; corrected hours count', () => {
+  const C = ctx.ATTC, cfg = { normalH: 8, lateAllowMin: 0, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: [], restDays: [0] };
+  assert.strictEqual(C.otMin(cfg, 5), 0); assert.strictEqual(C.otMin(cfg, 4), 0);
+  assert.strictEqual(C.otMin(cfg, 5 + 20 / 60), 20, '20 over: no full block');
+  assert.strictEqual(C.otMin(cfg, 5 + 25 / 60), 30, '25 over: +5');
+  assert.strictEqual(C.otMin(cfg, 5 + 50 / 60), 60, '50 over: +10');
+  assert.strictEqual(C.otMin(cfg, 6.25), 90, '75 over: +15');
+  const ms = (d, hm) => Date.parse(d + 'T' + hm + ':00+07:00');
+  const sess = (d, hrs, endHm) => ({ id: 's1', venue: 'A', start: '09:00', end: '18:00', otEnd: '20:00', checkinMs: ms(d, '08:55'), flags: [], manual: false, eod: { ms: ms(d, endHm), flags: [], hrs } });
+  const day = (d, sessions) => C.day(cfg, { date: d, type: C.dayType(cfg, d), leave: false, closed: true, sessions, decisions: { acks: {} } });
+  // Fri: 09:00–19:00 on site (net 9), filmed 5 h 50 → normal 8, OT1.5 = 1 h (not net-8)
+  let r = day('2026-12-18', [sess('2026-12-18', 5 + 50 / 60, '19:00')]);
+  assert.strictEqual(r.normal, 8); assert.strictEqual(r.ot15, 1); assert.strictEqual(r.filmed, 5.83);
+  // long on site but filmed 4 h → no OT
+  r = day('2026-12-18', [sess('2026-12-18', 4, '19:00')]); assert.strictEqual(r.ot15, 0);
+  // two venues: filmed adds up (3 + 3 = 6 h → 60 over + 10 = 70 min)
+  const b = Object.assign(sess('2026-12-18', 3, '19:00'), { id: 's2', checkinMs: ms('2026-12-18', '13:00') });
+  r = day('2026-12-18', [Object.assign(sess('2026-12-18', 3, '12:30')), b]); assert.strictEqual(r.ot15, 1.17);
+  // Sunday: normal at 1x, OT at 3x
+  r = day('2026-12-20', [sess('2026-12-20', 5 + 50 / 60, '19:00')]); assert.strictEqual(r.ot1, 8); assert.strictEqual(r.ot3, 1); assert.strictEqual(r.ot15, 0);
+  // otBasis 'onsite' = old rule
+  r = C.day(Object.assign({}, cfg, { otBasis: 'onsite' }), { date: '2026-12-18', type: 'work', leave: false, closed: true, sessions: [sess('2026-12-18', 5 + 50 / 60, '19:00')], decisions: { acks: {} } });
+  assert.strictEqual(r.ot15, 1);
+});
+
 console.log('\n' + n + ' attendance tests passed');
