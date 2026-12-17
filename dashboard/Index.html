@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --tx: #1f2328; --mut: #6b7280; --bd: #e5e7eb; --bg: #f7f7f5; --card: #fff; --a: #2f6fdf; --bkk: #3b82f6; --skn: #f59e0b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", Roboto, sans-serif; color: var(--tx); background: var(--bg); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 40px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 26px; margin: 0; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: none; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--mut); }
+  .seg button.on { background: #eef2f7; color: var(--tx); font-weight: 600; }
+  select, .btn { border: 1px solid var(--bd); border-radius: 8px; background: #fff; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  label.chk { font-size: 13px; color: var(--mut); display: inline-flex; gap: 5px; align-items: center; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--bd); margin: 18px 0 14px; }
+  .tabs button { border: 0; background: none; padding: 9px 2px; font: inherit; font-size: 14px; cursor: pointer; color: var(--mut); border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--tx); font-weight: 600; border-color: var(--tx); }
+  .lead { font-size: 15px; margin: 0 0 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi, .card { background: var(--card); border: 1px solid var(--bd); border-radius: 10px; }
+  .kpi { padding: 14px 16px; } .kpi .l { color: var(--mut); font-size: 12.5px; } .kpi .v { font-family: Georgia, serif; font-size: 26px; margin: 4px 0 2px; } .kpi .s { color: var(--mut); font-size: 12px; }
+  .card { padding: 16px; margin-top: 16px; } .card h2 { font-size: 16px; margin: 0 0 4px; } .card .sub { color: var(--mut); font-size: 12.5px; margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #f0f1f3; vertical-align: top; font-size: 13px; }
+  th { color: var(--mut); font-weight: 600; font-size: 12.5px; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #f8fafc; } tr.sel td { background: #eef4ff; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .gridwrap { overflow-x: auto; } .grid td, .grid th { border: 0; padding: 2px; text-align: center; min-width: 64px; }
+  .grid th.c, .grid td.c { text-align: left; font-weight: 600; min-width: 64px; position: sticky; left: 0; background: #fff; z-index: 1; }
+  .cell { border-radius: 6px; padding: 5px 2px 3px; } .cell b { display: block; font-size: 14px; } .cell i { display: block; font-style: normal; font-size: 10.5px; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; margin: 0 auto; }
+  .empty { color: #c4c7cc; } .tot { font-weight: 700; }
+  .bar { height: 8px; background: var(--a); border-radius: 4px; display: inline-block; vertical-align: middle; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--mut); margin-top: 6px; }
+  .muted { color: var(--mut); } .loading { text-align: center; color: var(--mut); padding: 60px 0; }
+  .spin { width: 34px; height: 34px; margin: 0 auto 10px; border: 4px solid #e5e7eb; border-top-color: var(--a); border-radius: 50%; animation: s .9s linear infinite; } @keyframes s { to { transform: rotate(360deg); } }
+  .bad { color: #b42318; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Project Grape footage</h1>
+    <div class="ctl">
+      <div class="seg" id="orgSeg"></div>
+      <select id="period">
+        <option value="all">All reports</option>
+        <option value="pay">This pay period (16th → 15th)</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="prac"> Include practice</label>
+      <button class="btn" id="refresh">Refresh</button>
+    </div>
+  </header>
+  <div class="tabs"><button class="on" data-tab="cams">Cameras &amp; operators</button><button data-tab="sites">Sites &amp; tasks</button></div>
+  <div id="body"><div class="loading"><div class="spin"></div>Loading footage reports…</div></div>
+  <div class="muted" style="font-size:12px;margin-top:18px" id="foot"></div>
+</div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const f1 = h => (Math.round(h * 10) / 10).toFixed(1);
+  const S = { org: '', period: 'all', prac: false, tab: 'cams', D: null };
+  const COLORS = ['var(--bkk)', 'var(--skn)', '#10b981', '#8b5cf6'];
+  const dLabel = (iso, long) => { const d = new Date(iso + 'T12:00:00+07:00'); return d.toLocaleDateString('en-GB', long ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' }); };
+  const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const payStart = iso => { const [y, m, d] = iso.split('-').map(Number); const s = d >= 16 ? new Date(Date.UTC(y, m - 1, 16)) : new Date(Date.UTC(y, m - 2, 16)); return s.toISOString().slice(0, 10); };
+  const uniq = a => [...new Set(a)];
+  const sum = (a, f) => a.reduce((x, r) => x + f(r), 0);
+
+  function load() {
+    $('body').innerHTML = '<div class="loading"><div class="spin"></div>Loading footage reports…</div>';
+    const done = txt => { S.D = typeof txt === 'string' ? JSON.parse(txt) : txt; draw(); };
+    const fail = e => { $('body').innerHTML = `<div class="card bad">Could not load: ${esc(e && e.message || e)}</div>`; };
+    google.script.run.withSuccessHandler(done).withFailureHandler(fail).getData();
+  }
+  function rowsNow() {
+    const D = S.D; let r = D.rows.filter(x => S.prac || x.mode !== 'practice');
+    if (S.org) r = r.filter(x => x.org === S.org);
+    if (S.period === 'pay') { const a = payStart(D.today); r = r.filter(x => x.d >= a); }
+    else if (S.period !== 'all') { const a = addDays(D.today, -(+S.period - 1)); r = r.filter(x => x.d >= a); }
+    return r;
+  }
+  function draw() {
+    const D = S.D;
+    $('orgSeg').innerHTML = [['', 'All'], ...D.orgs.map(o => [o.name, o.name])].map(([k, l]) => `<button class="${S.org === k ? 'on' : ''}" data-org="${esc(k)}">${esc(l)}</button>`).join('');
+    $('orgSeg').querySelectorAll('button').forEach(b => b.onclick = () => { S.org = b.dataset.org; draw(); });
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+    const R = rowsNow();
+    $('body').innerHTML = S.tab === 'cams' ? camsTab(R) : sitesTab(R);
+    document.querySelectorAll('[data-orgrow]').forEach(tr => tr.onclick = () => { S.org = S.org === tr.dataset.orgrow ? '' : tr.dataset.orgrow; draw(); });
+    document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft = g.scrollWidth; });   // latest days first in view on phones
+    $('foot').textContent = `Self-reported filmed hours from the LINE app EOD (one row per camera per report). Updated ${new Date(D.generatedAt).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' })}.`;
+  }
+  function camsTab(R) {
+    const D = S.D, orgs = D.orgs.filter(o => !S.org || o.name === S.org);
+    if (!R.length) return `<p class="lead">No footage reports ${S.prac ? '' : '(official days) '}for this filter yet.</p>` + orgTable(R, orgs);
+    const days = uniq(R.map(r => r.d)).sort(), last = days[days.length - 1], lastR = R.filter(r => r.d === last);
+    const camDays = uniq(R.map(r => r.d + '|' + r.org + '|' + r.kit)).length, owned = uniq(orgs.flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(R.map(r => r.org + '|' + r.kit))).length;
+    const usedAll = uniq(R.map(r => r.org + '|' + r.kit)).length, lastCams = uniq(lastR.map(r => r.org + '|' + r.kit)).length;
+    let h = `<p class="lead">Latest report day, ${esc(dLabel(last, true))}: <b>${f1(sum(lastR, r => r.h))} hours</b> of footage from ${lastCams} camera${lastCams === 1 ? '' : 's'}.</p>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Footage hours, ${S.period === 'all' ? 'all reports' : 'this filter'}</div><div class="v">${f1(sum(R, r => r.h))} h</div><div class="s">${camDays} camera-days · ${days.length} day${days.length === 1 ? '' : 's'}</div></div>
+        <div class="kpi"><div class="l">Latest report day</div><div class="v">${f1(sum(lastR, r => r.h))} h</div><div class="s">${esc(dLabel(last, true))}</div></div>
+        <div class="kpi"><div class="l">Cameras filming, latest day</div><div class="v">${lastCams}</div><div class="s">of ${owned || usedAll} cameras · ${usedAll} used so far</div></div>
+        <div class="kpi"><div class="l">Average per camera-day</div><div class="v">${f1(sum(R, r => r.h) / camDays)} h</div><div class="s">hours of footage</div></div>
+      </div>`;
+    h += orgTable(R, orgs) + grid(R, orgs, days) + chart(R, days);
+    return h;
+  }
+  function range(kits) {
+    if (!kits.length) return '—';
+    const n = k => +String(k).replace(/\D/g, ''), s = kits.slice().sort((a, b) => n(a) - n(b)), out = []; let a = s[0], p = s[0];
+    for (let i = 1; i <= s.length; i++) { const k = s[i]; if (k && n(k) === n(p) + 1) { p = k; continue; } out.push(a === p ? a : a + ' – ' + p); a = p = k; }
+    return out.join(', ');
+  }
+  function orgTable(R, orgs) {
+    const rows = S.D.orgs.map((o, i) => {
+      const r = R.filter(x => x.org === o.name), last = uniq(r.map(x => x.d)).sort().pop();
+      const rep = last ? uniq(r.filter(x => x.d === last).map(x => x.kit)).length : 0, own = uniq(o.kits.concat(r.map(x => x.kit))).length;
+      return `<tr class="click ${S.org === o.name ? 'sel' : ''}" data-orgrow="${esc(o.name)}"><td><span class="dot" style="background:${COLORS[i % 4]}"></span><b>${esc(o.name)}</b></td><td>${esc(range(uniq(o.kits.concat(r.map(x => x.kit)))))}</td>
+        <td class="n">${f1(sum(r, x => x.h))}</td><td class="n">${rep} of ${own}</td><td>${last ? esc(dLabel(last)) : '<span class="muted">No reports yet</span>'}</td>
+        <td class="hide-sm">${esc(uniq(r.map(x => x.who)).join(', ')) || '—'}</td></tr>`;
+    }).join('');
+    return `<div class="card"><h2>Organizations</h2><p class="sub">BKK = Bangkok DCs (their own camera) · Samut Sakhon = team cameras reported by the field supervisor. Click a row to show only that organization; click again for all.</p>
+      <table><tr><th>Organization</th><th>Cameras</th><th class="n">Hours</th><th class="n">Reporting, last day</th><th>Last report</th><th class="hide-sm">Reported by</th></tr>${rows}</table></div>`;
+  }
+  function grid(R, orgs, daysAll) {
+    const days = daysAll.slice(-21);
+    const kits = uniq(orgs.flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(R.map(r => r.org + '|' + r.kit)));
+    const n = k => +String(k.split('|')[1]).replace(/\D/g, '');
+    kits.sort((a, b) => a.split('|')[0] === b.split('|')[0] ? n(a) - n(b) : S.D.orgs.findIndex(o => o.name === a.split('|')[0]) - S.D.orgs.findIndex(o => o.name === b.split('|')[0]));
+    const at = {}; R.forEach(r => { const k = r.org + '|' + r.kit + '|' + r.d; const c = at[k] = at[k] || { h: 0, who: [] }; c.h += r.h; c.who.push(r.who); });
+    const max = Math.max(1, ...Object.values(at).map(c => c.h));
+    const shade = h => { const t = Math.min(1, h / max); return `rgba(59,130,246,${(0.14 + 0.5 * t).toFixed(2)})`; };
+    const body = kits.map(k => {
+      const tot = sum(R.filter(r => r.org + '|' + r.kit === k), r => r.h);
+      return `<tr><td class="c">${esc(k.split('|')[1])}${S.org ? '' : `<div class="muted" style="font-size:10.5px;font-weight:400">${esc(k.split('|')[0])}</div>`}</td>${days.map(d => { const c = at[k + '|' + d]; return c ? `<td><div class="cell" style="background:${shade(c.h)}"><b>${f1(c.h)}</b><i>${esc(uniq(c.who).join(', '))}</i></div></td>` : '<td class="empty">·</td>'; }).join('')}<td class="tot n">${f1(tot)}</td></tr>`;
+    }).join('');
+    const foot = `<tr><td class="c">All</td>${days.map(d => `<td class="tot">${f1(sum(R.filter(r => r.d === d), r => r.h))}</td>`).join('')}<td class="tot n">${f1(sum(R, r => r.h))}</td></tr>`;
+    return `<div class="card"><h2>Hours per camera per day</h2><p class="sub">Filmed hours from each day's EOD; small text = who reported it. Darker = more hours.${daysAll.length > 21 ? ' Showing the last 21 report days.' : ''}</p>
+      <div class="gridwrap"><table class="grid"><tr><th class="c">Camera</th>${days.map(d => `<th>${esc(dLabel(d))}</th>`).join('')}<th class="n">Total</th></tr>${body}${foot}</table></div></div>`;
+  }
+  function chart(R, days) {
+    const orgs = S.D.orgs.filter(o => !S.org || o.name === S.org), W = Math.max(320, days.length * 30, ($('body').clientWidth || 800) - 36), H = 190, pad = 28;
+    const tot = d => sum(R.filter(r => r.d === d), r => r.h), max = Math.max(1, ...days.map(tot)), bw = Math.min(46, Math.max(8, (W - pad) / days.length - 8));
+    const nice = Math.ceil(max / 10) * 10 || 10, y = v => H - 20 - (v / nice) * (H - 40);
+    let g = `<line x1="${pad}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#e5e7eb"/>`;
+    [0.5, 1].forEach(t => { g += `<line x1="${pad}" x2="${W}" y1="${y(nice * t)}" y2="${y(nice * t)}" stroke="#f0f1f3"/><text x="${pad - 4}" y="${y(nice * t) + 4}" font-size="10" text-anchor="end" fill="#9ca3af">${nice * t}</text>`; });
+    days.forEach((d, i) => {
+      let base = 0; const step = (W - pad) / days.length, x = pad + 4 + i * step + (step - 8 - bw) / 2;
+      orgs.forEach(o => { const v = sum(R.filter(r => r.d === d && r.org === o.name), r => r.h); if (!v) return; const ci = S.D.orgs.indexOf(o);
+        g += `<rect x="${x}" y="${y(base + v)}" width="${bw}" height="${y(base) - y(base + v)}" fill="${COLORS[ci % 4]}" rx="2"><title>${esc(dLabel(d))} · ${esc(o.name)}: ${f1(v)} h</title></rect>`; base += v; });
+      if (days.length <= 31 && (days.length < 15 || i % 2 === 0)) g += `<text x="${x + bw / 2}" y="${H - 5}" font-size="10" text-anchor="middle" fill="#6b7280">${esc(dLabel(d))}</text>`;
+    });
+    return `<div class="card"><h2>Daily footage by organization</h2><p class="sub">Hours per report day, stacked by organization.</p>
+      <div class="gridwrap"><svg width="${W}" height="${H}" role="img" aria-label="Daily footage hours">${g}</svg></div>
+      <div class="legend">${orgs.map(o => `<span><span class="dot" style="background:${COLORS[S.D.orgs.indexOf(o) % 4]}"></span>${esc(o.name)}</span>`).join('')}</div></div>`;
+  }
+  function sitesTab(R) {
+    if (!R.length) return '<p class="lead">No footage reports for this filter yet.</p>';
+    const vk = uniq(R.map(r => r.vid + '|' + r.venue));
+    const vrows = vk.map(k => { const r = R.filter(x => x.vid + '|' + x.venue === k); return { k, vid: k.split('|')[0], name: k.split('|').slice(1).join('|'), org: uniq(r.map(x => x.org)).join(', '), days: uniq(r.map(x => x.d)).length, cams: uniq(r.map(x => x.kit)).length, h: sum(r, x => x.h), last: uniq(r.map(x => x.d)).sort().pop() }; }).sort((a, b) => b.h - a.h);
+    const vmax = Math.max(...vrows.map(v => v.h));
+    // tasks: an EOD can list several tasks, so its hours count toward each (overlap)
+    const seen = {}, tk = {};
+    R.forEach(r => (r.tasks.length ? r.tasks : ['(no task picked)']).forEach(t => { const o = tk[t] = tk[t] || { h: 0, eods: new Set(), venues: new Set() }; o.h += r.h; o.eods.add(r.d + r.emp + r.venue); o.venues.add(r.venue); }));
+    const trows = Object.keys(tk).map(t => ({ t, h: tk[t].h, n: tk[t].eods.size, v: tk[t].venues.size })).sort((a, b) => b.h - a.h), tmax = Math.max(...trows.map(x => x.h));
+    return `<div class="card"><h2>Sites</h2><p class="sub">Filmed hours per venue.</p><table><tr><th>Venue</th><th class="hide-sm">Organization</th><th class="n">Days</th><th class="n">Cameras</th><th class="n">Hours</th><th class="hide-sm"></th><th>Last</th></tr>
+      ${vrows.map(v => `<tr><td><b>${esc(v.vid)}</b> ${esc(v.name)}</td><td class="hide-sm">${esc(v.org)}</td><td class="n">${v.days}</td><td class="n">${v.cams}</td><td class="n">${f1(v.h)}</td><td class="hide-sm" style="width:28%"><span class="bar" style="width:${(100 * v.h / vmax).toFixed(0)}%"></span></td><td>${esc(dLabel(v.last))}</td></tr>`).join('')}</table></div>
+      <div class="card"><h2>Tasks</h2><p class="sub">Tasks picked in the EOD. A report can list several tasks, so its hours count toward each of them.</p><table><tr><th>Task</th><th class="n">Reports</th><th class="n">Venues</th><th class="n">Hours</th><th class="hide-sm"></th></tr>
+      ${trows.map(x => `<tr><td>${esc(x.t)}</td><td class="n">${x.n}</td><td class="n">${x.v}</td><td class="n">${f1(x.h)}</td><td class="hide-sm" style="width:30%"><span class="bar" style="width:${(100 * x.h / tmax).toFixed(0)}%;background:#10b981"></span></td></tr>`).join('')}</table></div>`;
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
+  $('period').onchange = e => { S.period = e.target.value; draw(); };
+  $('prac').onchange = e => { S.prac = e.target.checked; draw(); };
+  $('refresh').onclick = load;
+  load();
+})();
+</script>
+</body>
+</html>

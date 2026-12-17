@@ -1,0 +1,126 @@
+/**
+ * Project Grape footage dashboard + daily Slack summary.
+ * Standalone Apps Script web app (Execute as: me · Access: anyone in linewise.io).
+ * Reads the Grape Attendance sheet (filled by the Gripper Venues LINE app). Never writes to it.
+ *
+ * Setup (once): Project settings → Script properties → SLACK_WEBHOOK_URL = <incoming webhook of the Project Grape channel>
+ *               then run setupDailyTrigger() once from the editor (posts every day 22:30 Bangkok).
+ */
+var ATT_ID = '1MbdLTk3g8yH-JqUxGEDA9gFGHElKFYXzk1VZrPwzjRU';
+var TZ = 'Asia/Bangkok';
+var DEF = { kits: ['GR01','GR02','GR03','GR04','GR05','GR06','GR07','GR08','GR09','GR10','GR11','GR12','GR13','GR14','GR15','GR16','GR17','GR18','GR19','GR20'], supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'], supOrg: 'Samut Sakhon', dcOrg: 'BKK' };
+
+function doGet() {
+  return HtmlService.createTemplateFromFile('Index').evaluate()
+    .setTitle('Project Grape footage').addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/** Sheet tab → array of objects keyed by header. Missing tab → []. */
+function tab_(book, name) {
+  var sh = book.getSheetByName(name); if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getDataRange().getValues(), h = v[0].map(String);
+  return v.slice(1).map(function (r) { var o = {}; h.forEach(function (k, i) { o[k] = r[i]; }); return o; });
+}
+function day_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  return String(v || '').slice(0, 10);
+}
+function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+
+/** Raw tables → footage rows (one per camera per EOD). Pure: also used by tests/dashboard.test.js. */
+function buildData_(T, today) {
+  var cfg = JSON.parse(JSON.stringify(DEF));
+  (T.Settings || []).forEach(function (r) { if (!r.key) return; try { cfg[r.key] = JSON.parse(r.value); } catch (e) { cfg[r.key] = r.value; } });
+  var dcs = {}; (T.DCs || []).forEach(function (d) { dcs[d.employee_id] = d; });
+  var isSup = function (d) { return String(d && d.project_id || '').toUpperCase() === 'SUP'; };
+  var isTest = function (id) { var d = dcs[id]; return /^TEST/i.test(id) || (d && String(d.project_id || '').toUpperCase() === 'TEST'); };
+  var name = function (id) { var d = dcs[id] || {}; return String(d.nickname || d.name_th || d.name_en || id); };
+  var sess = {}; (T.Sessions || []).forEach(function (s) { sess[s.session_id] = s; });
+  var cams = {}; (T['Camera hours'] || []).forEach(function (c) { (cams[c.eod_id] = cams[c.eod_id] || []).push(c); });
+  var rows = [];
+  (T.EODs || []).forEach(function (e) {
+    if (isTest(e.employee_id)) return;
+    var s = sess[e.session_id] || {}, d = dcs[e.employee_id] || {}, tasks = [];
+    try { tasks = JSON.parse(e.tasks_json || '[]'); } catch (x) { }
+    if (e.tasks_other) tasks.push(String(e.tasks_other));
+    var base = { d: day_(e.work_date), mode: String(e.mode || 'official'), who: name(e.employee_id), emp: e.employee_id, venue: String(s.venue_name || ''), vid: String(s.venue_id || ''), tasks: tasks };
+    var list = cams[e.eod_id];
+    if (!list) {   // EODs from before the Camera hours tab, or a DC's own camera
+      if (!s.kit || s.kit === 'NONE') return;
+      list = [{ kit: s.kit, filmed_hours: e.filmed_hours, sd_cards: e.sd_cards, kit_condition: e.kit_condition, org: isSup(d) ? cfg.supOrg : cfg.dcOrg }];
+    }
+    list.forEach(function (c) {
+      rows.push(Object.assign({}, base, { org: String(c.org || (isSup(d) ? cfg.supOrg : cfg.dcOrg)), kit: String(c.kit), h: Number(c.filmed_hours) || 0, sd: Number(c.sd_cards) || 0, bad: c.kit_condition === 'damaged' }));
+    });
+  });
+  // cameras each org owns (to show "x of y reporting")
+  var holders = Object.keys(dcs).map(function (k) { return dcs[k]; }).filter(function (d) { return !isSup(d) && !isTest(d.employee_id) && /^GR/i.test(d.kit || ''); });
+  var dcKits = holders.map(function (d) { return String(d.kit).toUpperCase(); });
+  var orgs = [{ name: cfg.dcOrg, kits: uniq_(dcKits).sort() }, { name: cfg.supOrg, kits: (cfg.supKits || []).slice() }];
+  // who holds each camera (a DC with no name in HR = nobody, e.g. a no-show)
+  var holder = {};
+  holders.forEach(function (d) { if (d.nickname || d.name_th || d.name_en) holder[String(d.kit).toUpperCase()] = name(d.employee_id); });
+  (cfg.supKits || []).forEach(function (k) { if (!holder[k]) holder[k] = cfg.supOrg + ' team'; });
+  var unassigned = (cfg.kits || []).map(function (k) { return String(k).toUpperCase(); }).filter(function (k) { return !holder[k]; });
+  // who checked in today but has no EOD yet (for the alert)
+  var openToday = (T.Sessions || []).filter(function (s) { return day_(s.work_date) === today && s.status === 'open' && s.mode !== 'practice' && !isTest(s.employee_id); }).map(function (s) { return name(s.employee_id); });
+  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, rows: rows, openToday: uniq_(openToday), generatedAt: new Date().toISOString() };
+}
+function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
+
+function loadData_() {
+  var book = SpreadsheetApp.openById(ATT_ID), T = {};
+  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours'].forEach(function (n) { T[n] = tab_(book, n); });
+  return buildData_(T, today_());
+}
+/** Called by the page. */
+function getData() { return JSON.stringify(loadData_()); }
+
+// ---------------- Slack ----------------
+function summaryText_(D, day, url) {
+  var rows = D.rows.filter(function (r) { return r.d === day && r.mode !== 'practice'; });
+  var fmt = function (h) { return (Math.round(h * 10) / 10).toFixed(1) + ' h'; };
+  var tot = rows.reduce(function (a, r) { return a + r.h; }, 0), kits = uniq_(rows.map(function (r) { return r.org + '|' + r.kit; }));
+  var dLabel = Utilities.formatDate(new Date(day + 'T12:00:00+07:00'), TZ, 'EEE d MMM');
+  var L = ['*🎥 Project Grape · ' + dLabel + '* — ' + fmt(tot) + ' filmed from ' + kits.length + ' camera' + (kits.length === 1 ? '' : 's') + ' (self-reported in EOD)'];
+  D.orgs.forEach(function (o) {
+    var r = rows.filter(function (x) { return x.org === o.name; }), h = r.reduce(function (a, x) { return a + x.h; }, 0), k = uniq_(r.map(function (x) { return x.kit; }));
+    var who = uniq_(r.map(function (x) { return x.who; }));
+    L.push('• *' + o.name + '*: ' + fmt(h) + ' · ' + k.length + (o.kits.length ? ' of ' + o.kits.length : '') + ' cameras' + (who.length ? ' · reported by ' + who.join(', ') : ''));
+  });
+  if (!rows.length) L.push('_No EOD with filmed hours yet today._');
+  var bad = rows.filter(function (r) { return r.bad; }).map(function (r) { return r.kit; });
+  if (bad.length) L.push('⚠️ Damaged: ' + uniq_(bad).join(', '));
+  if (day === D.today && D.openToday.length) L.push('⏳ Checked in, no EOD yet: ' + D.openToday.join(', '));
+  // idle = has a holder but no filmed hours reported today
+  var used = {}; rows.forEach(function (r) { if (r.h > 0) used[r.org + '|' + r.kit] = 1; });
+  var idle = D.orgs.map(function (o) {
+    var k = o.kits.filter(function (x) { return !used[o.name + '|' + x] && D.holder[x]; });
+    if (!k.length) return '';
+    return o.name + ' ' + k.map(function (x) { return o.name === D.orgs[0].name ? x + ' (' + D.holder[x] + ')' : x; }).join(', ');
+  }).filter(String);
+  if (idle.length) L.push('💤 Idle today: ' + idle.join(' · '));
+  if (D.unassigned.length) L.push('🚫 No one assigned: ' + D.unassigned.join(', '));
+  if (url) L.push('<' + url + '|Open the dashboard>');
+  return L.join('\n');
+}
+/** Daily trigger target. Posts today's summary to the Slack webhook in Script properties. */
+function slackDaily() {
+  var hook = PropertiesService.getScriptProperties().getProperty('SLACK_WEBHOOK_URL');
+  var D = loadData_(), text = summaryText_(D, D.today, ScriptApp.getService().getUrl());
+  if (!hook) { console.log('SLACK_WEBHOOK_URL not set. Message would be:\n' + text); return text; }
+  var r = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ text: text }), muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) throw new Error('Slack ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  return text;
+}
+/** Run once from the editor: one trigger, every day ~22:30 Bangkok. */
+function setupDailyTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'slackDaily') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('slackDaily').timeBased().everyDays(1).atHour(22).nearMinute(30).inTimezone(TZ).create();
+  return 'ok';
+}
+/** Preview without posting (run from the editor, see the log). */
+function previewSlack() { var D = loadData_(); var t = summaryText_(D, D.today, ScriptApp.getService().getUrl()); console.log(t); return t; }
+
+if (typeof module !== 'undefined') module.exports = { buildData_: buildData_, summaryText_: summaryText_ };
