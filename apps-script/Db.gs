@@ -155,6 +155,14 @@ Tbl.prototype.update = function (rowObj, patch) {
   return rowObj;
 };
 
+/** Delete rows (bottom first so row numbers stay valid); the cached rows are dropped. Callers hold the lock. */
+Tbl.prototype.removeRows = function (rowObjs) {
+  this._check(); this._dirty();
+  var rs = rowObjs.map(function (o) { return o._row; }).filter(function (r) { return r > 1; }).sort(function (a, b) { return b - a; });
+  for (var i = 0; i < rs.length; i++) this.sh.deleteRows(rs[i], 1);
+  this._rows = null;
+};
+
 /** Config (ADMIN/Config): JSON values. Cached 5 min. */
 function cfg_() {
   var c = CacheService.getScriptCache(), hit = c.get('cfg_v1');
