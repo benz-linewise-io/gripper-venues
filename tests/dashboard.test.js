@@ -38,5 +38,14 @@ const sample = JSON.parse(JSON.stringify(buildData_(T, '2026-12-17')));
 for (let i = 1; i <= 12; i++) { const d = '2026-12-' + String(5 + i).padStart(2, '0');
   ['GR11', 'GR12', 'GR13', 'GR14', 'GR15'].forEach((k, j) => sample.rows.push({ d, mode: 'official', org: 'BKK', kit: k, h: 3 + ((i * 7 + j * 3) % 50) / 10, sd: 2, who: ['นัท', 'ปกป้อง', 'ก้อง', 'มาร์ค', 'ฝน'][j], emp: 'e' + j, venue: ['NSP', 'Choice Mart', 'Winnergem Group'][j % 3], vid: ['BKK-15', 'BKK-02', 'BKK-07'][j % 3], tasks: [['แพ็คของ', 'ประกอบชิ้นงาน', 'ล้างจาน'][(i + j) % 3]], bad: false }));
   ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06'].forEach((k, j) => i > 6 && sample.rows.push({ d, mode: 'official', org: 'Samut Sakhon', kit: k, h: 6 + ((i + j) % 4) / 2, sd: 1, who: 'Bank', emp: 'b', venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', tasks: ['แพ็คอาหารทะเล'], bad: false })); }
+sample.holder = { GR11: 'นัท', GR12: 'ปกป้อง', GR13: 'ก้อง', GR14: 'มาร์ค', GR15: 'ฝน', GR17: 'เต้ย', GR18: 'X', GR19: 'แพท', GR20: 'เบสท์' };
+['GR01','GR02','GR03','GR04','GR05','GR06','GR07','GR08','GR09','GR10'].forEach(k => sample.holder[k] = 'Samut Sakhon team');
+sample.unassigned = ['GR16']; sample.orgs[0].kits = ['GR11','GR12','GR13','GR14','GR15','GR17','GR18','GR19','GR20'];
+sample.sess = [];
+sample.rows.filter(r => r.org === 'BKK').forEach(r => sample.sess.push({ d: r.d, mode: 'official', emp: r.emp, who: r.who, org: 'BKK', kit: r.kit, own: r.kit, venue: r.venue, vid: r.vid, status: 'closed', flags: [], dist: 20, eod: { flags: [], h: r.h, bad: false, note: '', lead: false } }));
+sample.sess.push({ d: '2026-12-16', mode: 'official', emp: 'e9', who: 'มาร์ค', org: 'BKK', kit: 'GR14', own: 'GR14', venue: 'NSP', vid: 'BKK-15', status: 'open', flags: [], dist: 10, eod: null });
+sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e8', who: 'X', org: 'BKK', kit: 'GR18', own: 'GR18', venue: 'Choice Mart', vid: 'BKK-02', status: 'open', flags: ['far'], dist: 24778, eod: null });
+sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e7', who: 'แพท', org: 'BKK', kit: 'GR12', own: 'GR19', venue: 'Winnergem Group', vid: 'BKK-07', status: 'closed', flags: [], dist: 30, eod: { flags: ['filmed_over_span'], h: 9, bad: true, note: 'เลนส์มีรอย', lead: false } });
+sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org: 'Samut Sakhon', kit: 'NONE', own: 'NONE', venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', status: 'closed', flags: [], dist: null, eod: { flags: [], h: 40, bad: false, note: '', lead: false } });
 fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
 console.log('dashboard data + slack text ok');

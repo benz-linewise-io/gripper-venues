@@ -65,7 +65,16 @@ function buildData_(T, today) {
   var unassigned = (cfg.kits || []).map(function (k) { return String(k).toUpperCase(); }).filter(function (k) { return !holder[k]; });
   // who checked in today but has no EOD yet (for the alert)
   var openToday = (T.Sessions || []).filter(function (s) { return day_(s.work_date) === today && s.status === 'open' && s.mode !== 'practice' && !isTest(s.employee_id); }).map(function (s) { return name(s.employee_id); });
-  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, rows: rows, openToday: uniq_(openToday), generatedAt: new Date().toISOString() };
+  // every check-in (for missing EODs, who had which camera, moves, field checks)
+  var eodBySess = {}; (T.EODs || []).forEach(function (e) { eodBySess[e.session_id] = e; });
+  var sessOut = (T.Sessions || []).filter(function (s) { return !isTest(s.employee_id) && s.status !== 'replaced'; }).map(function (s) {
+    var d = dcs[s.employee_id] || {}, e = eodBySess[s.session_id], sup = isSup(d);
+    return { d: day_(s.work_date), mode: String(s.mode || 'official'), emp: s.employee_id, who: name(s.employee_id), org: sup ? cfg.supOrg : cfg.dcOrg,
+      kit: String(s.kit || '').toUpperCase(), own: String(d.kit || '').toUpperCase(), venue: String(s.venue_name || ''), vid: String(s.venue_id || ''),
+      status: String(s.status || ''), flags: String(s.flags || '').split(',').filter(Boolean), dist: s.distance_m === '' ? null : Number(s.distance_m),
+      eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
+  });
+  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), generatedAt: new Date().toISOString() };
 }
 function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
 

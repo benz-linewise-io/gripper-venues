@@ -38,7 +38,16 @@
   .muted { color: var(--mut); } .loading { text-align: center; color: var(--mut); padding: 60px 0; }
   .spin { width: 34px; height: 34px; margin: 0 auto 10px; border: 4px solid #e5e7eb; border-top-color: var(--a); border-radius: 50%; animation: s .9s linear infinite; } @keyframes s { to { transform: rotate(360deg); } }
   .bad { color: #b42318; }
-  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
+  .lights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .light { border-radius: 10px; padding: 12px 14px; border: 1px solid var(--bd); background: #fff; }
+  .light .l { font-size: 12.5px; color: var(--mut); } .light .v { font-size: 20px; font-weight: 700; margin-top: 2px; } .light .s { font-size: 12px; color: var(--mut); }
+  .light.g { border-left: 5px solid #16a34a; } .light.a { border-left: 5px solid #f59e0b; } .light.r { border-left: 5px solid #dc2626; }
+  .fix li { margin: 4px 0; } .fix { margin: 0; padding-left: 18px; } .tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-right: 6px; background: #eef2f7; color: #374151; }
+  .tag.r { background: #fde8e8; color: #b42318; } .tag.a { background: #fff4e0; color: #92400e; } .tag.g { background: #e7f6ec; color: #166534; }
+  .who { font-size: 11.5px; padding: 4px 4px; border-radius: 6px; background: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 84px; margin: 0 auto; }
+  .who.mv { background: #fff4e0; color: #92400e; font-weight: 600; } .who.no { background: #fde8e8; color: #b42318; }
+  .up { color: #16a34a; } .down { color: #dc2626; }
+  @media (max-width: 760px) { .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
 </style>
 </head>
 <body>
@@ -47,17 +56,13 @@
     <h1>Project Grape footage</h1>
     <div class="ctl">
       <div class="seg" id="orgSeg"></div>
-      <select id="period">
-        <option value="all">All reports</option>
-        <option value="pay">This pay period (16th → 15th)</option>
-        <option value="7">Last 7 days</option>
-        <option value="30">Last 30 days</option>
-      </select>
-      <label class="chk"><input type="checkbox" id="prac"> Include practice</label>
+      <select id="period"></select>
+      <label class="chk"><input type="checkbox" id="prac"> <span id="pracL">Include practice</span></label>
+      <div class="seg" id="langSeg"><button data-lang="th">TH</button><button data-lang="en">EN</button></div>
       <button class="btn" id="refresh">Refresh</button>
     </div>
   </header>
-  <div class="tabs"><button class="on" data-tab="cams">Cameras &amp; operators</button><button data-tab="sites">Sites &amp; tasks</button></div>
+  <div class="tabs" id="tabs"></div>
   <div id="body"><div class="loading"><div class="spin"></div>Loading footage reports…</div></div>
   <div class="muted" style="font-size:12px;margin-top:18px" id="foot"></div>
 </div>
@@ -66,122 +71,238 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const f1 = h => (Math.round(h * 10) / 10).toFixed(1);
-  const S = { org: '', period: 'all', prac: false, tab: 'cams', D: null };
+  const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+  const S = { org: '', period: 'all', prac: false, tab: 'over', lang: ls.get('grape_dash_lang', 'th'), D: null };
   const COLORS = ['var(--bkk)', 'var(--skn)', '#10b981', '#8b5cf6'];
-  const dLabel = (iso, long) => { const d = new Date(iso + 'T12:00:00+07:00'); return d.toLocaleDateString('en-GB', long ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' }); };
+  const L = {
+    en: { title: 'Project Grape footage', all: 'All', pAll: 'All reports', pPay: 'This pay period (16th → 15th)', p7: 'Last 7 days', p30: 'Last 30 days', prac: 'Include practice', refresh: 'Refresh', loading: 'Loading footage reports…',
+      tOver: 'Overview', tCams: 'Cameras', tTeams: 'Teams', tSites: 'Sites & tasks',
+      lead: (d, h, n) => `Latest report day, ${d}: <b>${h} hours</b> of footage from ${n} camera${n === 1 ? '' : 's'}.`, none: 'No footage reports for this filter yet.',
+      kTot: 'Footage hours', kTotS: (cd, d) => `${cd} camera-days · ${d} day${d === 1 ? '' : 's'}`, kLast: 'Latest report day', kCams: 'Cameras filming, latest day', kCamsS: (a, b) => `of ${a} cameras · ${b} used so far`, kAvg: 'Average per camera-day', kAvgS: 'hours of footage',
+      wkTitle: 'This week in one look', wkSub: (a, b) => `Last 7 days (${a} – ${b}) compared with the 7 days before.`, wkHours: 'Footage hours', wkEod: 'EOD sent', wkEodS: (a, b) => `${a} of ${b} check-ins`, wkCams: 'Cameras used per day', wkCamsS: n => `of ${n} cameras`, wkIss: 'Things to fix', wkIssS: 'open in the last 7 days', vsPrev: p => `${p} vs the week before`,
+      fixTitle: 'Things to fix', fixSub: 'Last 7 days, newest first. Today\'s check-ins without EOD show as still working until the day ends.', fixNone: 'Nothing to fix. 👍',
+      fMiss: 'No EOD', fOut: 'Still working', fBad: 'Camera damaged', fOver: 'Hours > time on site', fFar: 'Far from venue', fMove: 'Camera moved', fUna: 'No one assigned', fLead: 'Closed by lead',
+      overTxt: h => `reported ${h} h, more than the time on site`, farTxt: m => `${m} m from the venue`, moveTxt: (k, o) => `used ${k}${o ? ` (their camera is ${o})` : ''}`,
+      missTitle: 'Missing EOD reports', missSub: 'Checked in but no EOD was sent (last 14 days). Today shows people still working.', missNone: 'Everyone sent an EOD. 👍',
+      idleTitle: 'Cameras that didn\'t film', idleSub: d => `Latest report day (${d}): cameras with a holder but no hours reported, and cameras nobody holds.`, idleNone: 'Every assigned camera filmed.', una: 'No one assigned',
+      orgTitle: 'Organizations', orgSub: 'BKK = Bangkok DCs (their own camera) · Samut Sakhon = team cameras reported by the field supervisor. Click a row to show only that organization; click again for all.',
+      cOrg: 'Organization', cCams: 'Cameras', cHours: 'Hours', cRep: 'Reporting, last day', cLast: 'Last report', cBy: 'Reported by', noRep: 'No reports yet', of: 'of',
+      gridTitle: 'Hours per camera per day', gridSub: n => `Filmed hours from each day's EOD; small text = who reported it. Darker = more hours.${n ? ' Showing the last 21 report days.' : ''}`, cam: 'Camera', tot: 'Total', allRow: 'All',
+      boardTitle: 'Who had each camera', boardSub: 'Who checked in with each camera each day. Orange = not the person the camera is registered to. Red = checked in but no EOD.', 
+      movesTitle: 'Camera moves', movesSub: 'Check-ins where someone used a camera that is registered to someone else (or no one).', movesNone: 'No camera moves.', cDate: 'Date', cWho: 'Who', cUsed: 'Used', cOwn: 'Registered to', cVenue: 'Venue',
+      chartTitle: 'Daily footage by organization', chartSub: 'Hours per report day, stacked by organization.',
+      cmpTitle: 'Team comparison', cmpSub: 'For the selected period.', cDays: 'Days filmed', cCamDay: 'Cameras per day', cHpc: 'Hours per camera per filming day', cEod: 'EOD sent',
+      dodTitle: 'Day-over-day', dodSub: 'Last 14 report days.', cDay: 'Day', cChg: 'vs day before',
+      sitesTitle: 'Sites', sitesSub: 'Filmed hours per venue.', tasksTitle: 'Tasks', tasksSub: 'Tasks picked in the EOD. A report can list several tasks, so its hours count toward each of them.', cTask: 'Task', cReports: 'Reports', cVenues: 'Venues', noTask: '(no task picked)',
+      foot: t => `Self-reported filmed hours from the LINE app EOD (one row per camera per report). Updated ${t}.`, fail: 'Could not load' },
+    th: { title: 'ฟุตเทจ Project Grape', all: 'ทั้งหมด', pAll: 'ทุกรายงาน', pPay: 'รอบจ่ายนี้ (16 → 15)', p7: '7 วันล่าสุด', p30: '30 วันล่าสุด', prac: 'รวมวันฝึก', refresh: 'รีเฟรช', loading: 'กำลังโหลดรายงาน…',
+      tOver: 'ภาพรวม', tCams: 'กล้อง', tTeams: 'ทีม', tSites: 'สถานที่ & งาน',
+      lead: (d, h, n) => `วันที่รายงานล่าสุด ${d}: ถ่ายได้ <b>${h} ชม.</b> จาก ${n} กล้อง`, none: 'ยังไม่มีรายงานสำหรับตัวกรองนี้',
+      kTot: 'ชั่วโมงฟุตเทจ', kTotS: (cd, d) => `${cd} กล้อง-วัน · ${d} วัน`, kLast: 'วันที่รายงานล่าสุด', kCams: 'กล้องที่ถ่าย วันล่าสุด', kCamsS: (a, b) => `จาก ${a} กล้อง · ใช้แล้ว ${b} กล้อง`, kAvg: 'เฉลี่ยต่อกล้องต่อวัน', kAvgS: 'ชั่วโมงฟุตเทจ',
+      wkTitle: 'สัปดาห์นี้ดูง่ายๆ', wkSub: (a, b) => `7 วันล่าสุด (${a} – ${b}) เทียบกับ 7 วันก่อนหน้า`, wkHours: 'ชั่วโมงฟุตเทจ', wkEod: 'ส่ง EOD', wkEodS: (a, b) => `${a} จาก ${b} ครั้งที่เข้างาน`, wkCams: 'กล้องที่ใช้ต่อวัน', wkCamsS: n => `จาก ${n} กล้อง`, wkIss: 'เรื่องที่ต้องแก้', wkIssS: 'ใน 7 วันล่าสุด', vsPrev: p => `${p} เทียบสัปดาห์ก่อน`,
+      fixTitle: 'เรื่องที่ต้องแก้', fixSub: '7 วันล่าสุด ใหม่สุดก่อน · เข้างานวันนี้แต่ยังไม่ส่ง EOD จะแสดงว่ายังทำงานอยู่จนจบวัน', fixNone: 'ไม่มีเรื่องที่ต้องแก้ 👍',
+      fMiss: 'ไม่มี EOD', fOut: 'ยังทำงานอยู่', fBad: 'กล้องชำรุด', fOver: 'ชม.ถ่าย > เวลาที่อยู่หน้างาน', fFar: 'ห่างจากร้าน', fMove: 'ใช้กล้องคนอื่น', fUna: 'ไม่มีคนถือ', fLead: 'หัวหน้าปิดงานแทน',
+      overTxt: h => `รายงาน ${h} ชม. มากกว่าเวลาที่อยู่หน้างาน`, farTxt: m => `ห่างร้าน ${m} ม.`, moveTxt: (k, o) => `ใช้ ${k}${o ? ` (กล้องของตัวเองคือ ${o})` : ''}`,
+      missTitle: 'ยังไม่ส่งรายงาน EOD', missSub: 'เข้างานแล้วแต่ไม่ส่ง EOD (14 วันล่าสุด) · วันนี้ = ยังทำงานอยู่', missNone: 'ทุกคนส่ง EOD แล้ว 👍',
+      idleTitle: 'กล้องที่ไม่ได้ถ่าย', idleSub: d => `วันที่รายงานล่าสุด (${d}): กล้องที่มีคนถือแต่ไม่มีชั่วโมง และกล้องที่ไม่มีคนถือ`, idleNone: 'กล้องที่มีคนถือ ถ่ายครบทุกตัว', una: 'ไม่มีคนถือ',
+      orgTitle: 'องค์กร', orgSub: 'BKK = DC กรุงเทพ (กล้องของตัวเอง) · Samut Sakhon = กล้องทีมที่หัวหน้างานรายงาน · กดแถวเพื่อดูเฉพาะองค์กรนั้น กดอีกครั้งเพื่อดูทั้งหมด',
+      cOrg: 'องค์กร', cCams: 'กล้อง', cHours: 'ชั่วโมง', cRep: 'รายงาน วันล่าสุด', cLast: 'รายงานล่าสุด', cBy: 'รายงานโดย', noRep: 'ยังไม่มีรายงาน', of: 'จาก',
+      gridTitle: 'ชั่วโมงต่อกล้องต่อวัน', gridSub: n => `ชั่วโมงที่ถ่ายจาก EOD แต่ละวัน · ตัวเล็ก = คนที่รายงาน · สีเข้ม = ชั่วโมงมาก${n ? ' · แสดง 21 วันล่าสุด' : ''}`, cam: 'กล้อง', tot: 'รวม', allRow: 'รวม',
+      boardTitle: 'ใครถือกล้องไหน', boardSub: 'ใครเข้างานด้วยกล้องไหนในแต่ละวัน · สีส้ม = ไม่ใช่คนที่ลงทะเบียนกล้องนั้น · สีแดง = เข้างานแต่ไม่ส่ง EOD',
+      movesTitle: 'การย้ายกล้อง', movesSub: 'ครั้งที่มีคนใช้กล้องที่ลงทะเบียนเป็นของคนอื่น (หรือไม่มีเจ้าของ)', movesNone: 'ไม่มีการย้ายกล้อง', cDate: 'วันที่', cWho: 'ใคร', cUsed: 'ใช้กล้อง', cOwn: 'ลงทะเบียนเป็นของ', cVenue: 'สถานที่',
+      chartTitle: 'ฟุตเทจรายวันแยกองค์กร', chartSub: 'ชั่วโมงต่อวันที่รายงาน แยกสีตามองค์กร',
+      cmpTitle: 'เปรียบเทียบทีม', cmpSub: 'ตามช่วงเวลาที่เลือก', cDays: 'วันที่ถ่าย', cCamDay: 'กล้องต่อวัน', cHpc: 'ชม.ต่อกล้องต่อวันที่ถ่าย', cEod: 'ส่ง EOD',
+      dodTitle: 'ผลงานรายวัน', dodSub: '14 วันที่รายงานล่าสุด', cDay: 'วัน', cChg: 'เทียบวันก่อน',
+      sitesTitle: 'สถานที่', sitesSub: 'ชั่วโมงที่ถ่ายต่อสถานที่', tasksTitle: 'งาน', tasksSub: 'งานที่เลือกใน EOD · รายงานหนึ่งเลือกได้หลายงาน ชั่วโมงจึงนับให้ทุกงานที่เลือก', cTask: 'งาน', cReports: 'รายงาน', cVenues: 'สถานที่', noTask: '(ไม่ได้เลือกงาน)',
+      foot: t => `ชั่วโมงที่ถ่ายตามที่รายงานใน EOD ของแอป LINE (หนึ่งแถวต่อกล้องต่อรายงาน) · อัปเดต ${t}`, fail: 'โหลดไม่สำเร็จ' }
+  };
+  const t = (k, ...a) => { const v = (L[S.lang] || L.en)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
+  const loc = () => S.lang === 'th' ? 'th-TH' : 'en-GB';
+  const dLabel = (iso, long) => new Date(iso + 'T12:00:00+07:00').toLocaleDateString(loc(), long ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' });
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const payStart = iso => { const [y, m, d] = iso.split('-').map(Number); const s = d >= 16 ? new Date(Date.UTC(y, m - 1, 16)) : new Date(Date.UTC(y, m - 2, 16)); return s.toISOString().slice(0, 10); };
   const uniq = a => [...new Set(a)];
   const sum = (a, f) => a.reduce((x, r) => x + f(r), 0);
+  const knum = k => +String(k).replace(/\D/g, '');
 
   function load() {
-    $('body').innerHTML = '<div class="loading"><div class="spin"></div>Loading footage reports…</div>';
+    $('body').innerHTML = `<div class="loading"><div class="spin"></div>${esc(t('loading'))}</div>`;
     const done = txt => { S.D = typeof txt === 'string' ? JSON.parse(txt) : txt; draw(); };
-    const fail = e => { $('body').innerHTML = `<div class="card bad">Could not load: ${esc(e && e.message || e)}</div>`; };
+    const fail = e => { $('body').innerHTML = `<div class="card bad">${esc(t('fail'))}: ${esc(e && e.message || e)}</div>`; };
     google.script.run.withSuccessHandler(done).withFailureHandler(fail).getData();
   }
-  function rowsNow() {
-    const D = S.D; let r = D.rows.filter(x => S.prac || x.mode !== 'practice');
-    if (S.org) r = r.filter(x => x.org === S.org);
-    if (S.period === 'pay') { const a = payStart(D.today); r = r.filter(x => x.d >= a); }
-    else if (S.period !== 'all') { const a = addDays(D.today, -(+S.period - 1)); r = r.filter(x => x.d >= a); }
-    return r;
+  const inPeriod = d => { const D = S.D; if (S.period === 'pay') return d >= payStart(D.today); if (S.period !== 'all') return d >= addDays(D.today, -(+S.period - 1)); return true; };
+  function rowsNow() { return S.D.rows.filter(x => (S.prac || x.mode !== 'practice') && (!S.org || x.org === S.org) && inPeriod(x.d)); }
+  function sessNow(all) { return (S.D.sess || []).filter(x => (S.prac || x.mode !== 'practice') && (!S.org || x.org === S.org) && (all || inPeriod(x.d))); }
+  function chrome() {
+    document.title = t('title'); document.querySelector('h1').textContent = t('title');
+    $('period').innerHTML = [['all', 'pAll'], ['pay', 'pPay'], ['7', 'p7'], ['30', 'p30']].map(([v, k]) => `<option value="${v}" ${S.period === v ? 'selected' : ''}>${esc(t(k))}</option>`).join('');
+    $('pracL').textContent = t('prac'); $('refresh').textContent = t('refresh');
+    $('langSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lang === S.lang));
+    $('tabs').innerHTML = [['over', 'tOver'], ['cams', 'tCams'], ['teams', 'tTeams'], ['sites', 'tSites']].map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${esc(t(l))}</button>`).join('');
+    $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
   }
   function draw() {
-    const D = S.D;
-    $('orgSeg').innerHTML = [['', 'All'], ...D.orgs.map(o => [o.name, o.name])].map(([k, l]) => `<button class="${S.org === k ? 'on' : ''}" data-org="${esc(k)}">${esc(l)}</button>`).join('');
+    const D = S.D; chrome();
+    $('orgSeg').innerHTML = [['', t('all')], ...D.orgs.map(o => [o.name, o.name])].map(([k, l]) => `<button class="${S.org === k ? 'on' : ''}" data-org="${esc(k)}">${esc(l)}</button>`).join('');
     $('orgSeg').querySelectorAll('button').forEach(b => b.onclick = () => { S.org = b.dataset.org; draw(); });
-    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
     const R = rowsNow();
-    $('body').innerHTML = S.tab === 'cams' ? camsTab(R) : sitesTab(R);
+    $('body').innerHTML = S.tab === 'over' ? overTab(R) : S.tab === 'cams' ? camsTab(R) : S.tab === 'teams' ? teamsTab(R) : sitesTab(R);
     document.querySelectorAll('[data-orgrow]').forEach(tr => tr.onclick = () => { S.org = S.org === tr.dataset.orgrow ? '' : tr.dataset.orgrow; draw(); });
-    document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft = g.scrollWidth; });   // latest days first in view on phones
-    $('foot').textContent = `Self-reported filmed hours from the LINE app EOD (one row per camera per report). Updated ${new Date(D.generatedAt).toLocaleString('en-GB', { timeZone: 'Asia/Bangkok' })}.`;
+    document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft = g.scrollWidth; });
+    $('foot').textContent = t('foot', new Date(D.generatedAt).toLocaleString(loc(), { timeZone: 'Asia/Bangkok' }));
   }
-  function camsTab(R) {
-    const D = S.D, orgs = D.orgs.filter(o => !S.org || o.name === S.org);
-    if (!R.length) return `<p class="lead">No footage reports ${S.prac ? '' : '(official days) '}for this filter yet.</p>` + orgTable(R, orgs);
-    const days = uniq(R.map(r => r.d)).sort(), last = days[days.length - 1], lastR = R.filter(r => r.d === last);
-    const camDays = uniq(R.map(r => r.d + '|' + r.org + '|' + r.kit)).length, owned = uniq(orgs.flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(R.map(r => r.org + '|' + r.kit))).length;
-    const usedAll = uniq(R.map(r => r.org + '|' + r.kit)).length, lastCams = uniq(lastR.map(r => r.org + '|' + r.kit)).length;
-    let h = `<p class="lead">Latest report day, ${esc(dLabel(last, true))}: <b>${f1(sum(lastR, r => r.h))} hours</b> of footage from ${lastCams} camera${lastCams === 1 ? '' : 's'}.</p>
-      <div class="kpis">
-        <div class="kpi"><div class="l">Footage hours, ${S.period === 'all' ? 'all reports' : 'this filter'}</div><div class="v">${f1(sum(R, r => r.h))} h</div><div class="s">${camDays} camera-days · ${days.length} day${days.length === 1 ? '' : 's'}</div></div>
-        <div class="kpi"><div class="l">Latest report day</div><div class="v">${f1(sum(lastR, r => r.h))} h</div><div class="s">${esc(dLabel(last, true))}</div></div>
-        <div class="kpi"><div class="l">Cameras filming, latest day</div><div class="v">${lastCams}</div><div class="s">of ${owned || usedAll} cameras · ${usedAll} used so far</div></div>
-        <div class="kpi"><div class="l">Average per camera-day</div><div class="v">${f1(sum(R, r => r.h) / camDays)} h</div><div class="s">hours of footage</div></div>
-      </div>`;
-    h += orgTable(R, orgs) + grid(R, orgs, days) + chart(R, days);
-    return h;
+  const orgsSel = () => S.D.orgs.filter(o => !S.org || o.name === S.org);
+  const ownedKeys = R => uniq(orgsSel().flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(R.map(r => r.org + '|' + r.kit)));
+
+  // ---------------- Overview ----------------
+  function issues(fromDay) {
+    const D = S.D, out = [];
+    sessNow(true).filter(s => s.d >= fromDay).forEach(s => {
+      if (!s.eod) out.push({ d: s.d, lv: s.d === D.today ? 'a' : 'r', tag: s.d === D.today ? t('fOut') : t('fMiss'), who: s.who, txt: s.venue, kind: s.d === D.today ? 'out' : 'miss' });
+      else {
+        if (s.eod.bad) out.push({ d: s.d, lv: 'r', tag: t('fBad'), who: s.who, txt: (s.kit === 'NONE' ? '' : s.kit + ' · ') + s.eod.note, kind: 'bad' });
+        if (s.eod.flags.includes('filmed_over_span')) out.push({ d: s.d, lv: 'a', tag: t('fOver'), who: s.who, txt: t('overTxt', f1(s.eod.h)), kind: 'over' });
+        if (s.eod.lead) out.push({ d: s.d, lv: 'a', tag: t('fLead'), who: s.who, txt: s.venue, kind: 'lead' });
+      }
+      if (s.flags.includes('far')) out.push({ d: s.d, lv: 'a', tag: t('fFar'), who: s.who, txt: s.dist != null ? t('farTxt', Math.round(s.dist).toLocaleString()) + ' · ' + s.venue : s.venue, kind: 'far' });
+      if (s.kit && s.kit !== 'NONE' && s.kit !== s.own) out.push({ d: s.d, lv: 'a', tag: t('fMove'), who: s.who, txt: t('moveTxt', s.kit, s.own && s.own !== 'NONE' ? s.own : ''), kind: 'move' });
+    });
+    return out.sort((a, b) => b.d.localeCompare(a.d));
+  }
+  function weekLights() {
+    const D = S.D, a = addDays(D.today, -6), pa = addDays(D.today, -13), pb = addDays(D.today, -7);
+    const rows = S.D.rows.filter(x => (S.prac || x.mode !== 'practice') && (!S.org || x.org === S.org));
+    const wk = rows.filter(r => r.d >= a), pw = rows.filter(r => r.d >= pa && r.d <= pb);
+    const h = sum(wk, r => r.h), ph = sum(pw, r => r.h);
+    const ss = sessNow(true).filter(s => s.d >= a && s.d < D.today), sent = ss.filter(s => s.eod).length;
+    const days = uniq(wk.map(r => r.d)), camsPerDay = days.length ? uniq(wk.map(r => r.d + '|' + r.org + '|' + r.kit)).length / days.length : 0, owned = ownedKeys(wk).length || 1;
+    const iss = issues(a).filter(x => x.kind !== 'out').length;
+    const pct = ph ? Math.round((h - ph) / ph * 100) : null, eodPct = ss.length ? Math.round(sent / ss.length * 100) : null, camPct = Math.round(camsPerDay / owned * 100);
+    const card = (cls, l, v, s) => `<div class="light ${cls}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+    return `<div class="card"><h2>${esc(t('wkTitle'))}</h2><p class="sub">${esc(t('wkSub', dLabel(a), dLabel(D.today)))}</p><div class="lights">
+      ${card(pct == null ? 'g' : pct >= 0 ? 'g' : pct > -20 ? 'a' : 'r', t('wkHours'), f1(h) + ' h', pct == null ? '—' : `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span> ${esc(t('vsPrev', ''))}`)}
+      ${card(eodPct == null ? 'g' : eodPct >= 95 ? 'g' : eodPct >= 80 ? 'a' : 'r', t('wkEod'), eodPct == null ? '—' : eodPct + '%', esc(t('wkEodS', sent, ss.length)))}
+      ${card(camPct >= 80 ? 'g' : camPct >= 50 ? 'a' : 'r', t('wkCams'), camsPerDay.toFixed(1), esc(t('wkCamsS', owned)))}
+      ${card(!iss ? 'g' : iss <= 3 ? 'a' : 'r', t('wkIss'), iss, esc(t('wkIssS')))}</div></div>`;
+  }
+  function fixCard() {
+    const list = issues(addDays(S.D.today, -6)).concat(S.D.unassigned.map(k => ({ d: '', lv: 'a', tag: t('fUna'), who: k, txt: '', kind: 'una' })));
+    return `<div class="card"><h2>${esc(t('fixTitle'))}</h2><p class="sub">${esc(t('fixSub'))}</p>${list.length ? `<ul class="fix">${list.slice(0, 40).map(x => `<li><span class="tag ${x.lv}">${esc(x.tag)}</span>${x.d ? `<span class="muted">${esc(dLabel(x.d))}</span> · ` : ''}<b>${esc(x.who)}</b>${x.txt ? ' · ' + esc(x.txt) : ''}</li>`).join('')}</ul>` : `<p>${esc(t('fixNone'))}</p>`}</div>`;
+  }
+  function missCard() {
+    const D = S.D, list = sessNow(true).filter(s => !s.eod && s.d >= addDays(D.today, -13)).sort((a, b) => b.d.localeCompare(a.d));
+    return `<div class="card"><h2>${esc(t('missTitle'))}</h2><p class="sub">${esc(t('missSub'))}</p>${list.length ? `<table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cWho'))}</th><th>${esc(t('cOrg'))}</th><th>${esc(t('cUsed'))}</th><th>${esc(t('cVenue'))}</th></tr>
+      ${list.map(s => `<tr><td>${esc(dLabel(s.d))}${s.d === D.today ? ` <span class="tag a">${esc(t('fOut'))}</span>` : ''}</td><td><b>${esc(s.who)}</b></td><td>${esc(s.org)}</td><td>${esc(s.kit === 'NONE' ? '—' : s.kit)}</td><td>${esc(s.venue)}</td></tr>`).join('')}</table>` : `<p>${esc(t('missNone'))}</p>`}</div>`;
+  }
+  function idleCard(R) {
+    const D = S.D, last = uniq(R.map(r => r.d)).sort().pop() || D.today, used = new Set(R.filter(r => r.d === last && r.h > 0).map(r => r.org + '|' + r.kit));
+    const parts = orgsSel().map(o => { const k = o.kits.filter(x => !used.has(o.name + '|' + x) && D.holder[x]).sort((a, b) => knum(a) - knum(b)); return k.length ? `<tr><td><b>${esc(o.name)}</b></td><td>${k.map(x => `<span class="tag">${esc(x)}${D.holder[x] && D.holder[x].indexOf(o.name) < 0 ? ' · ' + esc(D.holder[x]) : ''}</span>`).join(' ')}</td></tr>` : ''; }).join('');
+    const una = D.unassigned.length ? `<tr><td><b>${esc(t('una'))}</b></td><td>${D.unassigned.map(x => `<span class="tag r">${esc(x)}</span>`).join(' ')}</td></tr>` : '';
+    return `<div class="card"><h2>${esc(t('idleTitle'))}</h2><p class="sub">${esc(t('idleSub', dLabel(last, true)))}</p>${parts || una ? `<table>${parts}${una}</table>` : `<p>${esc(t('idleNone'))}</p>`}</div>`;
+  }
+  function overTab(R) {
+    let h = weekLights() + fixCard();
+    if (R.length) {
+      const days = uniq(R.map(r => r.d)).sort(), last = days[days.length - 1], lastR = R.filter(r => r.d === last);
+      const camDays = uniq(R.map(r => r.d + '|' + r.org + '|' + r.kit)).length, owned = ownedKeys(R).length, usedAll = uniq(R.map(r => r.org + '|' + r.kit)).length, lastCams = uniq(lastR.map(r => r.org + '|' + r.kit)).length;
+      h += `<p class="lead" style="margin-top:16px">${t('lead', esc(dLabel(last, true)), f1(sum(lastR, r => r.h)), lastCams)}</p><div class="kpis">
+        <div class="kpi"><div class="l">${esc(t('kTot'))}</div><div class="v">${f1(sum(R, r => r.h))} h</div><div class="s">${esc(t('kTotS', camDays, days.length))}</div></div>
+        <div class="kpi"><div class="l">${esc(t('kLast'))}</div><div class="v">${f1(sum(lastR, r => r.h))} h</div><div class="s">${esc(dLabel(last, true))}</div></div>
+        <div class="kpi"><div class="l">${esc(t('kCams'))}</div><div class="v">${lastCams}</div><div class="s">${esc(t('kCamsS', owned, usedAll))}</div></div>
+        <div class="kpi"><div class="l">${esc(t('kAvg'))}</div><div class="v">${f1(sum(R, r => r.h) / camDays)} h</div><div class="s">${esc(t('kAvgS'))}</div></div></div>`;
+    } else h += `<p class="lead" style="margin-top:16px">${esc(t('none'))}</p>`;
+    return h + orgTable(R) + missCard() + idleCard(R);
   }
   function range(kits) {
     if (!kits.length) return '—';
-    const n = k => +String(k).replace(/\D/g, ''), s = kits.slice().sort((a, b) => n(a) - n(b)), out = []; let a = s[0], p = s[0];
-    for (let i = 1; i <= s.length; i++) { const k = s[i]; if (k && n(k) === n(p) + 1) { p = k; continue; } out.push(a === p ? a : a + ' – ' + p); a = p = k; }
+    const s = kits.slice().sort((a, b) => knum(a) - knum(b)), out = []; let a = s[0], p = s[0];
+    for (let i = 1; i <= s.length; i++) { const k = s[i]; if (k && knum(k) === knum(p) + 1) { p = k; continue; } out.push(a === p ? a : a + ' – ' + p); a = p = k; }
     return out.join(', ');
   }
-  function orgTable(R, orgs) {
+  function orgTable(R) {
     const rows = S.D.orgs.map((o, i) => {
       const r = R.filter(x => x.org === o.name), last = uniq(r.map(x => x.d)).sort().pop();
       const rep = last ? uniq(r.filter(x => x.d === last).map(x => x.kit)).length : 0, own = uniq(o.kits.concat(r.map(x => x.kit))).length;
       return `<tr class="click ${S.org === o.name ? 'sel' : ''}" data-orgrow="${esc(o.name)}"><td><span class="dot" style="background:${COLORS[i % 4]}"></span><b>${esc(o.name)}</b></td><td>${esc(range(uniq(o.kits.concat(r.map(x => x.kit)))))}</td>
-        <td class="n">${f1(sum(r, x => x.h))}</td><td class="n">${rep} of ${own}</td><td>${last ? esc(dLabel(last)) : '<span class="muted">No reports yet</span>'}</td>
+        <td class="n">${f1(sum(r, x => x.h))}</td><td class="n">${rep} ${esc(t('of'))} ${own}</td><td>${last ? esc(dLabel(last)) : `<span class="muted">${esc(t('noRep'))}</span>`}</td>
         <td class="hide-sm">${esc(uniq(r.map(x => x.who)).join(', ')) || '—'}</td></tr>`;
     }).join('');
-    return `<div class="card"><h2>Organizations</h2><p class="sub">BKK = Bangkok DCs (their own camera) · Samut Sakhon = team cameras reported by the field supervisor. Click a row to show only that organization; click again for all.</p>
-      <table><tr><th>Organization</th><th>Cameras</th><th class="n">Hours</th><th class="n">Reporting, last day</th><th>Last report</th><th class="hide-sm">Reported by</th></tr>${rows}</table></div>`;
+    return `<div class="card"><h2>${esc(t('orgTitle'))}</h2><p class="sub">${esc(t('orgSub'))}</p>
+      <table><tr><th>${esc(t('cOrg'))}</th><th>${esc(t('cCams'))}</th><th class="n">${esc(t('cHours'))}</th><th class="n">${esc(t('cRep'))}</th><th>${esc(t('cLast'))}</th><th class="hide-sm">${esc(t('cBy'))}</th></tr>${rows}</table></div>`;
   }
-  function grid(R, orgs, daysAll) {
-    const days = daysAll.slice(-21);
-    const kits = uniq(orgs.flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(R.map(r => r.org + '|' + r.kit)));
-    const n = k => +String(k.split('|')[1]).replace(/\D/g, '');
-    kits.sort((a, b) => a.split('|')[0] === b.split('|')[0] ? n(a) - n(b) : S.D.orgs.findIndex(o => o.name === a.split('|')[0]) - S.D.orgs.findIndex(o => o.name === b.split('|')[0]));
+  // ---------------- Cameras ----------------
+  function sortKits(keys) { return keys.sort((a, b) => { const oa = a.split('|')[0], ob = b.split('|')[0]; return oa === ob ? knum(a.split('|')[1]) - knum(b.split('|')[1]) : S.D.orgs.findIndex(o => o.name === oa) - S.D.orgs.findIndex(o => o.name === ob); }); }
+  function grid(R, daysAll) {
+    const days = daysAll.slice(-21), kits = sortKits(ownedKeys(R));
     const at = {}; R.forEach(r => { const k = r.org + '|' + r.kit + '|' + r.d; const c = at[k] = at[k] || { h: 0, who: [] }; c.h += r.h; c.who.push(r.who); });
-    const max = Math.max(1, ...Object.values(at).map(c => c.h));
-    const shade = h => { const t = Math.min(1, h / max); return `rgba(59,130,246,${(0.14 + 0.5 * t).toFixed(2)})`; };
-    const body = kits.map(k => {
-      const tot = sum(R.filter(r => r.org + '|' + r.kit === k), r => r.h);
-      return `<tr><td class="c">${esc(k.split('|')[1])}${S.org ? '' : `<div class="muted" style="font-size:10.5px;font-weight:400">${esc(k.split('|')[0])}</div>`}</td>${days.map(d => { const c = at[k + '|' + d]; return c ? `<td><div class="cell" style="background:${shade(c.h)}"><b>${f1(c.h)}</b><i>${esc(uniq(c.who).join(', '))}</i></div></td>` : '<td class="empty">·</td>'; }).join('')}<td class="tot n">${f1(tot)}</td></tr>`;
-    }).join('');
-    const foot = `<tr><td class="c">All</td>${days.map(d => `<td class="tot">${f1(sum(R.filter(r => r.d === d), r => r.h))}</td>`).join('')}<td class="tot n">${f1(sum(R, r => r.h))}</td></tr>`;
-    return `<div class="card"><h2>Hours per camera per day</h2><p class="sub">Filmed hours from each day's EOD; small text = who reported it. Darker = more hours.${daysAll.length > 21 ? ' Showing the last 21 report days.' : ''}</p>
-      <div class="gridwrap"><table class="grid"><tr><th class="c">Camera</th>${days.map(d => `<th>${esc(dLabel(d))}</th>`).join('')}<th class="n">Total</th></tr>${body}${foot}</table></div></div>`;
+    const max = Math.max(1, ...Object.values(at).map(c => c.h)), shade = h => `rgba(59,130,246,${(0.14 + 0.5 * Math.min(1, h / max)).toFixed(2)})`;
+    const body = kits.map(k => `<tr><td class="c">${esc(k.split('|')[1])}${S.org ? '' : `<div class="muted" style="font-size:10.5px;font-weight:400">${esc(k.split('|')[0])}</div>`}</td>${days.map(d => { const c = at[k + '|' + d]; return c ? `<td><div class="cell" style="background:${shade(c.h)}"><b>${f1(c.h)}</b><i>${esc(uniq(c.who).join(', '))}</i></div></td>` : '<td class="empty">·</td>'; }).join('')}<td class="tot n">${f1(sum(R.filter(r => r.org + '|' + r.kit === k), r => r.h))}</td></tr>`).join('');
+    const foot = `<tr><td class="c">${esc(t('allRow'))}</td>${days.map(d => `<td class="tot">${f1(sum(R.filter(r => r.d === d), r => r.h))}</td>`).join('')}<td class="tot n">${f1(sum(R, r => r.h))}</td></tr>`;
+    return `<div class="card"><h2>${esc(t('gridTitle'))}</h2><p class="sub">${esc(t('gridSub', daysAll.length > 21))}</p>
+      <div class="gridwrap"><table class="grid"><tr><th class="c">${esc(t('cam'))}</th>${days.map(d => `<th>${esc(dLabel(d))}</th>`).join('')}<th class="n">${esc(t('tot'))}</th></tr>${body}${foot}</table></div></div>`;
   }
+  function board() {
+    const ss = sessNow(false).filter(s => s.kit && s.kit !== 'NONE'), days = uniq(ss.map(s => s.d)).sort().slice(-14);
+    if (!days.length) return '';
+    const kits = sortKits(uniq(orgsSel().filter(o => o.name === S.D.orgs[0].name).flatMap(o => o.kits.map(k => o.name + '|' + k)).concat(ss.map(s => s.org + '|' + s.kit))));
+    const at = {}; ss.forEach(s => { (at[s.kit + '|' + s.d] = at[s.kit + '|' + s.d] || []).push(s); });
+    const body = kits.map(k => { const kit = k.split('|')[1]; return `<tr><td class="c">${esc(kit)}<div class="muted" style="font-size:10.5px;font-weight:400">${esc(S.D.holder[kit] || t('una'))}</div></td>${days.map(d => { const l = at[kit + '|' + d]; return l ? `<td>${l.map(s => `<div class="who ${!s.eod && d !== S.D.today ? 'no' : s.kit !== s.own ? 'mv' : ''}" title="${esc(s.venue)}">${esc(s.who)}</div>`).join('')}</td>` : '<td class="empty">·</td>'; }).join('')}</tr>`; }).join('');
+    return `<div class="card"><h2>${esc(t('boardTitle'))}</h2><p class="sub">${esc(t('boardSub'))}</p><div class="gridwrap"><table class="grid"><tr><th class="c">${esc(t('cam'))}</th>${days.map(d => `<th>${esc(dLabel(d))}</th>`).join('')}</tr>${body}</table></div></div>`;
+  }
+  function moves() {
+    const list = sessNow(false).filter(s => s.kit && s.kit !== 'NONE' && s.kit !== s.own).sort((a, b) => b.d.localeCompare(a.d));
+    return `<div class="card"><h2>${esc(t('movesTitle'))}</h2><p class="sub">${esc(t('movesSub'))}</p>${list.length ? `<table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cWho'))}</th><th>${esc(t('cUsed'))}</th><th>${esc(t('cOwn'))}</th><th class="hide-sm">${esc(t('cVenue'))}</th></tr>
+      ${list.slice(0, 50).map(s => `<tr><td>${esc(dLabel(s.d))}</td><td><b>${esc(s.who)}</b></td><td>${esc(s.kit)}</td><td>${esc(S.D.holder[s.kit] || t('una'))}</td><td class="hide-sm">${esc(s.venue)}</td></tr>`).join('')}</table>` : `<p>${esc(t('movesNone'))}</p>`}</div>`;
+  }
+  function camsTab(R) { const days = uniq(R.map(r => r.d)).sort(); return (R.length ? grid(R, days) : `<p class="lead">${esc(t('none'))}</p>`) + board() + moves(); }
+  // ---------------- Teams ----------------
   function chart(R, days) {
-    const orgs = S.D.orgs.filter(o => !S.org || o.name === S.org), W = Math.max(320, days.length * 30, ($('body').clientWidth || 800) - 36), H = 190, pad = 28;
+    const orgs = orgsSel(), W = Math.max(320, days.length * 30, ($('body').clientWidth || 800) - 36), H = 190, pad = 28;
     const tot = d => sum(R.filter(r => r.d === d), r => r.h), max = Math.max(1, ...days.map(tot)), bw = Math.min(46, Math.max(8, (W - pad) / days.length - 8));
     const nice = Math.ceil(max / 10) * 10 || 10, y = v => H - 20 - (v / nice) * (H - 40);
     let g = `<line x1="${pad}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#e5e7eb"/>`;
-    [0.5, 1].forEach(t => { g += `<line x1="${pad}" x2="${W}" y1="${y(nice * t)}" y2="${y(nice * t)}" stroke="#f0f1f3"/><text x="${pad - 4}" y="${y(nice * t) + 4}" font-size="10" text-anchor="end" fill="#9ca3af">${nice * t}</text>`; });
+    [0.5, 1].forEach(q => { g += `<line x1="${pad}" x2="${W}" y1="${y(nice * q)}" y2="${y(nice * q)}" stroke="#f0f1f3"/><text x="${pad - 4}" y="${y(nice * q) + 4}" font-size="10" text-anchor="end" fill="#9ca3af">${nice * q}</text>`; });
     days.forEach((d, i) => {
       let base = 0; const step = (W - pad) / days.length, x = pad + 4 + i * step + (step - 8 - bw) / 2;
       orgs.forEach(o => { const v = sum(R.filter(r => r.d === d && r.org === o.name), r => r.h); if (!v) return; const ci = S.D.orgs.indexOf(o);
         g += `<rect x="${x}" y="${y(base + v)}" width="${bw}" height="${y(base) - y(base + v)}" fill="${COLORS[ci % 4]}" rx="2"><title>${esc(dLabel(d))} · ${esc(o.name)}: ${f1(v)} h</title></rect>`; base += v; });
       if (days.length <= 31 && (days.length < 15 || i % 2 === 0)) g += `<text x="${x + bw / 2}" y="${H - 5}" font-size="10" text-anchor="middle" fill="#6b7280">${esc(dLabel(d))}</text>`;
     });
-    return `<div class="card"><h2>Daily footage by organization</h2><p class="sub">Hours per report day, stacked by organization.</p>
-      <div class="gridwrap"><svg width="${W}" height="${H}" role="img" aria-label="Daily footage hours">${g}</svg></div>
+    return `<div class="card"><h2>${esc(t('chartTitle'))}</h2><p class="sub">${esc(t('chartSub'))}</p><div class="gridwrap"><svg width="${W}" height="${H}" role="img">${g}</svg></div>
       <div class="legend">${orgs.map(o => `<span><span class="dot" style="background:${COLORS[S.D.orgs.indexOf(o) % 4]}"></span>${esc(o.name)}</span>`).join('')}</div></div>`;
   }
-  function sitesTab(R) {
-    if (!R.length) return '<p class="lead">No footage reports for this filter yet.</p>';
-    const vk = uniq(R.map(r => r.vid + '|' + r.venue));
-    const vrows = vk.map(k => { const r = R.filter(x => x.vid + '|' + x.venue === k); return { k, vid: k.split('|')[0], name: k.split('|').slice(1).join('|'), org: uniq(r.map(x => x.org)).join(', '), days: uniq(r.map(x => x.d)).length, cams: uniq(r.map(x => x.kit)).length, h: sum(r, x => x.h), last: uniq(r.map(x => x.d)).sort().pop() }; }).sort((a, b) => b.h - a.h);
-    const vmax = Math.max(...vrows.map(v => v.h));
-    // tasks: an EOD can list several tasks, so its hours count toward each (overlap)
-    const seen = {}, tk = {};
-    R.forEach(r => (r.tasks.length ? r.tasks : ['(no task picked)']).forEach(t => { const o = tk[t] = tk[t] || { h: 0, eods: new Set(), venues: new Set() }; o.h += r.h; o.eods.add(r.d + r.emp + r.venue); o.venues.add(r.venue); }));
-    const trows = Object.keys(tk).map(t => ({ t, h: tk[t].h, n: tk[t].eods.size, v: tk[t].venues.size })).sort((a, b) => b.h - a.h), tmax = Math.max(...trows.map(x => x.h));
-    return `<div class="card"><h2>Sites</h2><p class="sub">Filmed hours per venue.</p><table><tr><th>Venue</th><th class="hide-sm">Organization</th><th class="n">Days</th><th class="n">Cameras</th><th class="n">Hours</th><th class="hide-sm"></th><th>Last</th></tr>
-      ${vrows.map(v => `<tr><td><b>${esc(v.vid)}</b> ${esc(v.name)}</td><td class="hide-sm">${esc(v.org)}</td><td class="n">${v.days}</td><td class="n">${v.cams}</td><td class="n">${f1(v.h)}</td><td class="hide-sm" style="width:28%"><span class="bar" style="width:${(100 * v.h / vmax).toFixed(0)}%"></span></td><td>${esc(dLabel(v.last))}</td></tr>`).join('')}</table></div>
-      <div class="card"><h2>Tasks</h2><p class="sub">Tasks picked in the EOD. A report can list several tasks, so its hours count toward each of them.</p><table><tr><th>Task</th><th class="n">Reports</th><th class="n">Venues</th><th class="n">Hours</th><th class="hide-sm"></th></tr>
-      ${trows.map(x => `<tr><td>${esc(x.t)}</td><td class="n">${x.n}</td><td class="n">${x.v}</td><td class="n">${f1(x.h)}</td><td class="hide-sm" style="width:30%"><span class="bar" style="width:${(100 * x.h / tmax).toFixed(0)}%;background:#10b981"></span></td></tr>`).join('')}</table></div>`;
+  function compare(R) {
+    const ss = sessNow(false).filter(s => s.d < S.D.today);
+    const rows = orgsSel().map((o, i) => { const r = R.filter(x => x.org === o.name), days = uniq(r.map(x => x.d)), camDays = uniq(r.map(x => x.d + '|' + x.kit)).length, s = ss.filter(x => x.org === o.name), sent = s.filter(x => x.eod).length;
+      return `<tr><td><span class="dot" style="background:${COLORS[i % 4]}"></span><b>${esc(o.name)}</b></td><td class="n">${days.length}</td><td class="n">${days.length ? (camDays / days.length).toFixed(1) : '—'}</td><td class="n">${camDays ? f1(sum(r, x => x.h) / camDays) : '—'}</td><td class="n">${f1(sum(r, x => x.h))}</td><td class="n">${s.length ? Math.round(sent / s.length * 100) + '%' : '—'}</td></tr>`; }).join('');
+    return `<div class="card"><h2>${esc(t('cmpTitle'))}</h2><p class="sub">${esc(t('cmpSub'))}</p><table><tr><th>${esc(t('cOrg'))}</th><th class="n">${esc(t('cDays'))}</th><th class="n">${esc(t('cCamDay'))}</th><th class="n">${esc(t('cHpc'))}</th><th class="n">${esc(t('cHours'))}</th><th class="n">${esc(t('cEod'))}</th></tr>${rows}</table></div>`;
   }
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
+  function dod(R) {
+    const days = uniq(R.map(r => r.d)).sort(), last = days.slice(-14).reverse();
+    const row = d => { const i = days.indexOf(d), h = sum(R.filter(r => r.d === d), r => r.h), p = i > 0 ? sum(R.filter(r => r.d === days[i - 1]), r => r.h) : null, c = uniq(R.filter(r => r.d === d).map(r => r.org + '|' + r.kit)).length, ch = p ? Math.round((h - p) / p * 100) : null;
+      return `<tr><td>${esc(dLabel(d, true))}</td>${orgsSel().map(o => `<td class="n">${f1(sum(R.filter(r => r.d === d && r.org === o.name), r => r.h))}</td>`).join('')}<td class="n"><b>${f1(h)}</b></td><td class="n">${c}</td><td class="n">${ch == null ? '—' : `<span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}%</span>`}</td></tr>`; };
+    return `<div class="card"><h2>${esc(t('dodTitle'))}</h2><p class="sub">${esc(t('dodSub'))}</p><table><tr><th>${esc(t('cDay'))}</th>${orgsSel().map(o => `<th class="n">${esc(o.name)}</th>`).join('')}<th class="n">${esc(t('tot'))}</th><th class="n">${esc(t('cCams'))}</th><th class="n">${esc(t('cChg'))}</th></tr>${last.map(row).join('')}</table></div>`;
+  }
+  function teamsTab(R) { if (!R.length) return `<p class="lead">${esc(t('none'))}</p>`; const days = uniq(R.map(r => r.d)).sort(); return compare(R) + chart(R, days) + dod(R); }
+  // ---------------- Sites & tasks ----------------
+  function sitesTab(R) {
+    if (!R.length) return `<p class="lead">${esc(t('none'))}</p>`;
+    const vk = uniq(R.map(r => r.vid + '|' + r.venue));
+    const vrows = vk.map(k => { const r = R.filter(x => x.vid + '|' + x.venue === k); return { vid: k.split('|')[0], name: k.split('|').slice(1).join('|'), org: uniq(r.map(x => x.org)).join(', '), days: uniq(r.map(x => x.d)).length, cams: uniq(r.map(x => x.kit)).length, h: sum(r, x => x.h), last: uniq(r.map(x => x.d)).sort().pop() }; }).sort((a, b) => b.h - a.h);
+    const vmax = Math.max(...vrows.map(v => v.h)), tk = {};
+    R.forEach(r => (r.tasks.length ? r.tasks : [t('noTask')]).forEach(x => { const o = tk[x] = tk[x] || { h: 0, eods: new Set(), venues: new Set() }; o.h += r.h; o.eods.add(r.d + r.emp + r.venue); o.venues.add(r.venue); }));
+    const trows = Object.keys(tk).map(x => ({ x, h: tk[x].h, n: tk[x].eods.size, v: tk[x].venues.size })).sort((a, b) => b.h - a.h), tmax = Math.max(...trows.map(x => x.h));
+    return `<div class="card"><h2>${esc(t('sitesTitle'))}</h2><p class="sub">${esc(t('sitesSub'))}</p><table><tr><th>${esc(t('cVenue'))}</th><th class="hide-sm">${esc(t('cOrg'))}</th><th class="n">${esc(t('cDays'))}</th><th class="n">${esc(t('cCams'))}</th><th class="n">${esc(t('cHours'))}</th><th class="hide-sm"></th><th>${esc(t('cLast'))}</th></tr>
+      ${vrows.map(v => `<tr><td><b>${esc(v.vid)}</b> ${esc(v.name)}</td><td class="hide-sm">${esc(v.org)}</td><td class="n">${v.days}</td><td class="n">${v.cams}</td><td class="n">${f1(v.h)}</td><td class="hide-sm" style="width:28%"><span class="bar" style="width:${(100 * v.h / vmax).toFixed(0)}%"></span></td><td>${esc(dLabel(v.last))}</td></tr>`).join('')}</table></div>
+      <div class="card"><h2>${esc(t('tasksTitle'))}</h2><p class="sub">${esc(t('tasksSub'))}</p><table><tr><th>${esc(t('cTask'))}</th><th class="n">${esc(t('cReports'))}</th><th class="n">${esc(t('cVenues'))}</th><th class="n">${esc(t('cHours'))}</th><th class="hide-sm"></th></tr>
+      ${trows.map(x => `<tr><td>${esc(x.x)}</td><td class="n">${x.n}</td><td class="n">${x.v}</td><td class="n">${f1(x.h)}</td><td class="hide-sm" style="width:30%"><span class="bar" style="width:${(100 * x.h / tmax).toFixed(0)}%;background:#10b981"></span></td></tr>`).join('')}</table></div>`;
+  }
   $('period').onchange = e => { S.period = e.target.value; draw(); };
   $('prac').onchange = e => { S.prac = e.target.checked; draw(); };
+  $('langSeg').querySelectorAll('button').forEach(b => b.onclick = () => { S.lang = b.dataset.lang; ls.set('grape_dash_lang', S.lang); if (S.D) draw(); else chrome(); });
   $('refresh').onclick = load;
-  load();
+  chrome(); load();
 })();
 </script>
 </body>
