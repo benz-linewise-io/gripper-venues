@@ -81,7 +81,8 @@ function buildData_(T, today) {
   var sessOut = (T.Sessions || []).filter(function (s) { return !isTest(s.employee_id) && s.status !== 'replaced'; }).map(function (s) {
     var d = dcs[s.employee_id] || {}, e = eodBySess[s.session_id], sup = isSup(d);
     var sch = ws[s.venue_uuid] || { s: hm_(s.venue_start), e: '', ot: '' }, tin = tin_(s.original_photo_time || s.photo_time);
-    var late = sch.s && tin && mins(tin) - mins(sch.s) > lateMin ? mins(tin) - mins(sch.s) : 0;
+    var first = !(Number(s.seq) > 1) && !s.replaces_session_id;   // a later venue the same day (seq 2+) is not lateness
+    var late = first && sch.s && tin && mins(tin) - mins(sch.s) > lateMin ? mins(tin) - mins(sch.s) : 0;
     return { d: day_(s.work_date), mode: String(s.mode || 'official'), emp: s.employee_id, who: name(s.employee_id), org: sup ? cfg.supOrg : cfg.dcOrg,
       kit: String(s.kit || '').toUpperCase(), own: String(d.kit || '').toUpperCase(), venue: String(s.venue_name || ''), vid: String(s.venue_id || ''),
       tin: tin, ws: sch.s, we: sch.e, ot: sch.ot, late: late, photo: String(s.photo_id || ''),

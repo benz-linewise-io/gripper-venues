@@ -12,6 +12,7 @@ const T = {
   Sessions: [{ session_id: 's1', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'NSP', venue_id: 'BKK-15', work_date: '2026-12-17', status: 'closed', mode: 'official' },
     { session_id: 's2', employee_id: 'VN-TH-020', kit: 'NONE', venue_name: 'โรงงาน', venue_id: 'SKN-01', work_date: '2026-12-17', status: 'closed', mode: 'official' },
     { session_id: 's3', employee_id: 'VN-TH-092', kit: 'GR12', venue_name: 'NSP', venue_id: 'BKK-15', venue_uuid: 'u15', work_date: '2026-12-17', status: 'open', mode: 'official', photo_time: '2026-12-17T09:40:10.000+07:00', photo_id: 'PH1', venue_start: '9:00' },
+    { session_id: 's6', employee_id: 'VN-TH-092', kit: 'GR12', venue_name: 'NSP', venue_uuid: 'u15', work_date: '2026-12-17', status: 'open', mode: 'official', seq: 2, photo_time: '2026-12-17T14:27:00.000+07:00' },
     { session_id: 's4', employee_id: 'TEST-001', kit: 'GR20', venue_name: 'x', work_date: '2026-12-17', status: 'closed', mode: 'official' },
     { session_id: 's5', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'TDP', work_date: '2026-12-16', status: 'closed', mode: 'practice' }],
   EODs: [{ eod_id: 'e1', session_id: 's1', employee_id: 'VN-TH-091', work_date: '2026-12-17', mode: 'official', filmed_hours: 6.5, sd_cards: 2, kit_condition: 'ok', tasks_json: '["แพ็คของ"]' },
@@ -29,6 +30,7 @@ assert.deepStrictEqual(D.orgs.map(o => [o.name, o.kits.length]), [['BKK', 2], ['
 const s3 = D.sess.find(x => x.who === 'ปกป้อง');
 assert.deepStrictEqual([s3.tin, s3.ws, s3.we, s3.late, s3.photo], ['09:40', '09:00', '21:00', 40, 'PH1'], 'check-in time, shift, late');
 assert.strictEqual(D.sess.find(x => x.who === 'Bank').late, 0, 'no schedule → never late');
+assert.strictEqual(D.sess.filter(x => x.who === 'ปกป้อง')[1].late, 0, 'second venue of the day is not late');
 assert.deepStrictEqual(D.openToday, ['ปกป้อง'], 'checked in without EOD');
 const txt = summaryText_(buildData_(T, '2026-12-17'), '2026-12-17', 'https://x');
 assert.ok(/20\.0 h filmed from 3 cameras/.test(txt), txt);
