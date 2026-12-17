@@ -35,7 +35,7 @@ function buildData_(T, today) {
   var dcs = {}; (T.DCs || []).forEach(function (d) { dcs[d.employee_id] = d; });
   var isSup = function (d) { return String(d && d.project_id || '').toUpperCase() === 'SUP'; };
   var isTest = function (id) { var d = dcs[id]; return /^TEST/i.test(id) || (d && String(d.project_id || '').toUpperCase() === 'TEST'); };
-  var name = function (id) { var d = dcs[id] || {}; return String(d.nickname || d.name_th || d.name_en || id); };
+  var name = function (id) { var d = dcs[id] || {}; return String(d.nickname || d.name_th || d.name_en || d.project_id || id); };
   var sess = {}; (T.Sessions || []).forEach(function (s) { sess[s.session_id] = s; });
   var cams = {}; (T['Camera hours'] || []).forEach(function (c) { (cams[c.eod_id] = cams[c.eod_id] || []).push(c); });
   var rows = [];
@@ -60,7 +60,7 @@ function buildData_(T, today) {
   var orgs = [{ name: cfg.dcOrg, kits: uniq_(dcKits).sort() }, { name: cfg.supOrg, kits: (cfg.supKits || []).slice() }];
   // who holds each camera (a DC with no name in HR = nobody, e.g. a no-show)
   var holder = {};
-  holders.forEach(function (d) { if (d.nickname || d.name_th || d.name_en) holder[String(d.kit).toUpperCase()] = name(d.employee_id); });
+  holders.forEach(function (d) { if (d.nickname || d.name_th || d.name_en || d.line_user_id) holder[String(d.kit).toUpperCase()] = (d.nickname || d.name_th || d.name_en) ? name(d.employee_id) : String(d.project_id || d.employee_id); });   // linked LINE account counts even if HR blanked the name
   (cfg.supKits || []).forEach(function (k) { if (!holder[k]) holder[k] = cfg.supOrg + ' team'; });
   var unassigned = (cfg.kits || []).map(function (k) { return String(k).toUpperCase(); }).filter(function (k) { return !holder[k]; });
   // who checked in today but has no EOD yet (for the alert)
