@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.6.0';
+var APP_VERSION = '0.6.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -672,7 +672,8 @@ var ACTIONS = {
   attManual: function (b) { return attManual_(b); },
   attLeadEod: function (b) { return attLeadEod_(b); },
   attReview: function (b) { return attReview_(b); },
-  attDecide: function (b) { return attDecide_(b); }
+  attDecide: function (b) { return attDecide_(b); },
+  attDecideMany: function (b) { return attDecideMany_(b); }
 };
 var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000 };
 
@@ -755,7 +756,7 @@ function publicConfig_(c) {
   return {
     projects: c.projects, taskTypes: c.taskTypes, statuses: c.statuses, environmentTypes: c.environmentTypes,
     defaultStatus: c.defaultStatus, regionMap: c.regionMap.map(function (r) { return { th: r.th, en: r.en }; }),
-    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity'].concat(attOn_() ? ['attend'] : []), hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
+    reviewerMention: c.reviewerMention || '', features: ['photo', 'mine', 'needs_info', 'follow_up', 'ping', 'sync_now', 'bulk_users', 'hours', 'capacity', 'att_bulk'].concat(attOn_() ? ['attend'] : []), hereRadiusM: c.hereRadiusM || 200, duplicateRadiusM: c.duplicateRadiusM || 150, minClientVersion: c.minClientVersion || ''
   };
 }
 
@@ -2950,6 +2951,38 @@ function attDecide_(b) {
     if (day) out.day = { travel: day.r.travel, travelReason: day.r.travelReason, hoursStatus: day.r.hoursStatus, net: day.r.net,
       items: day.r.items.filter(function (i) { return i.open; }).map(function (it) { return attPublicItem_(day, it); }) };
     idemPut_(b.submissionId, me.sub, 'attDecide', out);
+    return out;
+  });
+}
+
+/** Bulk decisions: one reason, many day items, one recompute. -> { ok, results: [{ employeeId, date, item, ok, message? }] } */
+function attDecideMany_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var reason = CORE.cleanText(b.reason, 300), list = Array.isArray(b.items) ? b.items.slice(0, 200) : [];
+  if (!list.length) throw new AppError('bad_request', 'items');
+  var dcs = {}; attTbl_('DCs').all().forEach(function (d) { dcs[d.employee_id] = d; });
+  var approver = isApprover_(me), results = [], recs = [];
+  list.forEach(function (x) {
+    var emp = CORE.clean(x.employeeId, 30), date = String(x.date || '').slice(0, 10), item = CORE.clean(x.item, 80), dec = CORE.clean(x.decision, 20), type = item.split(':')[0];
+    var res = { employeeId: emp, date: date, item: item, ok: false };
+    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+    var needWhy = (item === 'travel' && dec !== 'clear') || (type === 'over_end' && dec === 'approve');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (item !== 'travel' && !ATTC_ITEMS[type]) || ok.indexOf(dec) < 0) res.message = 'bad request';
+    else if (!dcs[emp]) res.message = 'DC not found';
+    else if ((item === 'travel' || (type === 'over_end' && dec === 'approve')) && !approver) res.message = 'เฉพาะ Benz / Nene อนุมัติได้';
+    else if (needWhy && reason.length < 3) res.message = 'ใส่เหตุผล';
+    else { res.ok = true; recs.push({ ts: CORE.nowIso(), actor: me.sub, actor_name: me.nickname || me.display_name || '', employee_id: emp, work_date: date, item: item, decision: dec, reason: reason, decision_id: b.submissionId + ':' + recs.length }); }
+    results.push(res);
+  });
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var T = attTbl_('Decisions');
+    recs.forEach(function (rec) { T.insert(rec); attAudit_(me.sub, 'decision.' + rec.item.split(':')[0], 'day', rec.employee_id + '|' + rec.work_date, null, rec, reason); });
+    if (recs.length) { try { attRecompute_(); } catch (e) { attError_('recompute', me, e.code || 'server', e.message); } }
+    var out = { ok: true, saved: recs.length, results: results };
+    idemPut_(b.submissionId, me.sub, 'attDecideMany', out);
     return out;
   });
 }

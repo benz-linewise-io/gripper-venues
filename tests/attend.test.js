@@ -509,6 +509,15 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   const sid = uuid(); call({ action: 'attDecide', idToken: LEAD, submissionId: sid, employeeId: 'VN-TH-091', date: '2026-12-10', item: 'travel', decision: 'deny', reason: 'test' });
   call({ action: 'attDecide', idToken: LEAD, submissionId: sid, employeeId: 'VN-TH-091', date: '2026-12-10', item: 'travel', decision: 'deny', reason: 'test' });
   assert.strictEqual(new ctx.Tbl('ATT', 'Decisions').all().length, 4);
+  // bulk: one reason, many items; invalid items reported, valid ones saved; retry safe
+  const bsid = uuid(), bulk = { action: 'attDecideMany', idToken: LEAD, submissionId: bsid, reason: 'รถติด',
+    items: [{ employeeId: 'VN-TH-091', date: '2026-12-09', item: 'travel', decision: 'allow' }, { employeeId: 'VN-TH-091', date: '2026-12-12', item: 'travel', decision: 'deny' }, { employeeId: 'NOPE', date: '2026-12-12', item: 'travel', decision: 'deny' }, { employeeId: 'VN-TH-091', date: '2026-12-12', item: 'bogus:x', decision: 'ack' }] };
+  let br = call(bulk);
+  assert.ok(br.ok && br.saved === 2, JSON.stringify(br));
+  assert.deepStrictEqual(br.results.map(x => x.ok), [true, true, false, false]);
+  call(bulk); assert.strictEqual(new ctx.Tbl('ATT', 'Decisions').all().length, 6, 'bulk retry does not duplicate');
+  assert.strictEqual(call(Object.assign({}, bulk, { submissionId: uuid(), reason: '' })).saved, 0, 'travel needs a reason');
+  assert.strictEqual(call(Object.assign({}, bulk, { submissionId: uuid(), idToken: DC1 })).code, 'forbidden');
   // practice records never count
   assert.ok(!new ctx.Tbl('ATT', 'Daily summary').all().some(x => x.first_venue && /True Digital/.test(x.first_venue)));
   // supervisor row (project_id SUP, no camera): may use kit NONE; shows in Daily summary, not in Adecco hours
