@@ -113,6 +113,7 @@ function summaryText_(D, day, url) {
   if (idle.length) L.push('💤 Idle: ' + idle.join(' · '));
   if (D.unassigned.length) L.push('🚫 Not assigned: ' + D.unassigned.join(', '));
   if (url) L.push('<' + url + '|Open the dashboard>');
+  L.push('_Data as of ' + Utilities.formatDate(new Date(D.generatedAt), TZ, 'HH:mm') + ' (Bangkok) · self-reported in EOD, not QC-checked · EODs sent later show in the dashboard only_');
   return L.join('\n');
 }
 /** Daily trigger target. Posts today's summary to the Slack webhook in Script properties. */

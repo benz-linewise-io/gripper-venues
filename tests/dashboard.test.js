@@ -1,7 +1,7 @@
 // Dashboard data + Slack text (pure parts of dashboard/Code.gs).
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const ctx = { console, JSON, Math, Date, Object, String, Number, Array, module: { exports: {} },
-  Utilities: { formatDate: (d, tz, f) => { const x = new Date(d.getTime() + 7 * 3600e3); if (f === 'yyyy-MM-dd') return x.toISOString().slice(0, 10); return x.toUTCString().slice(0, 3) + ' ' + x.getUTCDate() + ' ' + x.toUTCString().slice(8, 11); } } };
+  Utilities: { formatDate: (d, tz, f) => { const x = new Date(d.getTime() + 7 * 3600e3); if (f === 'yyyy-MM-dd') return x.toISOString().slice(0, 10); if (f === 'HH:mm') return x.toISOString().slice(11, 16); return x.toUTCString().slice(0, 3) + ' ' + x.getUTCDate() + ' ' + x.toUTCString().slice(8, 11); } } };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname + '/../dashboard/Code.gs', 'utf8'), ctx);
 const { buildData_, summaryText_ } = ctx.module.exports;
 const T = {
@@ -30,7 +30,7 @@ const txt = summaryText_(buildData_(T, '2026-12-17'), '2026-12-17', 'https://x')
 assert.ok(/20\.0 h filmed from 3 cameras/.test(txt), txt);
 assert.ok(/\*BKK\*: 6\.5 h · 1 of 2 cameras · reported by นัท/.test(txt), txt);
 assert.ok(/\*Samut Sakhon\*: 13\.5 h · 2 of 10 cameras · reported by Bank/.test(txt), txt);
-assert.ok(/Damaged: GR02/.test(txt) && /no EOD yet: ปกป้อง/.test(txt) && /<https:\/\/x\|Open the dashboard>/.test(txt), txt);
+assert.ok(/Damaged: GR02/.test(txt) && /no EOD yet: ปกป้อง/.test(txt) && /<https:\/\/x\|Open the dashboard>/.test(txt) && /_Data as of \d\d:\d\d \(Bangkok\) · self-reported in EOD, not QC-checked/.test(txt), txt);
 assert.ok(!/practice/i.test(txt));
 assert.ok(/💤 Idle: BKK GR12 \(ปกป้อง\) · Samut Sakhon GR03, GR04, GR05, GR06, GR07, GR08, GR09, GR10/.test(txt), txt);
 assert.ok(/🚫 Not assigned: GR13, GR14, GR15, GR16, GR17, GR18, GR19, GR20/.test(txt), txt);
