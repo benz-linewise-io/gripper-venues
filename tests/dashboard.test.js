@@ -1,0 +1,40 @@
+// Dashboard data + Slack text (pure parts of dashboard/Code.gs).
+const assert = require('assert'), fs = require('fs'), vm = require('vm');
+const ctx = { console, JSON, Math, Date, Object, String, Number, Array, module: { exports: {} },
+  Utilities: { formatDate: (d, tz, f) => { const x = new Date(d.getTime() + 7 * 3600e3); if (f === 'yyyy-MM-dd') return x.toISOString().slice(0, 10); return x.toUTCString().slice(0, 3) + ' ' + x.getUTCDate() + ' ' + x.toUTCString().slice(8, 11); } } };
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname + '/../dashboard/Code.gs', 'utf8'), ctx);
+const { buildData_, summaryText_ } = ctx.module.exports;
+const T = {
+  Settings: [],
+  DCs: [{ employee_id: 'VN-TH-091', project_id: 'GRA-TH-001', nickname: 'นัท', kit: 'GR11' }, { employee_id: 'VN-TH-092', project_id: 'GRA-TH-002', nickname: 'ปกป้อง', kit: 'GR12' },
+    { employee_id: 'VN-TH-020', project_id: 'SUP', nickname: 'Bank', kit: 'NONE' }, { employee_id: 'TEST-001', project_id: 'TEST', nickname: 'TEST', kit: 'GR20' }],
+  Sessions: [{ session_id: 's1', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'NSP', venue_id: 'BKK-15', work_date: '2026-12-17', status: 'closed', mode: 'official' },
+    { session_id: 's2', employee_id: 'VN-TH-020', kit: 'NONE', venue_name: 'โรงงาน', venue_id: 'SKN-01', work_date: '2026-12-17', status: 'closed', mode: 'official' },
+    { session_id: 's3', employee_id: 'VN-TH-092', kit: 'GR12', venue_name: 'NSP', venue_id: 'BKK-15', work_date: '2026-12-17', status: 'open', mode: 'official' },
+    { session_id: 's4', employee_id: 'TEST-001', kit: 'GR20', venue_name: 'x', work_date: '2026-12-17', status: 'closed', mode: 'official' },
+    { session_id: 's5', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'TDP', work_date: '2026-12-16', status: 'closed', mode: 'practice' }],
+  EODs: [{ eod_id: 'e1', session_id: 's1', employee_id: 'VN-TH-091', work_date: '2026-12-17', mode: 'official', filmed_hours: 6.5, sd_cards: 2, kit_condition: 'ok', tasks_json: '["แพ็คของ"]' },
+    { eod_id: 'e2', session_id: 's2', employee_id: 'VN-TH-020', work_date: '2026-12-17', mode: 'official', filmed_hours: 13.5, sd_cards: 3, kit_condition: 'damaged', tasks_json: '[]' },
+    { eod_id: 'e4', session_id: 's4', employee_id: 'TEST-001', work_date: '2026-12-17', mode: 'official', filmed_hours: 3, tasks_json: '[]' },
+    { eod_id: 'e5', session_id: 's5', employee_id: 'VN-TH-091', work_date: '2026-12-16', mode: 'practice', filmed_hours: 2, tasks_json: '[]' }],
+  'Camera hours': [{ eod_id: 'e2', kit: 'GR01', filmed_hours: 7.5, sd_cards: 2, org: 'Samut Sakhon', kit_condition: 'ok' }, { eod_id: 'e2', kit: 'GR02', filmed_hours: 6, sd_cards: 1, org: 'Samut Sakhon', kit_condition: 'damaged' }]
+};
+const D = JSON.parse(JSON.stringify(buildData_(T, '2026-12-17')));
+assert.strictEqual(D.rows.length, 4, 'DC row (no Camera hours yet) + 2 team cameras + practice; TEST skipped');
+const off = D.rows.filter(r => r.mode !== 'practice');
+assert.deepStrictEqual(off.map(r => [r.org, r.kit, r.h]).sort(), [['BKK', 'GR11', 6.5], ['Samut Sakhon', 'GR01', 7.5], ['Samut Sakhon', 'GR02', 6]].sort());
+assert.deepStrictEqual(D.orgs.map(o => [o.name, o.kits.length]), [['BKK', 2], ['Samut Sakhon', 10]]);
+assert.deepStrictEqual(D.openToday, ['ปกป้อง'], 'checked in without EOD');
+const txt = summaryText_(buildData_(T, '2026-12-17'), '2026-12-17', 'https://x');
+assert.ok(/20\.0 h filmed from 3 cameras/.test(txt), txt);
+assert.ok(/\*BKK\*: 6\.5 h · 1 of 2 cameras · reported by นัท/.test(txt), txt);
+assert.ok(/\*Samut Sakhon\*: 13\.5 h · 2 of 10 cameras · reported by Bank/.test(txt), txt);
+assert.ok(/Damaged: GR02/.test(txt) && /no EOD yet: ปกป้อง/.test(txt) && /<https:\/\/x\|Open the dashboard>/.test(txt), txt);
+assert.ok(!/practice/i.test(txt));
+// sample data for the page render test
+const sample = JSON.parse(JSON.stringify(buildData_(T, '2026-12-17')));
+for (let i = 1; i <= 12; i++) { const d = '2026-12-' + String(5 + i).padStart(2, '0');
+  ['GR11', 'GR12', 'GR13', 'GR14', 'GR15'].forEach((k, j) => sample.rows.push({ d, mode: 'official', org: 'BKK', kit: k, h: 3 + ((i * 7 + j * 3) % 50) / 10, sd: 2, who: ['นัท', 'ปกป้อง', 'ก้อง', 'มาร์ค', 'ฝน'][j], emp: 'e' + j, venue: ['NSP', 'Choice Mart', 'Winnergem Group'][j % 3], vid: ['BKK-15', 'BKK-02', 'BKK-07'][j % 3], tasks: [['แพ็คของ', 'ประกอบชิ้นงาน', 'ล้างจาน'][(i + j) % 3]], bad: false }));
+  ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06'].forEach((k, j) => i > 6 && sample.rows.push({ d, mode: 'official', org: 'Samut Sakhon', kit: k, h: 6 + ((i + j) % 4) / 2, sd: 1, who: 'Bank', emp: 'b', venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', tasks: ['แพ็คอาหารทะเล'], bad: false })); }
+fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
+console.log('dashboard data + slack text ok');
