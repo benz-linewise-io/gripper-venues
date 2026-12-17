@@ -529,6 +529,24 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   ctx.tblReset_(true); ctx.attRecompute_();
   assert.ok(new ctx.Tbl('ATT', 'Daily summary').all().some(r => r.employee_id === 'VN-TH-020'), 'supervisor in Daily summary');
   assert.ok(!new ctx.Tbl('ATT', 'Adecco hours').all().some(r => r.employee_id === 'VN-TH-020'), 'supervisor not in Adecco hours');
+  // supervisor EOD: hours per team camera → Camera hours rows (org Samut Sakhon); validation per camera
+  const S2 = new ctx.Tbl('ATT', 'Sessions');
+  S2.insert({ session_id: 'sup-s1', employee_id: 'VN-TH-020', work_date: '2026-12-17', mode: 'official', venue_id: 'SKN-01', venue_name: 'โรงงานสมุทรสาคร', kit: 'NONE', photo_time: '2026-12-17T08:00:00.000+07:00', status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  const sup = S2.find('session_id', 'sup-s1'), base = { submissionId: uuid(), sessionId: 'sup-s1', submitTime: '2026-12-17T17:00:00.000+07:00' };
+  const bad = (cams, code) => { try { ctx.eodValues_(Object.assign({}, base, { cameras: cams }), cfg); return 'no error'; } catch (e) { return (e.extra && e.extra.errors || []).map(x => x.code).join(','); } };
+  assert.strictEqual(bad([], 'x'), 'required');
+  assert.strictEqual(bad([{ kit: 'GR15', filmedHours: 2, sdCards: 1 }]), 'kit', 'only the team cameras');
+  assert.strictEqual(bad([{ kit: 'GR01', filmedHours: 2, sdCards: 1 }, { kit: 'GR01', filmedHours: 1, sdCards: 1 }]), 'kit', 'no duplicates');
+  assert.strictEqual(bad([{ kit: 'GR01', filmedHours: 99, sdCards: 1 }]), 'hours');
+  assert.strictEqual(bad([{ kit: 'GR01', filmedHours: 2, sdCards: 1, kitCondition: 'damaged' }]), 'condition', 'damaged needs a note');
+  assert.throws(() => ctx.writeEod_(sup, ctx.eodValues_(Object.assign({}, base, { filmedHours: 0, sdCards: 0, kitCondition: 'ok' }), cfg), base, cfg, Date.now(), 'U', '', ''), /team cameras/);
+  const v2 = ctx.eodValues_(Object.assign({}, base, { cameras: [{ kit: 'GR01', filmedHours: 7.5, sdCards: 2 }, { kit: 'gr02', filmedHours: 6, sdCards: 1, kitCondition: 'damaged', kitNote: 'สายหลวม' }] }), cfg);
+  assert.strictEqual(v2.hrs, 13.5); assert.strictEqual(v2.sd, 3); assert.strictEqual(v2.cond, 'damaged');
+  const out2 = ctx.writeEod_(sup, v2, base, cfg, Date.parse(base.submitTime), 'U', '', '');
+  assert.ok(out2.ok && !out2.session.eod.flags.includes('filmed_over_span'), 'team hours longer than the visit are fine');
+  const ch = new ctx.Tbl('ATT', 'Camera hours').all().filter(r => r.employee_id === 'VN-TH-020');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ch.map(r => [r.kit, Number(r.filmed_hours), r.org]))), [['GR01', 7.5, 'Samut Sakhon'], ['GR02', 6, 'Samut Sakhon']]);
+  assert.ok(new ctx.Tbl('ATT', 'Camera hours').all().some(r => r.org === 'BKK' && /^GR/.test(r.kit)), 'DC EODs also land in Camera hours (org BKK)');
   // venues listing carries end / OT end for the app
   assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
 });

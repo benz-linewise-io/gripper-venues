@@ -25,7 +25,7 @@ var ATTC_SCHEMA = {
     'hours_pending_days', 'absent_days', 'leave_days', 'calc_at']
 };
 Object.keys(ATTC_SCHEMA).forEach(function (k) { ATT_SCHEMA[k] = ATTC_SCHEMA[k]; });
-['Decisions', 'Daily summary', 'Adecco hours'].forEach(function (k) { if (SCHEMA_AUTOCREATE.indexOf(k) < 0) SCHEMA_AUTOCREATE.push(k); });
+['Decisions', 'Daily summary', 'Adecco hours', 'Camera hours'].forEach(function (k) { if (SCHEMA_AUTOCREATE.indexOf(k) < 0) SCHEMA_AUTOCREATE.push(k); });
 ATT_SCHEMA.Sessions = ATT_SCHEMA.Sessions.concat(['venue_end', 'venue_ot_end']);   // snapshot at check-in (appended columns)
 
 ATT_DEFAULTS.holidays = ['2026-12-31', '2027-01-01'];   // Adecco agreement: like Sunday (1x / 3x)
