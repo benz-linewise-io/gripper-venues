@@ -339,6 +339,21 @@ with sync_playwright() as p:
     pg, _ = open_(c, 'mock=1&as=staff&p=guava&tour=0'); pg.wait_for_timeout(1200)
     check(pg.locator('.tabs a[data-v=work]').count() == 0, 'Guava link: no check-in tab for non-Grape staff')
     c.close()
+
+    # ---- small phones: lead tab with every section open, approvals tab ----
+    for w, h in [(320, 640), (375, 667)]:
+        c = ctx(b, w, h)
+        pg, _ = open_(c, 'mock=1&as=admin&p=grape&tour=0&practice=0&client=1'); pg.wait_for_selector('[data-at=lead]'); pg.click('[data-at=lead]'); pg.wait_for_selector('.qrow', timeout=8000); pg.wait_for_timeout(600)
+        pg.evaluate("document.querySelectorAll('h3.sec.shut').forEach(h => h.click())"); pg.wait_for_timeout(400)
+        pg.select_option('#fxDc', index=1); pg.evaluate("document.querySelector('#fxLook').click()"); pg.wait_for_selector('[data-fx=\"0\"]', timeout=5000)
+        pg.select_option('#ovDc', index=1); pg.evaluate("document.querySelector('#ovLook').click()"); pg.wait_for_selector('[data-ov=allow]', timeout=5000); pg.wait_for_timeout(300)
+        check(pg.locator('#fxDc.err, #ovDc.err').count() == 0, f'{w}px: picked DC fields not red')
+        overflow(pg, f'{w}px lead tab, all sections open')
+        shot(pg, f'small_{w}_lead')
+        pg.click('.tabs a[data-v=review]'); pg.wait_for_timeout(1200)
+        pg.evaluate("document.querySelectorAll('h3.sec.shut').forEach(h => h.click())"); pg.wait_for_timeout(400)
+        overflow(pg, f'{w}px approvals tab')
+        c.close()
     b.close()
 
 print('timings', json.dumps(timings))

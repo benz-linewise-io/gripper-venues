@@ -211,6 +211,8 @@
     return r;
   }
   function isLead() { return APP().isRole('grape_lead'); }
+  // a field marked red clears as soon as it is changed (0.7.4: the DC picker stayed red after picking)
+  ['change', 'input'].forEach(ev => document.addEventListener(ev, e => { const el = e.target; if (el && el.classList && el.classList.contains('err')) el.classList.remove('err'); }, true));
   const isInt = () => !!(A.data && A.data.dc && A.data.dc.internal);
   const isSup = () => !!(A.data && A.data.dc && String(A.data.dc.project_id || '').toUpperCase() === 'SUP');
   const noKitTxt = () => isInt() && !isSup() ? t('noKitInt') : t('noKit');
