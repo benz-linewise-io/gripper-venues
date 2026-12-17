@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 — leads can correct hours / SD and override travel on any day
+- **Fix filmed hours / SD (any lead):** ลงเวลา → หัวหน้า → "แก้ชั่วโมงถ่าย / SD": pick DC + date → each EOD shows what the DC sent; set new hours / SD + reason. The DC's numbers stay in filmed_hours / sd_cards; the correction goes to new columns fixed_hours / fixed_sd / fixed_by / fixed_at / fixed_reason; Camera hours follows; audited; DC history shows the fixed value.
+- **Travel override on any day (Benz / Nene):** "แก้ค่าเดินทาง": pick DC + date → current status → allow / deny (reason) / clear. Works even after the day left the review queue.
+
 ## 0.7.2 — internal team code + covered buttons
 - **Team code to join as internal:** one shared code, set or changed by an admin in Clock in → Lead (card "รหัสทีมงานภายใน"). Only a salted SHA-256 is kept in Script Properties; the code is never stored or logged in clear. 5 wrong tries per hour per LINE account, then blocked for an hour. No code set = nobody new can join. People already joined (Benz, Bank) are not asked.
 - Approvals: the sticky save bar (and bulk bars) no longer cover the last card's buttons — the page gets room underneath.

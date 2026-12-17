@@ -20,7 +20,8 @@ var ATT_SCHEMA = {
     'replaces_session_id', 'replaced_by', 'eod_id', 'entered_by', 'entry_reason', 'created_at'],
   EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
     'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
-    'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at'],
+    'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at',
+    'fixed_hours', 'fixed_sd', 'fixed_by', 'fixed_at', 'fixed_reason'],   // 0.7.3: lead correction; the DC's own numbers stay in filmed_hours / sd_cards
   // One row per camera per EOD (DC: their own camera; supervisor: each team camera they report). Feeds the filmed-hours dashboard.
   'Camera hours': ['eod_id', 'session_id', 'work_date', 'mode', 'org', 'employee_id', 'reporter', 'venue_id', 'venue_name', 'kit', 'filmed_hours', 'sd_cards', 'kit_condition', 'kit_note', 'entered_by', 'created_at'],
   'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes'],   // read by header name (attSchedMap_)
@@ -241,7 +242,7 @@ function sessOut_(s, eod) {
   return { session_id: s.session_id, work_date: wd_(s.work_date), mode: s.mode, seq: Number(s.seq) || 1, venue_uuid: s.venue_uuid, venue_name: s.venue_name,
     photo_time: s.photo_time, server_time: s.server_time, distance_m: s.distance_m === '' ? null : Number(s.distance_m), kit: s.kit, flags: String(s.flags || '').split(',').filter(Boolean),
     status: s.status, entered_by: s.entered_by ? 'lead' : '',
-    eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: Number(eod.filmed_hours), sd_cards: Number(eod.sd_cards), kit_condition: eod.kit_condition, distance_m: eod.distance_m === '' ? null : Number(eod.distance_m), flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
+    eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: attEodHrs_(eod), sd_cards: attEodSd_(eod), fixed: eod.fixed_hours !== '' && eod.fixed_hours != null, kit_condition: eod.kit_condition, distance_m: eod.distance_m === '' ? null : Number(eod.distance_m), flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
 }
 function mySessions_(empId, days) {
   var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5);
@@ -289,6 +290,50 @@ function savePhoto_(subId, data, me, practice) {
   }
   return { id: f.getId(), pub: pub };
 }
+// ---------------- EOD hours / SD correction by a lead (0.7.3) ----------------
+function attEodHrs_(e) { return e.fixed_hours !== '' && e.fixed_hours != null ? Number(e.fixed_hours) : Number(e.filmed_hours); }
+function attEodSd_(e) { return e.fixed_sd !== '' && e.fixed_sd != null ? Number(e.fixed_sd) : Number(e.sd_cards); }
+/** EODs of one DC-day. body: { employeeId, date } -> { eods: [{ eod_id, venue_name, kit, submit_time, filmed_hours, sd_cards, original_hours, original_sd, fixed }] } */
+function attDayEods_(b) {
+  caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  var emp = CORE.clean(b.employeeId, 30), date = String(b.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('bad_request', 'date');
+  var ses = {}; attTbl_('Sessions').filter(function (s) { return s.employee_id === emp; }).forEach(function (s) { ses[s.session_id] = s; });
+  var eods = attTbl_('EODs').filter(function (e) { return e.employee_id === emp && wd_(e.work_date) === date; }).map(function (e) {
+    var s = ses[e.session_id] || {};
+    return { eod_id: e.eod_id, venue_name: s.venue_name || '', kit: s.kit || '', submit_time: e.submit_time, filmed_hours: attEodHrs_(e), sd_cards: attEodSd_(e),
+      original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: e.fixed_hours !== '' && e.fixed_hours != null, mode: e.mode };
+  });
+  return { ok: true, eods: eods };
+}
+/** Correct filmed hours / SD on one EOD. Any lead; reason required; audited; the DC's own numbers are kept. body: { submissionId, eodId, filmedHours, sdCards, reason } */
+function attFixEod_(b) {
+  var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
+  checkSubmissionId_(b.submissionId);
+  var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
+  var cfg = attCfg_(), hrs = numOrNull_(b.filmedHours), sd = numOrNull_(b.sdCards), reason = CORE.cleanText(b.reason, 300), errs = [];
+  if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'filmedHours', code: 'range' });
+  if (sd == null || sd < 0 || sd > cfg.maxSdCards || Math.floor(sd) !== sd) errs.push({ field: 'sdCards', code: 'range' });
+  if (reason.length < 3) errs.push({ field: 'reason', code: 'required' });
+  if (errs.length) throw new AppError('invalid', 'กรุณาตรวจชั่วโมง / SD / เหตุผล', { errors: errs });
+  hrs = Math.round(hrs * 100) / 100;
+  return withLock_(function () {
+    var again = idemGet_(b.submissionId, me.sub); if (again) return again;
+    var E = attTbl_('EODs'), e = E.find('eod_id', String(b.eodId || '').slice(0, 60));
+    if (!e) throw new AppError('not_found', 'ไม่พบ EOD');
+    var before = { filmed_hours: attEodHrs_(e), sd_cards: attEodSd_(e) }, now = CORE.nowIso();
+    E.update(e, { fixed_hours: hrs, fixed_sd: sd, fixed_by: me.nickname || me.display_name || me.sub, fixed_at: now, fixed_reason: reason });
+    // the filmed-hours feed follows the correction (the DC's own camera row; a supervisor's team cameras are not touched)
+    var C = attTbl_('Camera hours'), s = attTbl_('Sessions').find('session_id', e.session_id) || {};
+    C.filter(function (c) { return c.eod_id === e.eod_id && c.employee_id === e.employee_id && (c.kit === s.kit || !s.kit); }).slice(0, 1).forEach(function (c) { C.update(c, { filmed_hours: hrs, sd_cards: sd }); });
+    attAudit_(me.sub, 'eod.fix', 'eod', e.eod_id, before, { filmed_hours: hrs, sd_cards: sd }, reason);
+    attDirty_();
+    var out = { ok: true, eod: { eod_id: e.eod_id, filmed_hours: hrs, sd_cards: sd, original_hours: Number(e.filmed_hours), original_sd: Number(e.sd_cards), fixed: true } };
+    idemPut_(b.submissionId, me.sub, 'attFixEod', out);
+    return out;
+  });
+}
+
 /** Photo pre-upload (0.7.1): the app sends the stamped photo while the person looks at the confirm screen, so the
  *  check-in itself only saves the record. body: { uploadId, photo } -> { photoId }. The id is remembered (6 h) for this
  *  LINE account only; attCheckIn accepts it instead of the photo, or answers photo_missing so the app resends the photo. */
@@ -571,7 +616,7 @@ function attLeadData_(b) {
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
   var names = {}; allUsers.forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
   var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
-  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_() };
+  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_(), approver: isApprover_(me) };
 }
 
 /** body: { submissionId, employeeId, lineUserId?, kit?, consent?, unlink? } — link a LINE account to a DC (activates it), set kit / consent. */
