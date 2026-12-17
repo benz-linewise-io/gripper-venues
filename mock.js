@@ -87,7 +87,7 @@
     const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
     const dc = as === 'dcnew' ? null : attDcs[0];
     switch (b.action) {
-      case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut) };
+      case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, supKits: attKits.slice(0, 10), maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut) };
       case 'attCheckIn': {
         if (attSess.some(s => s.employee_id === 'VN-TH-91' && s.status === 'open' && s.session_id !== b.replaceSessionId)) return { ok: false, code: 'open_session', message: 'ยังมีงานที่ยังไม่ได้ส่ง EOD' };
         const v = attVen.find(x => x.uuid === b.venueUuid);

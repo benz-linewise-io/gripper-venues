@@ -41,7 +41,7 @@
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
-      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้'
+      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้'
     },
     en: {
       tab: 'Check in', title: 'Check in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -76,7 +76,7 @@
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
-      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', noConsentYet: '📝 Consent form not recorded yet', today2: 'Today'
+      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', noConsentYet: '📝 Consent form not recorded yet', today2: 'Today'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -160,7 +160,9 @@
     const onSite = Date.parse(body.submitTime) - Date.parse(op.photo_time), leeway = ((A.data.cfg.filmedLeewayMin == null) ? 15 : A.data.cfg.filmedLeewayMin) * 60000;
     const L = [`🏁 เลิกงาน · ${thDate(op.photo_time)}`, dcLine(), venueLine(v),
       `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} (อยู่หน้างาน ${thSpan(onSite)})`,
-    ].concat(op.kit === 'NONE' ? ['📷 ไม่มีกล้อง (หัวหน้างาน)'] : [
+    ].concat(op.kit === 'NONE' ? (body.cameras && body.cameras.length
+      ? [`🎥 กล้องทีม ${body.cameras.length} ตัว · รวม ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`].concat(body.cameras.map(c => `• ${c.kit} ${thHM(c.filmedHours)} · SD ${c.sdCards}${c.kitCondition === 'damaged' ? ' · ชำรุด – ' + c.kitNote : ''}`))
+      : ['📷 ไม่มีกล้อง (หัวหน้างาน)']) : [
       `🎥 ถ่ายได้ ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`,
       `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`]);
     const tasks = (body.tasks || []).concat(body.tasksOther ? [body.tasksOther] : []);
@@ -171,7 +173,7 @@
     if (op.kit !== 'NONE' && (flags.includes('filmed_over_span') || (!e && body.filmedHours * 3600000 > onSite + leeway))) warn.push(`ชั่วโมงถ่าย (${thHM(body.filmedHours)}) มากกว่าเวลาที่อยู่หน้างาน (${thSpan(onSite)})`);
     const d = e && e.distance_m;
     if (flags.includes('far') && d != null) warn.push(`ส่ง EOD ห่างร้าน ${thDist(d)}`); else if (flags.includes('far')) warn.push('ส่ง EOD ห่างร้าน');
-    if (body.kitCondition !== 'ok') warn.push('อุปกรณ์ชำรุด');
+    if (body.kitCondition !== 'ok') warn.push(body.cameras ? 'กล้องชำรุด: ' + body.cameras.filter(c => c.kitCondition === 'damaged').map(c => c.kit).join(', ') : 'อุปกรณ์ชำรุด');
     if (warn.length) L.push('⚠️ ต้องตรวจ', ...warn.map(w => '• ' + w));
     L.push(`Ref: ${String(op.session_id).slice(0, 8)}`);
     return L.join('\n');
@@ -426,12 +428,63 @@
   }
 
   // ---------------- EOD ----------------
+  // ---------------- supervisor EOD: hours per team camera (Settings → supKits) ----------------
+  const camId = k => 'c' + String(k).replace(/[^A-Za-z0-9]/g, '');
+  function camBlock() {
+    const kits = (A.data.cfg && A.data.cfg.supKits) || [];
+    return `<label class="f">${esc(t('camTeam'))}</label><div class="small muted">${esc(t('camHint'))}</div>
+      <div id="eCams">${kits.map(k => { const id = camId(k); return `<div class="camrow" data-kit="${esc(k)}"><label class="camhd"><input type="checkbox" data-cuse> <b>${esc(k)}</b><span class="small muted" id="${id}S"></span></label>
+        <div class="cambody hide">${hmPicker(id, null)}
+          <div class="row" style="gap:8px;align-items:center;margin-top:6px"><span class="small">SD</span><div class="stepper sm"><button type="button" data-csd="-1">−</button><input class="in" data-csdv inputmode="numeric" value="1"><button type="button" data-csd="1">+</button></div>
+          <div class="seg sm" data-ccond><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
+          <input class="in hide" data-cnote maxlength="200" placeholder="${esc(t('kitNote'))}" style="margin-top:6px"></div></div>`; }).join('')}</div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><button type="button" class="linkbtn" id="camCopy">${esc(t('camCopy'))}</button><span class="small" id="camTot"></span></div>
+      <div class="errtxt hide" id="camErr">${esc(t('camNone'))}</div>`;
+  }
+  function camTotal() {
+    let n = 0, h = 0;
+    document.querySelectorAll('.camrow').forEach(r => { if (!r.querySelector('[data-cuse]').checked) return; n++; const v = hmRead(camId(r.dataset.kit), true); h += v || 0; });
+    $('camTot').textContent = n ? t('camTot', n, fmtHM(Math.round(h * 100) / 100)) : '';
+  }
+  function camBind() {
+    document.querySelectorAll('.camrow').forEach(r => {
+      const id = camId(r.dataset.kit), use = r.querySelector('[data-cuse]'), body = r.querySelector('.cambody'), note = r.querySelector('[data-cnote]');
+      hmBind(id);
+      const upd = () => { const v = hmRead(id, true); $(id + 'S').textContent = use.checked && v != null ? ' · ' + fmtHM(v) : ''; camTotal(); };
+      $(id + 'H').addEventListener('change', upd); $(id + 'M').addEventListener('change', upd);
+      note.oninput = () => note.classList.remove('err');
+      use.onchange = () => { body.classList.toggle('hide', !use.checked); r.classList.toggle('on', use.checked); $('camErr').classList.add('hide'); upd(); };
+      r.querySelectorAll('[data-csd]').forEach(b => b.onclick = () => { const i = r.querySelector('[data-csdv]'); i.value = Math.max(0, Math.min(30, (parseInt(i.value, 10) || 0) + +b.dataset.csd)); });
+      r.querySelectorAll('[data-ccond] button').forEach(b => b.onclick = () => { r.querySelectorAll('[data-ccond] button').forEach(x => x.classList.toggle('on', x === b)); note.classList.toggle('hide', b.dataset.c !== 'damaged'); });
+    });
+    // same hours / SD for every ticked camera as the first ticked one (common: whole team on one shift)
+    $('camCopy').onclick = () => {
+      const rows = [...document.querySelectorAll('.camrow')].filter(r => r.querySelector('[data-cuse]').checked); if (rows.length < 2) return;
+      const src = camId(rows[0].dataset.kit), H = $(src + 'H').value, M = $(src + 'M').value, sd = rows[0].querySelector('[data-csdv]').value;
+      rows.slice(1).forEach(r => { const id = camId(r.dataset.kit); $(id + 'H').value = H; $(id + 'M').value = M; r.querySelector('[data-csdv]').value = sd; $(id + 'H').dispatchEvent(new Event('change')); });
+    };
+  }
+  /** -> [{ kit, filmedHours, sdCards, kitCondition, kitNote }] or null (shows what is missing). */
+  function camRead() {
+    const out = []; let bad = false;
+    document.querySelectorAll('.camrow').forEach(r => {
+      if (!r.querySelector('[data-cuse]').checked) return;
+      const id = camId(r.dataset.kit), h = hmRead(id), cond = r.querySelector('[data-ccond] .on').dataset.c, note = r.querySelector('[data-cnote]'), nv = note.value.trim();
+      note.classList.toggle('err', cond === 'damaged' && !nv);
+      if (h == null || (cond === 'damaged' && !nv)) bad = true;
+      out.push({ kit: r.dataset.kit, filmedHours: h, sdCards: parseInt(r.querySelector('[data-csdv]').value, 10) || 0, kitCondition: cond, kitNote: cond === 'damaged' ? nv : '' });
+    });
+    $('camErr').classList.toggle('hide', !!out.length);
+    if (!out.length || bad) { const f = document.querySelector('.camrow .err, #camErr:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return null; }
+    return out;
+  }
   function openEod(op) {
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || {};
     const tasks = (APP().S.tasks || []).filter(tk => tk.venue_uuid === op.venue_uuid && (!tk.project || tk.project === 'grape')).map(tk => tk.name).filter((n, i, a) => n && a.indexOf(n) === i);
     const E = { tasks: [], cond: 'ok', sd: 0 }, nk = op.kit === 'NONE';   // supervisor without a camera: no hours / SD / kit questions
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
+      ${nk ? camBlock() : ''}
       ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
@@ -439,7 +492,7 @@
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><textarea class="in" id="eIssues" maxlength="800"></textarea>
       <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`);
-    hmBind('eH');
+    hmBind('eH'); if (nk) camBind();
     $('eNote').oninput = () => { $('eNote').classList.remove('err'); $('eNoteErr').classList.add('hide'); };
     document.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { const cur = parseInt($('eSd').value, 10) || 0; $('eSd').value = Math.max(0, Math.min(30, cur + +b.dataset.sd)); });
     document.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { const n = b.dataset.tk, i = E.tasks.indexOf(n); if (i >= 0) E.tasks.splice(i, 1); else E.tasks.push(n); b.classList.toggle('on', i < 0); });
@@ -450,10 +503,13 @@
       const hrs = nk ? 0 : hmRead('eH'), badH = hrs == null;
       const note = $('eNote').value.trim(), badN = E.cond === 'damaged' && !note;
       $('eNote').classList.toggle('err', badN); $('eNoteErr').classList.toggle('hide', !badN);
-      if (badH || badN) return;
+      const cams = nk ? camRead() : null;
+      if (badH || badN || (nk && !cams)) return;
       const g = gpsNow();
       const body = { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
         filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: $('eIssues').value.trim() };
+      if (cams) Object.assign(body, { cameras: cams, filmedHours: Math.round(cams.reduce((a, c) => a + c.filmedHours, 0) * 100) / 100, sdCards: cams.reduce((a, c) => a + c.sdCards, 0),
+        kitCondition: cams.some(c => c.kitCondition === 'damaged') ? 'damaged' : 'ok', kitNote: cams.filter(c => c.kitCondition === 'damaged').map(c => c.kit + ': ' + c.kitNote).join(' · ') });
       $('eX').disabled = true;
       submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv));
     };

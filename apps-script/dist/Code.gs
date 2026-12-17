@@ -640,7 +640,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.6.1';
+var APP_VERSION = '0.6.2';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2021,6 +2021,8 @@ var ATT_SCHEMA = {
   EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
     'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
     'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at'],
+  // One row per camera per EOD (DC: their own camera; supervisor: each team camera they report). Feeds the filmed-hours dashboard.
+  'Camera hours': ['eod_id', 'session_id', 'work_date', 'mode', 'org', 'employee_id', 'reporter', 'venue_id', 'venue_name', 'kit', 'filmed_hours', 'sd_cards', 'kit_condition', 'kit_note', 'entered_by', 'created_at'],
   'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes'],   // read by header name (attSchedMap_)
   Leave: ['employee_id', 'date', 'type', 'entered_by', 'entered_at', 'note'],
   Errors: ['ts', 'action', 'employee_id', 'line_user_id', 'code', 'message', 'client_version'],
@@ -2030,6 +2032,8 @@ var ATT_SCHEMA = {
 SCHEMA.ATT = ATT_SCHEMA;
 
 var ATT_DEFAULTS = {
+  supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'],   // cameras a supervisor (SUP row) reports in EOD
+  supOrg: 'Samut Sakhon', dcOrg: 'BKK',   // 'org' column of Camera hours
   projectStart: '2026-12-17',            // official counting starts (Official start)
   practiceDates: ['2026-12-16'],         // orientation: every record that day is practice
   practiceForce: false,                  // manual switch (Benz): everything is practice while true
@@ -2223,7 +2227,7 @@ function attFillSchedule_(force) {
 
 // ---------------- API ----------------
 function attPublicCfg_(cfg) {
-  return { gpsRadiusM: cfg.gpsRadiusM, branchPickM: cfg.branchPickM, gpsPoorAccM: cfg.gpsPoorAccM, kits: cfg.kits, maxFilmedHours: cfg.maxFilmedHours,
+  return { gpsRadiusM: cfg.gpsRadiusM, branchPickM: cfg.branchPickM, gpsPoorAccM: cfg.gpsPoorAccM, kits: cfg.kits, supKits: cfg.supKits || [], maxFilmedHours: cfg.maxFilmedHours,
     maxSdCards: cfg.maxSdCards, lateAllowMin: cfg.lateAllowMin, filmedLeewayMin: cfg.filmedLeewayMin, projectStart: cfg.projectStart, practiceDates: cfg.practiceDates, practiceForce: cfg.practiceForce === true || String(cfg.practiceForce) === 'true' };
 }
 function sessOut_(s, eod) {
@@ -2374,6 +2378,7 @@ function attEod_(b) {
   });
 }
 function eodValues_(b, cfg) {
+  if (Array.isArray(b.cameras)) return eodCamValues_(b, cfg);
   var hrs = numOrNull_(b.filmedHours), sd = numOrNull_(b.sdCards);
   var errs = [];
   if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'filmedHours', code: 'range' });
@@ -2386,7 +2391,28 @@ function eodValues_(b, cfg) {
   var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
   return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
 }
+/** Supervisor EOD: one entry per team camera used today. Totals go to the EODs row, each camera to Camera hours. */
+function eodCamValues_(b, cfg) {
+  var kits = cfg.supKits || [], seen = {}, errs = [], cams = [];
+  b.cameras.slice(0, 40).forEach(function (c, i) {
+    var kit = CORE.clean(c && c.kit, 10).toUpperCase(), hrs = numOrNull_(c && c.filmedHours), sd = numOrNull_(c && c.sdCards), cond = String((c && c.kitCondition) || 'ok'), note = CORE.cleanText(c && c.kitNote, 300);
+    if (kits.indexOf(kit) < 0 || seen[kit]) { errs.push({ field: 'cameras', index: i, code: 'kit' }); return; }
+    seen[kit] = 1;
+    if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'cameras', index: i, code: 'hours' });
+    if (sd == null || sd < 0 || sd > cfg.maxSdCards || Math.floor(sd) !== sd) errs.push({ field: 'cameras', index: i, code: 'sd' });
+    if (['ok', 'damaged'].indexOf(cond) < 0 || (cond === 'damaged' && !note)) errs.push({ field: 'cameras', index: i, code: 'condition' });
+    cams.push({ kit: kit, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note });
+  });
+  if (!cams.length && !errs.length) errs.push({ field: 'cameras', code: 'required' });
+  if (errs.length) throw new AppError('invalid', 'Please check the cameras in the EOD form', { errors: errs });
+  var bad = cams.filter(function (c) { return c.cond === 'damaged'; });
+  var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
+  return { cams: cams, hrs: Math.round(cams.reduce(function (a, c) { return a + c.hrs; }, 0) * 100) / 100, sd: cams.reduce(function (a, c) { return a + c.sd; }, 0),
+    cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+}
 function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
+  if (s.kit === ATT_NO_KIT && !v.cams && !enteredBy) throw new AppError('invalid', 'Please report the team cameras', { errors: [{ field: 'cameras', code: 'required' }] });
+  if (s.kit !== ATT_NO_KIT && v.cams) throw new AppError('invalid', 'Camera list is for supervisors only');
   var submitMs = ATT.parseTime(b.submitTime), sentMs = ATT.parseTime(b.sentTime);
   if (!isFinite(submitMs)) throw new AppError('invalid', 'Missing submit time');
   if (submitMs < ATT.parseTime(s.photo_time) - 60000) throw new AppError('invalid', 'EOD time is before the check-in');
@@ -2395,7 +2421,7 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var pol = {}; try { pol = JSON.parse(s.policy_json || '{}'); } catch (e) { }
   var f = enteredBy ? { flags: ['manual'], skewS: null, delayS: null } : ATT.flags(cfg, { photoMs: submitMs, sentMs: sentMs, serverMs: serverMs, acc: g.acc, dist: dist, hasVenueGps: hasVG, radiusM: pol.gpsRadiusM });
   var spanH = (submitMs - ATT.parseTime(s.photo_time)) / 3600e3, leeway = (cfg.filmedLeewayMin == null ? 15 : cfg.filmedLeewayMin) / 60;
-  if (isFinite(spanH) && v.hrs > spanH + leeway) f.flags.push('filmed_over_span');   // still saved; leads review it
+  if (!v.cams && isFinite(spanH) && v.hrs > spanH + leeway) f.flags.push('filmed_over_span');   // team cameras (supervisor) can run longer than his own visit   // still saved; leads review it
   var eodId = CORE.uuid();
   var rec = { eod_id: eodId, submission_id: b.submissionId || '', session_id: s.session_id, employee_id: s.employee_id, work_date: wd_(s.work_date), mode: s.mode,
     submit_time: CORE.nowIso(new Date(submitMs)), sent_time: isFinite(sentMs) ? CORE.nowIso(new Date(sentMs)) : '', server_time: CORE.nowIso(new Date(serverMs)),
@@ -2405,7 +2431,19 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
     flags: f.flags.join(','), entered_by: enteredBy, entry_reason: reason, created_at: CORE.nowIso() };
   attTbl_('EODs').insert(rec);
   attTbl_('Sessions').update(s, { status: 'closed', eod_id: eodId });
+  try { attCamRows_(s, rec, v, cfg); } catch (e) { attError_('cameraHours', { sub: actor, employee_id: s.employee_id }, e.code || 'server', e.message); }
   return { ok: true, session: sessOut_(s, rec) };
+}
+
+function attCamRows_(s, rec, v, cfg) {
+  var d = attTbl_('DCs').find('employee_id', s.employee_id) || {}, sup = attIsSup_(d);
+  var cams = v.cams || (s.kit && s.kit !== ATT_NO_KIT ? [{ kit: s.kit, hrs: v.hrs, sd: v.sd, cond: v.cond, note: v.note }] : []);
+  var T = attTbl_('Camera hours');
+  cams.forEach(function (c) {
+    T.insert({ eod_id: rec.eod_id, session_id: s.session_id, work_date: rec.work_date, mode: rec.mode, org: sup ? (cfg.supOrg || '') : (cfg.dcOrg || ''), employee_id: s.employee_id,
+      reporter: d.nickname || d.name_th || s.employee_id, venue_id: s.venue_id || '', venue_name: s.venue_name || '', kit: c.kit, filmed_hours: c.hrs, sd_cards: c.sd,
+      kit_condition: c.cond, kit_note: c.note || '', entered_by: rec.entered_by || '', created_at: rec.created_at });
+  });
 }
 
 function attHistory_(b) {
@@ -2624,7 +2662,7 @@ var ATTC_SCHEMA = {
     'hours_pending_days', 'absent_days', 'leave_days', 'calc_at']
 };
 Object.keys(ATTC_SCHEMA).forEach(function (k) { ATT_SCHEMA[k] = ATTC_SCHEMA[k]; });
-['Decisions', 'Daily summary', 'Adecco hours'].forEach(function (k) { if (SCHEMA_AUTOCREATE.indexOf(k) < 0) SCHEMA_AUTOCREATE.push(k); });
+['Decisions', 'Daily summary', 'Adecco hours', 'Camera hours'].forEach(function (k) { if (SCHEMA_AUTOCREATE.indexOf(k) < 0) SCHEMA_AUTOCREATE.push(k); });
 ATT_SCHEMA.Sessions = ATT_SCHEMA.Sessions.concat(['venue_end', 'venue_ot_end']);   // snapshot at check-in (appended columns)
 
 ATT_DEFAULTS.holidays = ['2026-12-31', '2027-01-01'];   // Adecco agreement: like Sunday (1x / 3x)

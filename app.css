@@ -325,3 +325,12 @@ table.diff.two tr > :first-child { width: 32%; max-width: 160px; } table.diff.th
 .toggle-done { font-size: 13px; }
 .revcard .bsel { margin-right: 6px; vertical-align: middle; }
 .fchips .chip { flex: none; white-space: nowrap; min-height: 34px; }
+
+/* supervisor EOD: team cameras */
+.camrow { border: 1.5px solid var(--bd); border-radius: 12px; padding: 8px 10px; margin-top: 6px; }
+.camrow.on { border-color: var(--g, #06c755); background: #f4fbf6; }
+.camhd { display: flex; align-items: center; gap: 8px; cursor: pointer; } .camhd input { width: 22px; height: 22px; accent-color: var(--g, #06c755); }
+.cambody { margin-top: 8px; }
+.stepper.sm button { width: 34px; height: 34px; } .stepper.sm input { width: 46px; }
+.seg.sm button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.cambody > .small.muted { display: none; }
