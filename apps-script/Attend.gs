@@ -42,7 +42,7 @@ var ATT_DEFAULTS = {
   kits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10', 'GR11', 'GR12', 'GR13', 'GR14', 'GR15', 'GR16', 'GR17', 'GR18', 'GR19', 'GR20'],
   gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, clockSkewMin: 5, offlineFlagMin: 15,
   lateAllowMin: 0, lateFlagMin: 15,   // lateAllowMin = whole minutes of grace (0 = must be on time)
-  breakAfterH: 5, breakH: 1, normalH: 8,
+  breakAfterH: 5, breakH: 1, normalH: 8, otBasis: 'filmed', otBaseMin: 300, otBlockMin: 25, otBonusMin: 5,
   maxFilmedHours: 16, maxSdCards: 30, restDays: [0],   // 0 = Sunday
   employeeTab: 'All TH Employees', employeeProject: 'Project Grape', photoRetentionDays: 90, practicePhotoDays: 7,
   photoLinkPublic: true,  // check-in photo viewable by link so the LINE group post can show it

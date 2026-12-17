@@ -41,7 +41,7 @@
       hoursLine: (a, b, o) => (a && b ? `เวลางาน ${a}–${b}` : a ? `เริ่มงาน ${a}` : `เลิกงาน ${b}`) + (o ? ` · OT ถึง ${o}` : ''),
       review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
       fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
-      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
+      onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', closeRest: 'ปิดเรื่องอื่นของวันเดียวกันด้วย', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
       fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
@@ -81,7 +81,7 @@
       hoursLine: (a, b, o) => (a && b ? `Hours ${a}–${b}` : a ? `Starts ${a}` : `Ends ${b}`) + (o ? ` · OT until ${o}` : ''),
       review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
       fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
-      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
+      onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', closeRest: 'Also close the other items for the same day', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
       fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
@@ -765,8 +765,14 @@
     el.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
       const d = days[+b.dataset.dec], one = [{ employeeId: d.employee_id, date: d.date, item: b.dataset.item, decision: b.dataset.d, k: qKey(d) }];
       if (!b.dataset.why) return runDecisions(one, '');
-      askReason(`${d.name} · ${b.textContent.trim()}`, dLabel(d.date), why => runDecisions(one, why));
+      const extra = b.dataset.item === 'travel' ? restOf([d]) : [];
+      askReason(`${d.name} · ${b.textContent.trim()}`, dLabel(d.date), (why, all) => runDecisions(all ? one.concat(extra) : one, why), extra);
     });
+  }
+  // the other open items of these days that one save can close too: early leave etc. → รับทราบ, past end time → ตัดที่เวลาเลิก
+  function restOf(days) {
+    return days.flatMap(d => d.items.filter(it => it.open !== false && (it.fix === 'ack' || it.fix === 'extra_ot'))
+      .map(it => ({ employeeId: d.employee_id, date: d.date, item: it.key, decision: it.fix === 'ack' ? 'ack' : 'keep_cap', k: qKey(d), th: it.th })));
   }
   // what the selected rows allow, as decision lists
   function bulkPlan() {
@@ -792,16 +798,19 @@
     $('qClear').onclick = () => { A.qsel.clear(); drawReview(); };
     bar.querySelectorAll('[data-bulk]').forEach(btn => btn.onclick = () => {
       const k = btn.dataset.bulk, list = P[k];
-      if (k === 'allow' || k === 'deny' || k === 'ot') askReason(t('bulkWhy', people(list), btn.textContent.replace(/\s*\(\d+\)$/, '').trim()), '', why => runDecisions(list, why));
+      const extra = k === 'allow' || k === 'deny' ? restOf(P.sel) : [];
+      if (k === 'allow' || k === 'deny' || k === 'ot') askReason(t('bulkWhy', people(list), btn.textContent.replace(/\s*\(\d+\)$/, '').trim()), '', (why, all) => runDecisions(all ? list.concat(extra) : list, why), extra);
       else runDecisions(list, '');
     });
   }
-  function askReason(title, sub, go) {
+  function askReason(title, sub, go, extra) {
+    const ex = extra && extra.length ? Object.entries(extra.reduce((a, x) => { const k = x.th + ' → ' + (x.decision === 'ack' ? t('ack') : t('keepCap')); a[k] = (a[k] || 0) + 1; return a; }, {})) : [];
     sheet(`<h3>${esc(t('decideTitle'))}</h3><div class="small muted">${esc(title)}${sub ? ' · ' + esc(sub) : ''}</div>
       <label class="f">${esc(t('reason'))}</label><input class="in" id="decWhy" maxlength="200">
+      ${ex.length ? `<label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="decAll" checked><span><b>${esc(t('closeRest'))}</b><br><span class="small muted">${ex.map(([k, n]) => esc(k) + (n > 1 ? ` (${n})` : '')).join('<br>')}</span></span></label>` : ''}
       <div class="actions"><button class="btn" id="decX">${esc(t('cancel'))}</button><button class="btn primary" id="decGo">${esc(t('save'))}</button></div>`, { tapOut: false });
     $('decX').onclick = closeSheet; setTimeout(() => { const i = $('decWhy'); if (i) i.focus(); }, 50);
-    $('decGo').onclick = () => { const why = $('decWhy').value.trim(); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return; closeSheet(); go(why); };
+    $('decGo').onclick = () => { const why = $('decWhy').value.trim(), all = !!($('decAll') && $('decAll').checked); $('decWhy').classList.toggle('err', why.length < 3); if (why.length < 3) return; closeSheet(); go(why, all); };
   }
   // Save one or many decisions with a visible "saving" overlay, then fade the finished rows out and refresh.
   async function runDecisions(list, reason) {

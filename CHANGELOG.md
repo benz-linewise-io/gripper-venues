@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.7.4 — small-screen fixes (client only)
+## 0.7.4 — OT from filmed hours, team-camera fixes, one-save review, small-screen fixes
+- **OT rule (Benz, 17 Dec; recalculated from 17 Dec):** OT = filmed minutes over 5 h + 5 min for each full 25 min over (5 h 50 → 60 min). Filmed = sum of the day's EODs, lead-corrected hours count. Replaces "on site over 8 h = OT". Normal hours = on-site net up to 8 h (unchanged). Work day OT 1.5x; Sunday / holiday: normal 1x, OT 3x. Settings: otBasis (filmed | onsite), otBaseMin 300, otBlockMin 25, otBonusMin 5.
+- **Fix a supervisor's team cameras:** in "แก้ชั่วโมงถ่าย / SD", supervisors are listed too; each team camera has hours / SD and a tick; untick = not used → removed from Camera hours (old values in Audit).
+- **One save clears the row:** ให้ / ไม่ให้ค่าเดินทาง (one row or bulk) also offers "ปิดเรื่องอื่นของวันเดียวกันด้วย" (ticked): early leave etc. → รับทราบ, past end time → ตัดที่เวลาเลิก.
 - iPhone: date / date-time fields (แก้ชั่วโมงถ่าย, แก้ค่าเดินทาง, บันทึกแทน, ปิดงานแทน) no longer run past the card.
 - A field marked red clears as soon as it is changed (the DC picker stayed red after picking).
 - Tests: lead tab with every section open + approvals tab checked at 320 px and 375 px.

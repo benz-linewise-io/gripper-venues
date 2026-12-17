@@ -685,4 +685,29 @@ t('lead fixes a supervisor\'s team cameras: change, untick = remove, audited', (
   assert.ok(new ctx.Tbl('ATT', 'Camera hours').all().some(c => c.eod_id !== 'eod-fx'), 'other rows untouched');
 });
 
+t('OT from filmed hours (17 Dec rule): minutes over 5 h + 5 min per full 25 min; corrected hours count', () => {
+  const C = ctx.ATTC, cfg = { normalH: 8, lateAllowMin: 0, breakAfterH: 5, breakH: 1, earlyLeaveMin: 15, lateEodHm: '22:00', holidays: [], restDays: [0] };
+  assert.strictEqual(C.otMin(cfg, 5), 0); assert.strictEqual(C.otMin(cfg, 4), 0);
+  assert.strictEqual(C.otMin(cfg, 5 + 20 / 60), 20, '20 over: no full block');
+  assert.strictEqual(C.otMin(cfg, 5 + 25 / 60), 30, '25 over: +5');
+  assert.strictEqual(C.otMin(cfg, 5 + 50 / 60), 60, '50 over: +10');
+  assert.strictEqual(C.otMin(cfg, 6.25), 90, '75 over: +15');
+  const ms = (d, hm) => Date.parse(d + 'T' + hm + ':00+07:00');
+  const sess = (d, hrs, endHm) => ({ id: 's1', venue: 'A', start: '09:00', end: '18:00', otEnd: '20:00', checkinMs: ms(d, '08:55'), flags: [], manual: false, eod: { ms: ms(d, endHm), flags: [], hrs } });
+  const day = (d, sessions) => C.day(cfg, { date: d, type: C.dayType(cfg, d), leave: false, closed: true, sessions, decisions: { acks: {} } });
+  // Fri: 09:00–19:00 on site (net 9), filmed 5 h 50 → normal 8, OT1.5 = 1 h (not net-8)
+  let r = day('2026-12-18', [sess('2026-12-18', 5 + 50 / 60, '19:00')]);
+  assert.strictEqual(r.normal, 8); assert.strictEqual(r.ot15, 1); assert.strictEqual(r.filmed, 5.83);
+  // long on site but filmed 4 h → no OT
+  r = day('2026-12-18', [sess('2026-12-18', 4, '19:00')]); assert.strictEqual(r.ot15, 0);
+  // two venues: filmed adds up (3 + 3 = 6 h → 60 over + 10 = 70 min)
+  const b = Object.assign(sess('2026-12-18', 3, '19:00'), { id: 's2', checkinMs: ms('2026-12-18', '13:00') });
+  r = day('2026-12-18', [Object.assign(sess('2026-12-18', 3, '12:30')), b]); assert.strictEqual(r.ot15, 1.17);
+  // Sunday: normal at 1x, OT at 3x
+  r = day('2026-12-20', [sess('2026-12-20', 5 + 50 / 60, '19:00')]); assert.strictEqual(r.ot1, 8); assert.strictEqual(r.ot3, 1); assert.strictEqual(r.ot15, 0);
+  // otBasis 'onsite' = old rule
+  r = C.day(Object.assign({}, cfg, { otBasis: 'onsite' }), { date: '2026-12-18', type: 'work', leave: false, closed: true, sessions: [sess('2026-12-18', 5 + 50 / 60, '19:00')], decisions: { acks: {} } });
+  assert.strictEqual(r.ot15, 1);
+});
+
 console.log('\n' + n + ' attendance tests passed');
