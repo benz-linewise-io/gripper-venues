@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.5 — no "late" at the 2nd venue
+- Group check-in message at a DC's 2nd, 3rd… venue of the day no longer says "เข้างานสาย" (it was compared with the venue's 09:00 start). It shows "ร้านที่ 2 ของวัน" instead. Late is judged on the first venue only, as on the server (unchanged). Practice check-ins and a replaced check-in are not counted. Client only.
+
 ## 0.7.4 — OT from filmed hours, team-camera fixes, one-save review, small-screen fixes
 - **OT rule (Benz, 17 Dec; recalculated from 17 Dec):** OT = filmed minutes over 5 h + 5 min for each full 25 min over (5 h 50 → 60 min). Filmed = sum of the day's EODs, lead-corrected hours count. Replaces "on site over 8 h = OT". Normal hours = on-site net up to 8 h (unchanged). Work day OT 1.5x; Sunday / holiday: normal 1x, OT 3x. Settings: otBasis (filmed | onsite), otBaseMin 300, otBlockMin 25, otBonusMin 5.
 - **Fix a supervisor's team cameras:** in "แก้ชั่วโมงถ่าย / SD", supervisors are listed too; each team camera has hours / SD and a tick; untick = not used → removed from Camera hours (old values in Audit).

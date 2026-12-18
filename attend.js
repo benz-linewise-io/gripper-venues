@@ -152,7 +152,11 @@
     const radius = v.radiusM || A.data.cfg.gpsRadiusM || 200, dist = srv && srv.distance_m != null ? srv.distance_m : v.dist;
     const L = [`🟢 เข้างาน · ${thDate(body.photoTime)}`, dcLine(), venueLine(v)], warn = [];
     let tl = `🕘 เข้า ${hm(body.photoTime)}`;
-    if (v.start) {
+    // 2nd+ venue of the day: late is judged on the first venue only (same as the server), so no start time / late here
+    const day = bkkDate(Date.parse(body.photoTime)), nth = 1 + merged().filter(s => s.work_date === day && s.mode !== 'practice' && s.session_id !== body.sessionId &&
+      s.session_id !== body.replaceSessionId && Date.parse(s.photo_time) < Date.parse(body.photoTime)).length;
+    if (nth > 1) tl += ` · ร้านที่ ${nth} ของวัน`;
+    else if (v.start) {
       const late = Math.floor((Date.parse(body.photoTime) - Date.parse(bkkDate(Date.parse(body.photoTime)) + 'T' + v.start + ':00+07:00')) / 60000);
       const grace = A.data.cfg.lateAllowMin == null ? 0 : Number(A.data.cfg.lateAllowMin);   // same rule as the server
       tl += ` · เริ่มงาน ${v.start}` + (late > grace ? '' : ' ✓');
