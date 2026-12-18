@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3 — leaderboard week Mon–Sat, no one who left
+- Weekly board = Monday–Saturday. On Sunday the staff post goes out only if someone worked (OT); its board shows the Mon–Sat just finished, Sunday hours in the "today" line only.
+- People who left (HR Status Left / Resigned / Withdrawn, or past their Last day) are no longer ranked; their hours still count in the total.
+
 ## 0.8.2 — leads list privately (Gripper Venues Alert)
 - The Vision Lab bot cannot stay in ร้านตามสั่ง (leaves at once, even with nothing forwarded to Mind). The 21:00 named list now goes as a private message from Gripper Venues Alert to every active grape_lead (Benz, Nene, Yu, Ann). Settings vlLeadsVia 'private' (default) | 'group'.
 - The ✅ "nothing to check" line is not sent by default (saves the free plan's 300/month); vlLeadsOkMsg = true turns it on.

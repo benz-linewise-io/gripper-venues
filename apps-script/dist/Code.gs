@@ -648,7 +648,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.8.2';
+var APP_VERSION = '0.8.3';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -3387,19 +3387,21 @@ function vlBuild_(date) {
   var rowsToday = all.rows.filter(function (x) { return x.date === date && !attIsInternal_(x.dc) && String(x.dc.project_id).toUpperCase() !== 'TEST'; });
   var expected = rowsToday.filter(function (x) { return x.r.status === 'worked' || x.r.status === 'absent'; }).length;
   var dayTotal = 0; inIds.forEach(function (id) { dayTotal += hrs[id + '|' + date] || 0; });
-  var dow = ATTC.dow(date), monday = ATTC.addDays(date, -((dow + 6) % 7)), week = {}, weekTotal = 0, weekPeople = {};
+  // week = Mon–Sat (Benz, 18 Dec); on Sunday (OT) the board shows the Mon–Sat just finished
+  var dow = ATTC.dow(date), monday = ATTC.addDays(date, -((dow + 6) % 7)), weekEnd = ATTC.addDays(monday, 5), week = {}, weekTotal = 0, weekPeople = {};
+  var gone = function (id) { var d = dcs[id]; return !d || /left|resign|withdraw/i.test(String(d.hr_status || '')) || (wd_(d.last_day) && wd_(d.last_day) < date); };
   Object.keys(hrs).forEach(function (k) {
     var p = k.split('|'), id = p[0], d = p[1];
-    if (d < monday || d > date) return;
+    if (d < monday || d > weekEnd || d > date) return;
     weekTotal += hrs[k]; weekPeople[id] = 1;
-    if (!attIsSup_(dcs[id])) week[id] = (week[id] || 0) + hrs[k];   // supervisors film with the team's cameras: in totals, not ranked
+    if (!attIsSup_(dcs[id]) && !gone(id)) week[id] = (week[id] || 0) + hrs[k];   // supervisors (team cameras) and people who left: in totals, not ranked
   });
   var rank = Object.keys(week).sort(function (a, b) { return week[b] - week[a] || name(a).localeCompare(name(b)); });
   var medal = ['🥇', '🥈', '🥉'];
   var staff = inIds.length ? ['📊 สรุปยอดถ่าย ' + vlDay_(date, true),
     'วันนี้ทีม Grape ถ่ายได้ ' + vlH_(dayTotal) + ' จาก ' + inIds.length + ' คน',
     'เข้างาน ' + inIds.length + '/' + Math.max(expected, inIds.length) + ' · ส่ง EOD ' + Object.keys(today.done).filter(function (id) { return !today.open[id]; }).length + '/' + inIds.length,
-    '', '🏆 อันดับสัปดาห์นี้ (' + vlDay_(monday, true) + ' – ' + vlDay_(date, true) + ')']
+    '', '🏆 อันดับสัปดาห์นี้ (' + vlDay_(monday, true) + ' – ' + vlDay_(date < weekEnd ? date : weekEnd, true) + ')']
     .concat(rank.map(function (id, i) { return (medal[i] || (i + 1) + '.') + ' ' + name(id) + ' ' + vlH_(week[id]); }))
     .concat(['รวม ' + vlH_(weekTotal) + ' จาก ' + Object.keys(weekPeople).length + ' คน', 'ขอบคุณทุกคนค่ะ 🙏']).join('\n') : '';
   // ③ leads

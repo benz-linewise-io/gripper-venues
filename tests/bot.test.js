@@ -95,7 +95,7 @@ t('build: reminder, staff summary + full weekly leaderboard, leads list', () => 
   assert.strictEqual(L[1], 'วันนี้ทีม Grape ถ่ายได้ 28.5 ชม. จาก 4 คน', 'today incl. supervisor team cams');
   assert.strictEqual(L[2], 'เข้างาน 4/5 · ส่ง EOD 3/4');
   assert.strictEqual(L[4], '🏆 อันดับสัปดาห์นี้ (จ. 14 ธ.ค. – ศ. 18 ธ.ค.)');
-  assert.deepStrictEqual(L.slice(5, 9), ['🥇 นัท 10.0 ชม.', '🥈 ปกป้อง 8.5 ชม.', '🥉 X 2.5 ชม.', 'รวม 41.0 ชม. จาก 4 คน'], 'full list, supervisor not ranked, left DC keeps past hours');
+  assert.deepStrictEqual(L.slice(5, 8), ['🥇 นัท 10.0 ชม.', '🥈 ปกป้อง 8.5 ชม.', 'รวม 41.0 ชม. จาก 4 คน'], 'full list; supervisor and left DC (X) not ranked, their hours in the total');
   assert.ok(!/ไกล|สาย|ก้อง/.test(m.staff), 'no problem names in the staff group');
   const ld = m.leads.split('\n');
   assert.strictEqual(ld[0], '🔔 Grape · ศ. 18 ธ.ค. · เรื่องที่ต้องตรวจ');
@@ -145,6 +145,15 @@ t('quiet day: nobody checked in, nothing open → no staff post, no leads post',
   NOW = Date.parse('2026-12-20T21:00:00+07:00');   // Sunday
   T('Sessions').all().forEach(s => { if (s.status === 'open') T('Sessions').update(s, { status: 'closed' }); });
   const m = ctx.vlBuild_(); assert.strictEqual(m.staff, ''); assert.strictEqual(m.remind, '');
+});
+
+t('Sunday OT: post today; board = Mon–Sat just finished (Sunday hours in today\'s line only)', () => {
+  ses('s1', 'VN-TH-091', '2026-12-20', '09:00'); eod('s1', 'VN-TH-091', '2026-12-20', '15:00', 5); ctx.tblReset_(true);
+  const L = ctx.vlBuild_().staff.split('\n');
+  assert.strictEqual(L[0], '📊 สรุปยอดถ่าย อา. 20 ธ.ค.');
+  assert.strictEqual(L[1], 'วันนี้ทีม Grape ถ่ายได้ 5.0 ชม. จาก 1 คน');
+  assert.strictEqual(L[4], '🏆 อันดับสัปดาห์นี้ (จ. 14 ธ.ค. – ส. 19 ธ.ค.)');
+  assert.ok(L.includes('🥇 นัท 10.0 ชม.'), L.join('|'));
 });
 
 console.log('\n' + n + ' bot tests passed');
