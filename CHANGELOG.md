@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 — keep Mind's bot out of the Grape groups
+- Events from our two Grape groups (name contains vlStaffGroup / vlLeadsGroup) are no longer forwarded to Mind's script. Her bot left ร้านตามสั่ง as soon as it joined and greeted the staff group ("พิมพ์ สรุป"). All other events (her Guava groups, 1-on-1 chats, LINE Verify) are forwarded as before, byte-for-byte when none are ours.
+- Only our two groups are saved (group name checked with LINE, cached 6 h).
+
 ## 0.8.0 — Vision Lab bot posts to the LINE groups (server only)
 - **Shared bot:** the Vision Lab OA (Basic plan, Mind's provider) webhook points to our script; every event is forwarded unchanged to Mind's script first (VL_FORWARD_URL), so her Guava reminders keep working. Groups are saved when the bot joins, only after LINE confirms the bot is in them.
 - **Token:** 15-min stateless token from channel ID + secret (VL_CHANNEL_ID / VL_CHANNEL_SECRET); Mind's long-lived token is not touched.
