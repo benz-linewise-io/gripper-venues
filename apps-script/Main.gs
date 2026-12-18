@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.7.4';
+var APP_VERSION = '0.8.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -53,6 +53,7 @@ function doPost(e) {
   try {
     if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
+    if (isLineWebhook_(body)) { action = 'lineWebhook'; okFlag = true; return vlWebhook_(e); }
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
     if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');

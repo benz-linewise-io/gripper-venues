@@ -648,7 +648,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.7.4';
+var APP_VERSION = '0.8.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -697,6 +697,7 @@ function doPost(e) {
   try {
     if (!e || !e.postData || e.postData.length > 1500000) throw new AppError('bad_request', 'empty or too large');
     body = JSON.parse(e.postData.contents);
+    if (isLineWebhook_(body)) { action = 'lineWebhook'; okFlag = true; return vlWebhook_(e); }
     action = String(body.action || '');
     if (!ACTIONS.hasOwnProperty(action)) throw new AppError('bad_request', 'unknown action');
     if (e.postData.length > (MAX_BODY[action] || 200000)) throw new AppError('bad_request', 'too large');
@@ -3061,7 +3062,7 @@ function attDecisionMap_() {
 function attCalcAll_(opt) {
   opt = opt || {};
   var cfg = attCfg_(), now = Date.now(), today = ATT.bkkDate(now), nowHm = ATTC.hm(now);
-  var closedToday = nowHm >= (cfg.dayCloseHm || '22:00');
+  var closedToday = !!opt.closeToday || nowHm >= (cfg.dayCloseHm || '22:00');   // closeToday: judge today as finished (21:00 bot alert)
   var sched = attSchedMap_(), decs = attDecisionMap_();
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { eods[e.session_id] = e; });
   var byDay = {};
@@ -3101,6 +3102,7 @@ function attCalcAll_(opt) {
 /** Decisions mark the summary sheets out of date; attRecomputeJob (1-min trigger) rewrites them. */
 function attDirty_() { PropertiesService.getScriptProperties().setProperty('ATT_DIRTY', String(Date.now())); }
 function attRecomputeJob() {
+  try { if (attOn_()) vlTick_(); } catch (e) { try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
   var P = PropertiesService.getScriptProperties(), d = P.getProperty('ATT_DIRTY');
   if (!d || !attOn_()) return 0;
   P.deleteProperty('ATT_DIRTY');
@@ -3252,3 +3254,194 @@ function attDecideMany_(b) {
 }
 
 if (typeof module !== 'undefined') module.exports = { ATTC: ATTC };
+/**
+ * Bot.gs — Vision Lab OA (Basic plan, Mind's provider) posts to LINE groups.
+ *
+ * Shared with Mind's Guava bot: the OA's webhook points here, and every event is forwarded unchanged to her script
+ * (Script Property VL_FORWARD_URL) first, so her bot keeps working. Apps Script cannot read request headers, so
+ * neither script can check LINE's signature; we therefore trust a group only after LINE confirms the bot is in it.
+ *
+ * Script Properties: VL_CHANNEL_ID, VL_CHANNEL_SECRET (OA Manager → Settings → Messaging API), VL_FORWARD_URL.
+ * Token: a 15-min stateless token from the channel ID + secret (does not touch Mind's long-lived token).
+ * Groups: saved on join (VL_GROUPS). Which is which goes by name (Settings vlStaffGroup / vlLeadsGroup, part of the name).
+ *
+ * Posts (each once a day, from the 1-min attRecomputeJob trigger; never after 23:00):
+ *   vlRemindHm (20:00) → staff group: EOD reminder, only if someone has a check-in without EOD today.
+ *   vlPostHm   (21:00) → staff group: today's filmed hours + this week's leaderboard (no names of problems).
+ *                      → leads group: named list (no check-in, no EOD, late, far) + travel waiting for approval.
+ */
+ATT_DEFAULTS.vlEnabled = true;
+ATT_DEFAULTS.vlRemindHm = '20:00';
+ATT_DEFAULTS.vlPostHm = '21:00';
+ATT_DEFAULTS.vlStopHm = '23:00';
+ATT_DEFAULTS.vlStaffGroup = 'Staff (Adecco)';
+ATT_DEFAULTS.vlLeadsGroup = 'ร้านตามสั่ง';
+
+var VL = {
+  props: function () { return PropertiesService.getScriptProperties(); },
+  groups: function () { try { return JSON.parse(VL.props().getProperty('VL_GROUPS') || '{}'); } catch (e) { return {}; } },
+  /** -> group id whose saved name contains `part` (or '') */
+  groupFor: function (part) {
+    var g = VL.groups(), ids = Object.keys(g).filter(function (id) { return part && String(g[id].name || '').indexOf(part) >= 0; });
+    return ids.length === 1 ? ids[0] : '';
+  },
+  token: function () {
+    var c = CacheService.getScriptCache(), t = c.get('vl_token');
+    if (t) return t;
+    var P = VL.props(), id = P.getProperty('VL_CHANNEL_ID'), sec = P.getProperty('VL_CHANNEL_SECRET');
+    if (!id || !sec) throw new AppError('setup', 'VL_CHANNEL_ID / VL_CHANNEL_SECRET not set');
+    var r = UrlFetchApp.fetch('https://api.line.me/oauth2/v3/token', { method: 'post', muteHttpExceptions: true,
+      payload: { grant_type: 'client_credentials', client_id: id, client_secret: sec } });
+    if (r.getResponseCode() !== 200) throw new AppError('setup', 'VL token ' + r.getResponseCode() + ' ' + String(r.getContentText()).slice(0, 200));
+    var o = JSON.parse(r.getContentText());
+    c.put('vl_token', o.access_token, Math.max(60, Math.min(780, (o.expires_in || 900) - 120)));
+    return o.access_token;
+  },
+  api: function (method, path, body, retryKey) {
+    var o = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + VL.token() } };
+    if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+    if (retryKey) o.headers['X-Line-Retry-Key'] = retryKey;
+    var r = UrlFetchApp.fetch('https://api.line.me' + path, o);
+    return { code: r.getResponseCode(), body: r.getContentText() };
+  },
+  /** Push one text to a group. retryKey makes LINE drop a duplicate (409) if the same post is retried. */
+  push: function (groupId, text, retryKey) {
+    var r = VL.api('post', '/v2/bot/message/push', { to: groupId, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }, retryKey);
+    if (r.code !== 200 && r.code !== 409) { health_('last_vl_error', { at: CORE.nowIso(), code: r.code, body: r.body.slice(0, 200) }); return false; }
+    return true;
+  },
+  /** Ask LINE whether the bot really is in this group; save it with its name. */
+  saveGroup: function (gid) {
+    if (!/^C[0-9a-f]{32}$/.test(String(gid))) return false;
+    var r = VL.api('get', '/v2/bot/group/' + gid + '/summary');
+    if (r.code !== 200) return false;
+    var s = JSON.parse(r.body), g = VL.groups();
+    g[gid] = { name: String(s.groupName || '').slice(0, 100), at: CORE.nowIso() };
+    VL.props().setProperty('VL_GROUPS', JSON.stringify(g));
+    return true;
+  }
+};
+
+/** doPost entry for LINE webhook bodies ({ destination, events }). Forward first, then note groups. Always 200. */
+function vlWebhook_(e) {
+  var fwd = VL.props().getProperty('VL_FORWARD_URL');
+  if (fwd) {
+    try { UrlFetchApp.fetch(fwd, { method: 'post', contentType: 'application/json', payload: e.postData.contents, followRedirects: false, muteHttpExceptions: true }); }
+    catch (x) { try { health_('last_vl_forward_error', { at: CORE.nowIso(), msg: String(x.message).slice(0, 200) }); } catch (y) { } }
+  }
+  try {
+    var body = JSON.parse(e.postData.contents), known = VL.groups();
+    (body.events || []).slice(0, 20).forEach(function (ev) {
+      var src = ev.source || {}, gid = src.type === 'group' ? src.groupId : '';
+      if (!gid) return;
+      if (ev.type === 'leave') { if (known[gid]) { delete known[gid]; VL.props().setProperty('VL_GROUPS', JSON.stringify(known)); } return; }
+      if (ev.type === 'join' || (!known[gid] && ev.type === 'message')) { if (VL.saveGroup(gid)) known = VL.groups(); }
+    });
+  } catch (x) { try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(x.message).slice(0, 200) }); } catch (y) { } }
+  return json_({ ok: true });
+}
+function isLineWebhook_(body) { return body && typeof body === 'object' && Array.isArray(body.events) && typeof body.destination === 'string'; }
+
+// ---------------- message text ----------------
+var VL_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'], VL_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function vlDay_(date, withDow) { var d = ATTC.dow(date), m = Number(date.slice(5, 7)) - 1, n = Number(date.slice(8, 10)); return (withDow ? VL_DAYS[d] + ' ' : '') + n + ' ' + VL_MON[m]; }
+function vlH_(h) { return (Math.round(h * 10) / 10).toFixed(1) + ' ชม.'; }
+function vlDist_(m) { return m >= 1000 ? (Math.round(m / 100) / 10) + ' กม.' : Math.round(m) + ' ม.'; }
+
+/** Build the three posts for `date` (default today). -> { date, remind: text|'', staff: text|'', leads: text|'' } */
+function vlBuild_(date) {
+  var all = attCalcAll_({ closeToday: true }), cfg = all.cfg;
+  date = date || all.today;
+  var dcs = {}; attTbl_('DCs').all().forEach(function (d) { dcs[d.employee_id] = d; });
+  var sess = attTbl_('Sessions').all().filter(function (s) { return s.status !== 'replaced' && s.mode !== 'practice' && !attIsInternal_(dcs[s.employee_id]) && String((dcs[s.employee_id] || {}).project_id).toUpperCase() !== 'TEST'; });
+  var eods = {}; attTbl_('EODs').all().forEach(function (e) { eods[e.session_id] = e; });
+  var sById = {}; sess.forEach(function (s) { sById[s.session_id] = s; });
+  var name = function (id) { return dcName_(dcs[id]) || id; };
+  // filmed hours per DC per day (lead-corrected hours count)
+  var hrs = {}, today = { in: {}, open: {}, done: {} };
+  sess.forEach(function (s) {
+    var d = wd_(s.work_date), e = eods[s.session_id];
+    if (e) { var k = s.employee_id + '|' + d; hrs[k] = (hrs[k] || 0) + (attEodHrs_(e) || 0); }
+    if (d === date) { today.in[s.employee_id] = 1; if (e) today.done[s.employee_id] = 1; else today.open[s.employee_id] = 1; }
+  });
+  var openIds = Object.keys(today.open), inIds = Object.keys(today.in);
+  // ① reminder
+  var remind = openIds.length ? ['⏰ แจ้งเตือนส่ง EOD ค่ะ', '', 'ใครที่ยังไม่ได้กด “เลิกงาน” และส่ง EOD รบกวนดำเนินการให้เรียบร้อยภายในวันนี้นะคะ 🙏', '',
+    '👉 กดเมนู “ส่ง EOD” ในแชท Vision Lab หรือเข้าผ่านลิงก์ในประกาศกลุ่มได้เลยค่ะ'].join('\n') : '';
+  // ② staff summary
+  var rowsToday = all.rows.filter(function (x) { return x.date === date && !attIsInternal_(x.dc) && String(x.dc.project_id).toUpperCase() !== 'TEST'; });
+  var expected = rowsToday.filter(function (x) { return x.r.status === 'worked' || x.r.status === 'absent'; }).length;
+  var dayTotal = 0; inIds.forEach(function (id) { dayTotal += hrs[id + '|' + date] || 0; });
+  var dow = ATTC.dow(date), monday = ATTC.addDays(date, -((dow + 6) % 7)), week = {}, weekTotal = 0, weekPeople = {};
+  Object.keys(hrs).forEach(function (k) {
+    var p = k.split('|'), id = p[0], d = p[1];
+    if (d < monday || d > date) return;
+    weekTotal += hrs[k]; weekPeople[id] = 1;
+    if (!attIsSup_(dcs[id])) week[id] = (week[id] || 0) + hrs[k];   // supervisors film with the team's cameras: in totals, not ranked
+  });
+  var rank = Object.keys(week).sort(function (a, b) { return week[b] - week[a] || name(a).localeCompare(name(b)); });
+  var medal = ['🥇', '🥈', '🥉'];
+  var staff = inIds.length ? ['📊 สรุปยอดถ่าย ' + vlDay_(date, true),
+    'วันนี้ทีม Grape ถ่ายได้ ' + vlH_(dayTotal) + ' จาก ' + inIds.length + ' คน',
+    'เข้างาน ' + inIds.length + '/' + Math.max(expected, inIds.length) + ' · ส่ง EOD ' + Object.keys(today.done).filter(function (id) { return !today.open[id]; }).length + '/' + inIds.length,
+    '', '🏆 อันดับสัปดาห์นี้ (' + vlDay_(monday, true) + ' – ' + vlDay_(date, true) + ')']
+    .concat(rank.map(function (id, i) { return (medal[i] || (i + 1) + '.') + ' ' + name(id) + ' ' + vlH_(week[id]); }))
+    .concat(['รวม ' + vlH_(weekTotal) + ' จาก ' + Object.keys(weekPeople).length + ' คน', 'ขอบคุณทุกคนค่ะ 🙏']).join('\n') : '';
+  // ③ leads
+  var absent = [], noEod = [], late = [], far = [];
+  rowsToday.forEach(function (x) {
+    var r = x.r, n = name(x.dc.employee_id), open = r.items.filter(function (i) { return i.open; });
+    if (open.some(function (i) { return i.type === 'absent'; })) absent.push(n);
+    if (open.some(function (i) { return i.type === 'missing_eod'; })) noEod.push(n);
+    if (open.some(function (i) { return i.type === 'late'; })) late.push(n + ' (' + r.lateMin + ' นาที)');
+    open.filter(function (i) { return i.type === 'far_first'; }).forEach(function (i) { var s = sById[i.session], dm = s && s.distance_m !== '' ? Number(s.distance_m) : null; far.push(n + (dm != null && isFinite(dm) ? ' (' + vlDist_(dm) + ')' : '')); });
+  });
+  var travel = {}; all.rows.forEach(function (x) { if (x.date < date && x.r.travel === 'Pending' && !attIsInternal_(x.dc)) travel[x.dc.employee_id] = 1; });
+  var nTravel = Object.keys(travel).length, any = absent.length || noEod.length || late.length || far.length || nTravel;
+  var leads = !inIds.length && !any ? '' : !any ? '✅ Grape · ' + vlDay_(date, true) + ' · ไม่มีเรื่องต้องตรวจค่ะ' : ['🔔 Grape · ' + vlDay_(date, true) + ' · เรื่องที่ต้องตรวจ']
+    .concat(absent.length ? ['❌ ไม่เข้างาน: ' + absent.join(', ')] : [])
+    .concat(noEod.length ? ['📝 ยังไม่ส่ง EOD: ' + noEod.join(', ')] : [])
+    .concat(late.length ? ['⏱ เข้างานสาย: ' + late.join(', ')] : [])
+    .concat(far.length ? ['📍 ห่างร้านเกิน ' + (cfg.gpsRadiusM || 200) + ' ม.: ' + far.join(', ')] : [])
+    .concat(nTravel ? ['🚗 รออนุมัติค่าเดินทาง: ' + nTravel + ' คน'] : [])
+    .concat(['👉 ดูทั้งหมดในแอป: ' + (cfg.vlLeadsLink || 'https://liff.line.me/2011743278-PUti1Jks?p=grape')]).join('\n');
+  return { date: date, remind: remind, staff: staff, leads: leads };
+}
+
+/** Called every minute (attRecomputeJob). Sends each post once per day; nothing before its time or after vlStopHm. */
+function vlTick_() {
+  var cfg = attCfg_();
+  if (cfg.vlEnabled === false || String(cfg.vlEnabled).toUpperCase() === 'FALSE') return 0;
+  var P = VL.props();
+  if (!P.getProperty('VL_CHANNEL_ID')) return 0;
+  var now = Date.now(), today = ATT.bkkDate(now), hm = ATTC.hm(now);
+  if (hm < (cfg.vlRemindHm || '20:00') || hm >= (cfg.vlStopHm || '23:00')) return 0;
+  var staffG = VL.groupFor(cfg.vlStaffGroup), leadsG = VL.groupFor(cfg.vlLeadsGroup);
+  if (!staffG && !leadsG) return 0;
+  return withLock_(function () {
+    var sent = {}; try { sent = JSON.parse(P.getProperty('VL_SENT') || '{}'); } catch (e) { }
+    if (sent.date !== today) sent = { date: today };
+    var due = [];
+    if (!sent.remind && staffG) due.push('remind');
+    if (hm >= (cfg.vlPostHm || '21:00')) { if (!sent.staff && staffG) due.push('staff'); if (!sent.leads && leadsG) due.push('leads'); }
+    if (!due.length) return 0;
+    var m = vlBuild_(today), n = 0;
+    due.forEach(function (k) {
+      var ok = !m[k] || VL.push(k === 'leads' ? leadsG : staffG, m[k], vlRetryKey_(today, k));
+      if (ok) { sent[k] = m[k] ? CORE.nowIso() : 'skip'; if (m[k]) n++; }
+    });
+    P.setProperty('VL_SENT', JSON.stringify(sent));
+    return n;
+  }, 20000);
+}
+/** Same uuid-shaped key for the same day + post, so a retried push is dropped by LINE. */
+function vlRetryKey_(date, kind) {
+  var h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'vl|' + date + '|' + kind).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-a' + h.slice(17, 20) + '-' + h.slice(20, 32);
+}
+
+// ---------------- run by hand from the editor ----------------
+/** Log the three posts for today without sending. */
+function vlPreview() { var m = vlBuild_(); Logger.log(JSON.stringify({ groups: VL.groups(), remind: m.remind, staff: m.staff, leads: m.leads }, null, 1)); return m; }
+/** Send a one-line test to the leads group only. */
+function vlTestLeads() { var cfg = attCfg_(), g = VL.groupFor(cfg.vlLeadsGroup); if (!g) throw new Error('leads group not saved yet: ' + JSON.stringify(VL.groups())); return VL.push(g, '🧪 ทดสอบระบบแจ้งเตือน Grape (Vision Lab) ค่ะ'); }

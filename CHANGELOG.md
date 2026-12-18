@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — Vision Lab bot posts to the LINE groups (server only)
+- **Shared bot:** the Vision Lab OA (Basic plan, Mind's provider) webhook points to our script; every event is forwarded unchanged to Mind's script first (VL_FORWARD_URL), so her Guava reminders keep working. Groups are saved when the bot joins, only after LINE confirms the bot is in them.
+- **Token:** 15-min stateless token from channel ID + secret (VL_CHANNEL_ID / VL_CHANNEL_SECRET); Mind's long-lived token is not touched.
+- **20:00 → staff group:** EOD reminder (no names), only if someone checked in without EOD.
+- **21:00 → staff group:** today's filmed hours, check-in / EOD counts, full weekly leaderboard (Mon–today; supervisors counted in totals, not ranked).
+- **21:00 → ร้านตามสั่ง:** named list: no check-in, no EOD, late, far from first venue; travel waiting for approval; link to the app. Nothing to check → one ✅ line.
+- Each post once a day (1-min job, LINE retry key), never after 23:00. Settings: vlEnabled, vlRemindHm, vlPostHm, vlStopHm, vlStaffGroup, vlLeadsGroup. Editor helpers: vlPreview(), vlTestLeads().
+- Off until the Script Properties are set and both groups are saved.
+
 ## 0.7.5 — no "late" at the 2nd venue
 - Group check-in message at a DC's 2nd, 3rd… venue of the day no longer says "เข้างานสาย" (it was compared with the venue's 09:00 start). It shows "ร้านที่ 2 ของวัน" instead. Late is judged on the first venue only, as on the server (unchanged). Practice check-ins and a replaced check-in are not counted. Client only.
 

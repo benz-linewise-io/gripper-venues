@@ -1,0 +1,124 @@
+// Vision Lab bot (group posts, webhook forwarding) against mocked Google + LINE. Run: node tests/bot.test.js
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const { makeEnv } = require('./gas-mock');
+const env = makeEnv({});
+const master = env.addBook('Leads master COPY'); master.sheets = []; master.insertSheet('Bangkok')._set(4, 1, 'Venue ID');
+env.props.MASTER_ID = master.id; env.props.LINE_CHANNEL_ID = '2011743278';
+const HEAD = ['ID', 'Project', 'Project ID', 'Team', 'Status', 'Camera code', 'Nickname', 'Other spellings', 'Full name (TH)', 'Full name (EN)', 'Email', 'Bank', 'Bank account',
+  'Region', 'Role', 'Lead', 'Type', 'First training day', 'Official start', 'Last day'];
+const emp = env.addBook('Employee sheet COPY'); emp.sheets = []; const hr = emp.insertSheet('All TH Employees');
+HEAD.forEach((h, i) => hr._set(1, i + 1, h));
+const P = (id, pid, nick, status, last, team) => [id, 'Project Grape', pid, team || 'ADECCO', status || 'Active', '', nick, '', nick, '', '', '', '', '', '', '', '', '', '12/17/2026', last || ''];
+[P('VN-TH-091', 'GRA-TH-001', 'นัท'), P('VN-TH-092', 'GRA-TH-002', 'ปกป้อง'), P('VN-TH-093', 'GRA-TH-003', 'ก้อง'), P('VN-TH-094', 'GRA-TH-004', 'มาร์ค'),
+ P('VN-TH-098', 'GRA-TH-008', 'X', 'Left', '12/17/2026'), P('VN-TH-020', 'SUP', 'แบงค์')].forEach((r, k) => r.forEach((v, i) => hr._set(2 + k, i + 1, v)));
+env.props.EMP_ID = emp.id;
+
+// Fixed clock: Fri 18 Dec 2026, Bangkok time set per test
+let NOW = Date.parse('2026-12-18T21:05:00+07:00');
+class FDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } static [Symbol.hasInstance](x) { return x instanceof Date; } }
+const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date: FDate, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
+ctx.Buffer = Buffer;
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs'])
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+// LINE + Mind's script, mocked
+const STAFF_G = 'C' + 'a'.repeat(32), LEADS_G = 'C' + 'b'.repeat(32), OTHER_G = 'C' + 'c'.repeat(32), MIND = 'https://script.google.com/macros/s/MIND/exec';
+const pushes = [], forwarded = [], names = { [STAFF_G]: 'Vision Nexus x Staff (Adecco) - สำหรับคุยงาน', [LEADS_G]: 'ร้านตามสั่ง Vision Nexus', [OTHER_G]: 'Guava DCC' };
+let tokenCalls = 0, pushCode = 200;
+env.fetchFn = (url, o) => {
+  if (url === MIND) { forwarded.push(o.payload); return [302, '']; }
+  if (url === 'https://api.line.me/oauth2/v3/token') { tokenCalls++; assert.strictEqual(o.payload.client_secret, 'sec'); return [200, JSON.stringify({ access_token: 'tok' + tokenCalls, expires_in: 900 })]; }
+  const m = url.match(/\/v2\/bot\/group\/(C\w+)\/summary$/); if (m) return names[m[1]] ? [200, JSON.stringify({ groupId: m[1], groupName: names[m[1]] })] : [404, '{}'];
+  if (url === 'https://api.line.me/v2/bot/message/push') { assert.ok(/^Bearer tok/.test(o.headers.Authorization)); pushes.push({ to: JSON.parse(o.payload).to, text: JSON.parse(o.payload).messages[0].text, key: o.headers['X-Line-Retry-Key'] }); return [pushCode, '{}']; }
+  return null;
+};
+const hook = body => { const s = JSON.stringify(body); return JSON.parse(ctx.doPost({ postData: { contents: s, length: s.length } }).s); };
+const ev = (type, gid) => ({ type, source: { type: 'group', groupId: gid, userId: 'Ux' }, timestamp: NOW });
+
+t('setup', () => { ctx.setup(); ctx.setupAttendance('Grape TEST'); assert.ok(env.props.ATT_ID); });
+
+t('webhook: forwards every body unchanged to Mind first; saves groups only when LINE confirms', () => {
+  env.props.VL_CHANNEL_ID = '2012211451'; env.props.VL_CHANNEL_SECRET = 'sec'; env.props.VL_FORWARD_URL = MIND;
+  const body = { destination: 'Uxxx', events: [ev('join', STAFF_G), ev('join', LEADS_G), ev('join', 'C' + 'd'.repeat(32)), { type: 'message', source: { type: 'user', userId: 'U1' } }] };
+  assert.strictEqual(hook(body).ok, true);
+  assert.strictEqual(forwarded.length, 1); assert.strictEqual(forwarded[0], JSON.stringify(body), 'raw body forwarded');
+  const g = ctx.VL.groups();
+  assert.deepStrictEqual(Object.keys(g).sort(), [STAFF_G, LEADS_G].sort(), 'unknown group (LINE says no) not saved');
+  assert.strictEqual(ctx.VL.groupFor('Staff (Adecco)'), STAFF_G); assert.strictEqual(ctx.VL.groupFor('ร้านตามสั่ง'), LEADS_G);
+  hook({ destination: 'Uxxx', events: [ev('join', OTHER_G), ev('leave', OTHER_G)] });
+  assert.ok(!ctx.VL.groups()[OTHER_G], 'leave removes it'); assert.strictEqual(forwarded.length, 2);
+  // a normal app request is not mistaken for a webhook
+  const r = JSON.parse(ctx.doPost({ postData: { contents: '{"action":"ping"}', length: 17 } }).s); assert.ok(r.ok === false && r.code !== undefined, 'app request handled as app request');
+  // Mind's script down: still 200 to LINE
+  const f0 = env.fetchFn; env.fetchFn = (u, o) => { if (u === MIND) throw new Error('down'); return f0(u, o); };
+  assert.strictEqual(hook({ destination: 'U', events: [] }).ok, true); env.fetchFn = f0;
+});
+
+// data for 18 Dec (Fri). 17 Dec: นัท 6 h, ปกป้อง 4 h; X worked 17 Dec then left.
+const T = (n) => new ctx.Tbl('ATT', n);
+const ses = (id, emp, date, hm, extra) => T('Sessions').insert(Object.assign({ session_id: id, employee_id: emp, work_date: date, mode: 'official', venue_uuid: 'v1', venue_id: 'BKK-05', venue_name: 'สยามฟิลเตอร์',
+  photo_time: date + 'T' + hm + ':00+07:00', venue_start: '08:30', flags: '', status: 'closed', distance_m: 20 }, extra || {}));
+const eod = (sid, emp, date, hm, h) => T('EODs').insert({ eod_id: 'e-' + sid, session_id: sid, employee_id: emp, work_date: date, mode: 'official', submit_time: date + 'T' + hm + ':00+07:00', filmed_hours: h, flags: '' });
+
+t('build: reminder, staff summary + full weekly leaderboard, leads list', () => {
+  ctx.tblReset_(true); ctx.attSyncDcs_(true);
+  ses('a1', 'VN-TH-091', '2026-12-17', '08:20'); eod('a1', 'VN-TH-091', '2026-12-17', '17:00', 6);
+  ses('a2', 'VN-TH-092', '2026-12-17', '08:20'); eod('a2', 'VN-TH-092', '2026-12-17', '17:00', 4);
+  ses('a3', 'VN-TH-098', '2026-12-17', '08:40'); eod('a3', 'VN-TH-098', '2026-12-17', '17:00', 2.5);
+  ses('b1', 'VN-TH-091', '2026-12-18', '08:01'); eod('b1', 'VN-TH-091', '2026-12-18', '17:00', 4);
+  ses('b2', 'VN-TH-092', '2026-12-18', '09:16', { flags: 'far', distance_m: 24800 }); eod('b2', 'VN-TH-092', '2026-12-18', '17:00', 4.5);
+  ses('b3', 'VN-TH-093', '2026-12-18', '08:18', { status: 'open' });                               // no EOD
+  ses('b4', 'VN-TH-020', '2026-12-18', '08:00', { kit: 'NONE' }); eod('b4', 'VN-TH-020', '2026-12-18', '17:00', 20);   // supervisor: team cams
+  ses('p1', 'VN-TH-094', '2026-12-18', '08:00', { mode: 'practice' });                              // practice: ignored → มาร์ค absent
+  ctx.tblReset_(true);
+  const m = ctx.vlBuild_();
+  if (process.env.DBG) console.log(JSON.stringify(m, null, 1));
+  assert.strictEqual(m.date, '2026-12-18');
+  assert.ok(m.remind.startsWith('⏰ แจ้งเตือนส่ง EOD ค่ะ') && !/ก้อง/.test(m.remind), 'reminder without names');
+  const L = m.staff.split('\n');
+  assert.strictEqual(L[0], '📊 สรุปยอดถ่าย ศ. 18 ธ.ค.');
+  assert.strictEqual(L[1], 'วันนี้ทีม Grape ถ่ายได้ 28.5 ชม. จาก 4 คน', 'today incl. supervisor team cams');
+  assert.strictEqual(L[2], 'เข้างาน 4/5 · ส่ง EOD 3/4');
+  assert.strictEqual(L[4], '🏆 อันดับสัปดาห์นี้ (จ. 14 ธ.ค. – ศ. 18 ธ.ค.)');
+  assert.deepStrictEqual(L.slice(5, 9), ['🥇 นัท 10.0 ชม.', '🥈 ปกป้อง 8.5 ชม.', '🥉 X 2.5 ชม.', 'รวม 41.0 ชม. จาก 4 คน'], 'full list, supervisor not ranked, left DC keeps past hours');
+  assert.ok(!/ไกล|สาย|ก้อง/.test(m.staff), 'no problem names in the staff group');
+  const ld = m.leads.split('\n');
+  assert.strictEqual(ld[0], '🔔 Grape · ศ. 18 ธ.ค. · เรื่องที่ต้องตรวจ');
+  assert.ok(ld.includes('❌ ไม่เข้างาน: มาร์ค'), ld.join('|'));
+  assert.ok(ld.includes('📝 ยังไม่ส่ง EOD: ก้อง'));
+  assert.ok(ld.includes('⏱ เข้างานสาย: ปกป้อง (46 นาที)'));
+  assert.ok(ld.includes('📍 ห่างร้านเกิน 200 ม.: ปกป้อง (24.8 กม.)'));
+  assert.ok(!/X/.test(m.leads), 'X (left 17 Dec) not absent');
+  assert.ok(/^👉 ดูทั้งหมดในแอป: https:\/\/liff\.line\.me\//.test(ld[ld.length - 1]));
+});
+
+t('tick: nothing before 20:00; 20:00 reminder once; 21:00 summary + leads once; retry key stable; stops at 23:00', () => {
+  NOW = Date.parse('2026-12-18T19:59:00+07:00'); assert.strictEqual(ctx.vlTick_(), 0); assert.strictEqual(pushes.length, 0);
+  NOW = Date.parse('2026-12-18T20:01:00+07:00'); assert.strictEqual(ctx.vlTick_(), 1);
+  assert.strictEqual(pushes[0].to, STAFF_G); assert.ok(pushes[0].text.startsWith('⏰')); assert.ok(/^[0-9a-f-]{36}$/.test(pushes[0].key));
+  assert.strictEqual(ctx.vlTick_(), 0, 'not twice');
+  NOW = Date.parse('2026-12-18T21:00:30+07:00'); assert.strictEqual(ctx.vlTick_(), 2);
+  assert.deepStrictEqual(pushes.slice(1).map(p => p.to), [STAFF_G, LEADS_G]);
+  ctx.attRecomputeJob(); assert.strictEqual(pushes.length, 3, 'the 1-min job sends nothing more today');
+  assert.strictEqual(tokenCalls, 1, 'token cached');
+  // next day after 23:00: nothing
+  NOW = Date.parse('2026-12-19T23:10:00+07:00'); assert.strictEqual(ctx.vlTick_(), 0);
+  // a failed push is retried next minute with the same key
+  NOW = Date.parse('2026-12-19T20:00:00+07:00'); ses('c1', 'VN-TH-091', '2026-12-19', '08:00', { status: 'open' }); ctx.tblReset_(true);
+  pushCode = 500; assert.strictEqual(ctx.vlTick_(), 0); const k = pushes[pushes.length - 1].key;
+  pushCode = 200; NOW += 60000; assert.strictEqual(ctx.vlTick_(), 1); assert.strictEqual(pushes[pushes.length - 1].key, k);
+  // switched off in Settings
+  env.props.VL_SENT = '{}'; const Tb = T('Settings'), r = Tb.find('key', 'vlEnabled');
+  if (r) Tb.update(r, { value: 'false' }); else Tb.insert({ key: 'vlEnabled', value: 'false' }); ctx.attCfgFlush_();
+  assert.strictEqual(ctx.vlTick_(), 0);
+});
+
+t('quiet day: nobody checked in, nothing open → no staff post, no leads post', () => {
+  const Tb = T('Settings'); Tb.update(Tb.find('key', 'vlEnabled'), { value: 'true' }); ctx.attCfgFlush_();
+  NOW = Date.parse('2026-12-20T21:00:00+07:00');   // Sunday
+  T('Sessions').all().forEach(s => { if (s.status === 'open') T('Sessions').update(s, { status: 'closed' }); });
+  const m = ctx.vlBuild_(); assert.strictEqual(m.staff, ''); assert.strictEqual(m.remind, '');
+});
+
+console.log('\n' + n + ' bot tests passed');
