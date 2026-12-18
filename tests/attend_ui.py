@@ -112,6 +112,25 @@ with sync_playwright() as p:
         timings[f'{tag}_reopen_cached_ms'] = round((time.time() - t2) * 1000)
         c.close()
 
+    # ---- 2nd venue of the day: no "late", shows ร้านที่ 2 (official day; clock after both venues' start) ----
+    c = ctx(b, 375, 667)
+    c.add_init_script("(() => { const T = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) + 'T13:30:00+07:00').getTime(), n0 = Date.now.bind(Date), off = T - n0(); Date.now = () => n0() + off; })()")
+    pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1&practice=0')
+    pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    def checkin(venue):
+        pg.select_option('#attVenue', venue); pg.wait_for_timeout(200); pg.click('#attShoot')
+        if pg.locator('#agGo').count(): pg.click('#agGo')
+        pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(600); pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000)
+        pg.click('#attGo'); pg.wait_for_selector('#attEodBtn', timeout=8000); pg.wait_for_timeout(600)
+        return pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+    m1 = checkin('mv1')
+    check('เข้างานสาย' in m1 and 'ร้านที่' not in m1, f'2nd venue: 1st venue still judged late ({m1.splitlines()[3] if len(m1.splitlines()) > 3 else m1!r})')
+    pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '3'); pg.click('#eGo')
+    pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    m2 = checkin('mv3')
+    check('ร้านที่ 2 ของวัน' in m2 and 'เข้างานสาย' not in m2 and 'เริ่มงาน' not in m2, f'2nd venue: no late, shows ร้านที่ 2 ({[l for l in m2.splitlines() if "🕘" in l]})')
+    c.close()
+
     # ---- offline: saved on phone, sent later ----
     c = ctx(b, 390, 844)
     pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1'); pg.wait_for_selector('#attShoot')
