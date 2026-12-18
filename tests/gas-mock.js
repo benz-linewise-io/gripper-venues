@@ -106,6 +106,7 @@ function makeEnv(opts) {
           if (!tk) return resp(400, '{"error":"invalid_request"}');
           return resp(200, JSON.stringify({ sub: tk.sub, name: tk.name, aud: props.LINE_CHANNEL_ID, exp: Math.floor(Date.now() / 1000) + (tk.expIn || 3600) }));
         }
+        if (env.fetchFn) { const r = env.fetchFn(url, o || {}); if (r) return resp(r[0], r[1] || '', r[2]); }
         const m = env.urlMap[url];
         if (!m) return resp(404, '');
         if (m.redirect) return resp(302, '', { Location: m.redirect });
