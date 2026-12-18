@@ -648,7 +648,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.8.1';
+var APP_VERSION = '0.8.2';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -3275,7 +3275,9 @@ ATT_DEFAULTS.vlRemindHm = '20:00';
 ATT_DEFAULTS.vlPostHm = '21:00';
 ATT_DEFAULTS.vlStopHm = '23:00';
 ATT_DEFAULTS.vlStaffGroup = 'Staff (Adecco)';
-ATT_DEFAULTS.vlLeadsGroup = 'ร้านตามสั่ง';
+ATT_DEFAULTS.vlLeadsGroup = 'ร้านตามสั่ง';   // the bot cannot stay in that group (18 Dec): leads get the 21:00 list privately instead
+ATT_DEFAULTS.vlLeadsVia = 'private';    // 'private' = Gripper Venues Alert (THORANGE, free plan) to every active grape_lead; 'group' = Vision Lab in vlLeadsGroup
+ATT_DEFAULTS.vlLeadsOkMsg = false;      // send the ✅ 'nothing to check' line too (costs 1 message per lead per day)
 
 var VL = {
   props: function () { return PropertiesService.getScriptProperties(); },
@@ -3429,18 +3431,22 @@ function vlTick_() {
   if (!P.getProperty('VL_CHANNEL_ID')) return 0;
   var now = Date.now(), today = ATT.bkkDate(now), hm = ATTC.hm(now);
   if (hm < (cfg.vlRemindHm || '20:00') || hm >= (cfg.vlStopHm || '23:00')) return 0;
-  var staffG = VL.groupFor(cfg.vlStaffGroup), leadsG = VL.groupFor(cfg.vlLeadsGroup);
-  if (!staffG && !leadsG) return 0;
+  var staffG = VL.groupFor(cfg.vlStaffGroup), priv = cfg.vlLeadsVia !== 'group', leadsG = priv ? '' : VL.groupFor(cfg.vlLeadsGroup);
+  var leadsOn = priv ? !!P.getProperty('LINE_MSG_TOKEN') : !!leadsG;
+  if (!staffG && !leadsOn) return 0;
   return withLock_(function () {
     var sent = {}; try { sent = JSON.parse(P.getProperty('VL_SENT') || '{}'); } catch (e) { }
     if (sent.date !== today) sent = { date: today };
     var due = [];
     if (!sent.remind && staffG) due.push('remind');
-    if (hm >= (cfg.vlPostHm || '21:00')) { if (!sent.staff && staffG) due.push('staff'); if (!sent.leads && leadsG) due.push('leads'); }
+    if (hm >= (cfg.vlPostHm || '21:00')) { if (!sent.staff && staffG) due.push('staff'); if (!sent.leads && leadsOn) due.push('leads'); }
     if (!due.length) return 0;
     var m = vlBuild_(today), n = 0;
     due.forEach(function (k) {
-      var ok = !m[k] || VL.push(k === 'leads' ? leadsG : staffG, m[k], vlRetryKey_(today, k));
+      var txt = m[k];
+      if (k === 'leads' && txt && /^✅/.test(txt) && !(cfg.vlLeadsOkMsg === true || String(cfg.vlLeadsOkMsg).toUpperCase() === 'TRUE')) txt = '';
+      var ok = !txt || (k === 'leads' && priv ? notifyRole_(/grape_lead/, txt) > 0 : VL.push(k === 'leads' ? leadsG : staffG, txt, vlRetryKey_(today, k)));
+      m[k] = txt;
       if (ok) { sent[k] = m[k] ? CORE.nowIso() : 'skip'; if (m[k]) n++; }
     });
     P.setProperty('VL_SENT', JSON.stringify(sent));
@@ -3457,4 +3463,4 @@ function vlRetryKey_(date, kind) {
 /** Log the three posts for today without sending. */
 function vlPreview() { var m = vlBuild_(); Logger.log(JSON.stringify({ groups: VL.groups(), remind: m.remind, staff: m.staff, leads: m.leads }, null, 1)); return m; }
 /** Send a one-line test to the leads group only. */
-function vlTestLeads() { var cfg = attCfg_(), g = VL.groupFor(cfg.vlLeadsGroup); if (!g) throw new Error('leads group not saved yet: ' + JSON.stringify(VL.groups())); return VL.push(g, '🧪 ทดสอบระบบแจ้งเตือน Grape (Vision Lab) ค่ะ'); }
+function vlTestLeads() { return notifyRole_(/grape_lead/, '🧪 ทดสอบระบบแจ้งเตือน Grape · ทุกคืน 21:00 จะส่งรายชื่อที่ต้องตรวจมาทางแชทนี้ค่ะ'); }
