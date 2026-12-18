@@ -38,21 +38,35 @@ const ev = (type, gid) => ({ type, source: { type: 'group', groupId: gid, userId
 
 t('setup', () => { ctx.setup(); ctx.setupAttendance('Grape TEST'); assert.ok(env.props.ATT_ID); });
 
-t('webhook: forwards every body unchanged to Mind first; saves groups only when LINE confirms', () => {
+t('webhook: our Grape groups stay here (saved, never forwarded); everything else goes to Mind unchanged', () => {
   env.props.VL_CHANNEL_ID = '2012211451'; env.props.VL_CHANNEL_SECRET = 'sec'; env.props.VL_FORWARD_URL = MIND;
-  const body = { destination: 'Uxxx', events: [ev('join', STAFF_G), ev('join', LEADS_G), ev('join', 'C' + 'd'.repeat(32)), { type: 'message', source: { type: 'user', userId: 'U1' } }] };
-  assert.strictEqual(hook(body).ok, true);
-  assert.strictEqual(forwarded.length, 1); assert.strictEqual(forwarded[0], JSON.stringify(body), 'raw body forwarded');
-  const g = ctx.VL.groups();
-  assert.deepStrictEqual(Object.keys(g).sort(), [STAFF_G, LEADS_G].sort(), 'unknown group (LINE says no) not saved');
+  // Mind's own traffic only: forwarded byte-for-byte
+  const guava = { destination: 'Uxxx', events: [ev('message', OTHER_G), { type: 'message', source: { type: 'user', userId: 'U1' } }] };
+  assert.strictEqual(hook(guava).ok, true);
+  assert.strictEqual(forwarded.length, 1); assert.strictEqual(forwarded[0], JSON.stringify(guava), 'raw body forwarded');
+  assert.deepStrictEqual(Object.keys(ctx.VL.groups()), [], 'Guava group not saved');
+  // bot joins our two groups: saved, not forwarded (Mind's bot would leave / greet)
+  assert.strictEqual(hook({ destination: 'Uxxx', events: [ev('join', STAFF_G), ev('join', LEADS_G)] }).ok, true);
+  assert.strictEqual(forwarded.length, 1, 'nothing forwarded');
+  assert.deepStrictEqual(Object.keys(ctx.VL.groups()).sort(), [STAFF_G, LEADS_G].sort());
   assert.strictEqual(ctx.VL.groupFor('Staff (Adecco)'), STAFF_G); assert.strictEqual(ctx.VL.groupFor('ร้านตามสั่ง'), LEADS_G);
-  hook({ destination: 'Uxxx', events: [ev('join', OTHER_G), ev('leave', OTHER_G)] });
-  assert.ok(!ctx.VL.groups()[OTHER_G], 'leave removes it'); assert.strictEqual(forwarded.length, 2);
+  // mixed body: only Mind's part is forwarded; "สรุป" typed in our staff group never reaches her
+  hook({ destination: 'Uxxx', events: [Object.assign(ev('message', STAFF_G), { message: { type: 'text', text: 'สรุป' } }), ev('message', OTHER_G)] });
+  assert.strictEqual(forwarded.length, 2); const f = JSON.parse(forwarded[1]);
+  assert.strictEqual(f.events.length, 1); assert.strictEqual(f.events[0].source.groupId, OTHER_G); assert.strictEqual(f.destination, 'Uxxx');
+  // a group LINE does not know: not ours → forwarded
+  hook({ destination: 'Uxxx', events: [ev('join', 'C' + 'd'.repeat(32))] }); assert.strictEqual(forwarded.length, 3);
+  // empty body (LINE "Verify"): forwarded
+  hook({ destination: 'Uxxx', events: [] }); assert.strictEqual(forwarded.length, 4);
+  // leave from our group: removed, not forwarded
+  names['C' + 'e'.repeat(32)] = 'ร้านตามสั่ง copy';
+  hook({ destination: 'U', events: [ev('join', 'C' + 'e'.repeat(32))] }); assert.ok(ctx.VL.groups()['C' + 'e'.repeat(32)]);
+  hook({ destination: 'U', events: [ev('leave', 'C' + 'e'.repeat(32))] }); assert.ok(!ctx.VL.groups()['C' + 'e'.repeat(32)]); assert.strictEqual(forwarded.length, 4);
   // a normal app request is not mistaken for a webhook
-  const r = JSON.parse(ctx.doPost({ postData: { contents: '{"action":"ping"}', length: 17 } }).s); assert.ok(r.ok === false && r.code !== undefined, 'app request handled as app request');
+  const r = JSON.parse(ctx.doPost({ postData: { contents: '{"action":"ping"}', length: 17 } }).s); assert.ok(r.ok === false && r.code !== undefined);
   // Mind's script down: still 200 to LINE
   const f0 = env.fetchFn; env.fetchFn = (u, o) => { if (u === MIND) throw new Error('down'); return f0(u, o); };
-  assert.strictEqual(hook({ destination: 'U', events: [] }).ok, true); env.fetchFn = f0;
+  assert.strictEqual(hook({ destination: 'U', events: [ev('message', OTHER_G)] }).ok, true); env.fetchFn = f0;
 });
 
 // data for 18 Dec (Fri). 17 Dec: นัท 6 h, ปกป้อง 4 h; X worked 17 Dec then left.

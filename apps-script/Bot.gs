@@ -54,34 +54,47 @@ var VL = {
     if (r.code !== 200 && r.code !== 409) { health_('last_vl_error', { at: CORE.nowIso(), code: r.code, body: r.body.slice(0, 200) }); return false; }
     return true;
   },
-  /** Ask LINE whether the bot really is in this group; save it with its name. */
-  saveGroup: function (gid) {
-    if (!/^C[0-9a-f]{32}$/.test(String(gid))) return false;
-    var r = VL.api('get', '/v2/bot/group/' + gid + '/summary');
-    if (r.code !== 200) return false;
-    var s = JSON.parse(r.body), g = VL.groups();
-    g[gid] = { name: String(s.groupName || '').slice(0, 100), at: CORE.nowIso() };
-    VL.props().setProperty('VL_GROUPS', JSON.stringify(g));
-    return true;
+  /** Group name from LINE (also proves the bot is in it). Cached 6 h. '' if not a member / unknown. */
+  groupName: function (gid) {
+    if (!/^C[0-9a-f]{32}$/.test(String(gid))) return '';
+    var c = CacheService.getScriptCache(), k = 'vl_gn_' + gid, hit = c.get(k);
+    if (hit !== null && hit !== undefined) return hit;
+    var r = VL.api('get', '/v2/bot/group/' + gid + '/summary'), nm = '';
+    if (r.code === 200) { try { nm = String(JSON.parse(r.body).groupName || '').slice(0, 100); } catch (x) { } }
+    if (r.code === 200 || r.code === 404 || r.code === 403) c.put(k, nm, 21600);
+    return nm;
   }
 };
 
-/** doPost entry for LINE webhook bodies ({ destination, events }). Forward first, then note groups. Always 200. */
+/** doPost entry for LINE webhook bodies ({ destination, events }). Always 200.
+ *  Events from our Grape groups (name matches vlStaffGroup / vlLeadsGroup) stay here; everything else is forwarded to Mind's
+ *  script (VL_FORWARD_URL), so her bot never sees our groups (it left ร้านตามสั่ง on join and answered "สรุป" in the staff group). */
 function vlWebhook_(e) {
+  var body = null, ours = [], rest = [];
+  try { body = JSON.parse(e.postData.contents); } catch (x) { }
+  try {
+    var cfg = attCfg_(), parts = [cfg.vlStaffGroup, cfg.vlLeadsGroup].filter(Boolean), known = VL.groups(), changed = false, seen = {};
+    var isOurs = function (gid) {
+      if (!gid) return false;
+      if (seen.hasOwnProperty(gid)) return seen[gid];
+      var nm = known[gid] ? known[gid].name : VL.groupName(gid);
+      return (seen[gid] = !!nm && parts.some(function (p) { return nm.indexOf(p) >= 0; }));
+    };
+    (body && body.events || []).slice(0, 50).forEach(function (ev) {
+      var src = ev.source || {}, gid = src.type === 'group' ? src.groupId : '';
+      if (!isOurs(gid)) { rest.push(ev); return; }
+      ours.push(ev);
+      if (ev.type === 'leave') { if (known[gid]) { delete known[gid]; changed = true; } }
+      else if (!known[gid]) { var nm = VL.groupName(gid); if (nm) { known[gid] = { name: nm, at: CORE.nowIso() }; changed = true; } }
+    });
+    if (changed) VL.props().setProperty('VL_GROUPS', JSON.stringify(known));
+  } catch (x) { rest = body && body.events || []; ours = []; try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(x.message).slice(0, 200) }); } catch (y) { } }
   var fwd = VL.props().getProperty('VL_FORWARD_URL');
-  if (fwd) {
-    try { UrlFetchApp.fetch(fwd, { method: 'post', contentType: 'application/json', payload: e.postData.contents, followRedirects: false, muteHttpExceptions: true }); }
+  if (fwd && (!body || rest.length || !ours.length)) {   // nothing of ours (incl. empty verify calls) → forward untouched
+    var payload = !body || !ours.length ? e.postData.contents : JSON.stringify({ destination: body.destination, events: rest });
+    try { UrlFetchApp.fetch(fwd, { method: 'post', contentType: 'application/json', payload: payload, followRedirects: false, muteHttpExceptions: true }); }
     catch (x) { try { health_('last_vl_forward_error', { at: CORE.nowIso(), msg: String(x.message).slice(0, 200) }); } catch (y) { } }
   }
-  try {
-    var body = JSON.parse(e.postData.contents), known = VL.groups();
-    (body.events || []).slice(0, 20).forEach(function (ev) {
-      var src = ev.source || {}, gid = src.type === 'group' ? src.groupId : '';
-      if (!gid) return;
-      if (ev.type === 'leave') { if (known[gid]) { delete known[gid]; VL.props().setProperty('VL_GROUPS', JSON.stringify(known)); } return; }
-      if (ev.type === 'join' || (!known[gid] && ev.type === 'message')) { if (VL.saveGroup(gid)) known = VL.groups(); }
-    });
-  } catch (x) { try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(x.message).slice(0, 200) }); } catch (y) { } }
   return json_({ ok: true });
 }
 function isLineWebhook_(body) { return body && typeof body === 'object' && Array.isArray(body.events) && typeof body.destination === 'string'; }
