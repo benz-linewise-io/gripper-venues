@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 — leads list privately (Gripper Venues Alert)
+- The Vision Lab bot cannot stay in ร้านตามสั่ง (leaves at once, even with nothing forwarded to Mind). The 21:00 named list now goes as a private message from Gripper Venues Alert to every active grape_lead (Benz, Nene, Yu, Ann). Settings vlLeadsVia 'private' (default) | 'group'.
+- The ✅ "nothing to check" line is not sent by default (saves the free plan's 300/month); vlLeadsOkMsg = true turns it on.
+- Staff group posts (20:00 / 21:00) unchanged.
+
 ## 0.8.1 — keep Mind's bot out of the Grape groups
 - Events from our two Grape groups (name contains vlStaffGroup / vlLeadsGroup) are no longer forwarded to Mind's script. Her bot left ร้านตามสั่ง as soon as it joined and greeted the staff group ("พิมพ์ สรุป"). All other events (her Guava groups, 1-on-1 chats, LINE Verify) are forwarded as before, byte-for-byte when none are ours.
 - Only our two groups are saved (group name checked with LINE, cached 6 h).

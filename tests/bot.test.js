@@ -107,14 +107,26 @@ t('build: reminder, staff summary + full weekly leaderboard, leads list', () => 
   assert.ok(/^👉 ดูทั้งหมดในแอป: https:\/\/liff\.line\.me\//.test(ld[ld.length - 1]));
 });
 
+t('leads: private via Gripper Venues Alert (grape_lead role)', () => {
+  env.props.LINE_MSG_TOKEN = 'gva-token';
+  const U = new ctx.Tbl('ADMIN', 'Users');
+  U.insert({ line_user_id: 'Ulead1', nickname: 'Benz', roles: 'admin,grape_lead,staff', status: 'active' });
+  U.insert({ line_user_id: 'Ulead2', nickname: 'nene', roles: 'grape_lead,staff', status: 'active' });
+  U.insert({ line_user_id: 'Ustaff9', nickname: 'นัท', roles: 'venue_approver,staff', status: 'active' });
+  U.insert({ line_user_id: 'Uold', nickname: 'old', roles: 'grape_lead', status: 'disabled' });
+});
+
 t('tick: nothing before 20:00; 20:00 reminder once; 21:00 summary + leads once; retry key stable; stops at 23:00', () => {
   NOW = Date.parse('2026-12-18T19:59:00+07:00'); assert.strictEqual(ctx.vlTick_(), 0); assert.strictEqual(pushes.length, 0);
   NOW = Date.parse('2026-12-18T20:01:00+07:00'); assert.strictEqual(ctx.vlTick_(), 1);
   assert.strictEqual(pushes[0].to, STAFF_G); assert.ok(pushes[0].text.startsWith('⏰')); assert.ok(/^[0-9a-f-]{36}$/.test(pushes[0].key));
   assert.strictEqual(ctx.vlTick_(), 0, 'not twice');
   NOW = Date.parse('2026-12-18T21:00:30+07:00'); assert.strictEqual(ctx.vlTick_(), 2);
-  assert.deepStrictEqual(pushes.slice(1).map(p => p.to), [STAFF_G, LEADS_G]);
-  ctx.attRecomputeJob(); assert.strictEqual(pushes.length, 3, 'the 1-min job sends nothing more today');
+  assert.deepStrictEqual(pushes.slice(1).map(p => p.to), [STAFF_G], 'only the staff post goes to a group');
+  const priv = env.pushes || [];
+  assert.deepStrictEqual(priv.map(p => p.to).sort(), ['Ulead1', 'Ulead2'], 'leads list privately to active grape_leads only');
+  assert.ok(priv[0].messages[0].text.startsWith('🔔 Grape · ศ. 18 ธ.ค.'));
+  ctx.attRecomputeJob(); assert.strictEqual(pushes.length, 2, 'the 1-min job sends nothing more today');
   assert.strictEqual(tokenCalls, 1, 'token cached');
   // next day after 23:00: nothing
   NOW = Date.parse('2026-12-19T23:10:00+07:00'); assert.strictEqual(ctx.vlTick_(), 0);
