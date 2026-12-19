@@ -66,10 +66,15 @@
   tr.det > td { background: #fafbfc; padding: 4px 8px 10px 22px; } tr.det table td, tr.det table th { font-size: 12.5px; padding: 5px 6px; }
   .pick { border: 0; background: #eef4ff; color: var(--a); border-radius: 999px; padding: 2px 9px; margin: 1px 2px; font: inherit; font-size: 12.5px; cursor: pointer; } .pick:hover { background: #dce8ff; }
   .link { border: 0; background: none; color: var(--a); font: inherit; font-size: 12.5px; cursor: pointer; padding: 0; }
+  .pulled { display: inline-block; font-size: 12.5px; background: #eef4ff; color: #1e3a8a; border-radius: 8px; padding: 4px 10px; margin: 2px 0 8px; } .pulled.old { background: #fff4e0; color: #92400e; }
+  .pltab tr[data-plk] { cursor: pointer; } .pltab tr[data-plk]:hover td { background: #f8fafc; }
+  .pltab tr.pl1 td { background: #f3f4f6; border-top: 2px solid #e5e7eb; } .pltab tr.pl1 td:first-child::before, .pltab tr.pl2 td:nth-child(2)::before { content: '▸ '; color: var(--mut); }
+  .pltab tr.pl1.open td:first-child::before, .pltab tr.pl2.open td:nth-child(2)::before { content: '▾ '; } .pltab tr.pl3 td:nth-child(2) { padding-left: 26px; }
+  .pltab tr.pl2 td { background: #fafbfc; } .chips .link { padding: 6px 4px; }
   .st { white-space: nowrap; font-size: 12.5px; padding: 2px 8px; border-radius: 999px; } .st.wait { background: #fff4e0; color: #92400e; } .st.ok { background: #e7f6ec; color: #166534; } td.neg { color: #b45309; } .tw { overflow-x: auto; }
-  .show-sm { display: none; } .show-sm .tag { margin-bottom: 3px; }
+  .show-sm, .show-sm-i { display: none; } .show-sm .tag { margin-bottom: 3px; }
   .when { font-size: 12px; color: #4b5563; margin-top: 2px; } .when span { white-space: nowrap; } .when b.late { color: #b45309; } .when a { color: var(--a); text-decoration: none; white-space: nowrap; } .when a:hover { text-decoration: underline; }
-  @media (max-width: 760px) { .show-sm { display: block; } tr.det > td { padding-left: 8px; } th, td { padding: 7px 5px; } .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
+  @media (max-width: 760px) { .show-sm { display: block; } .show-sm-i { display: inline; } .pltab th, .pltab td { padding: 7px 4px; } tr.det > td { padding-left: 8px; } th, td { padding: 7px 5px; } .kpis, .lights { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 22px; } .hide-sm { display: none; } }
 </style>
 </head>
 <body>
@@ -95,7 +100,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const f1 = h => (Math.round(h * 10) / 10).toFixed(1);
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
-  const S = { org: '', from: '', to: '', quick: 'all', q: '', fix: '', prac: false, tab: 'over', open: new Set(), fold: new Set(JSON.parse(ls.get('grape_dash_fold', '[]'))), lang: ls.get('grape_dash_lang', 'th'), D: null };
+  const S = { org: '', from: '', to: '', quick: 'all', q: '', fix: '', prac: false, tab: 'over', open: new Set(), plOpen: new Set(), plShut: new Set(), plF: '', plAll: false, fold: new Set(JSON.parse(ls.get('grape_dash_fold', '[]'))), lang: ls.get('grape_dash_lang', 'th'), D: null };
   const COLORS = ['var(--bkk)', 'var(--skn)', '#10b981', '#8b5cf6'];
   const L = {
     en: { title: 'Project Grape – Filming summary', subtitle: 'Based on staff EOD reports', cIssue: 'Issue', cDetail: 'Details', cStatus: 'Status', sOut: 'Working now', sLate: 'Overdue', cCum: 'Total hours', cLastH: 'Hours, last day', people: n => `${n} people`, places: n => `${n} venues`, all: 'All', qToday: 'Today', qYday: 'Yesterday', q7: '7 days', qPay: 'Pay period', qAll: 'All', search: 'Search name, camera or venue…', range: (a, b) => `${a} – ${b}`, more: n => `+ ${n} more`, pAll: 'All reports', pPay: 'This pay period (16th → 15th)', p7: 'Last 7 days', p30: 'Last 30 days', prac: 'Include practice', refresh: 'Refresh', loading: 'Loading footage reports…',
@@ -118,7 +123,7 @@
       dodTitle: 'Day-over-day', dodSub: 'Last 14 report days.', cDay: 'Day', cChg: 'vs day before',
       sitesTitle: 'Sites', sitesSub: 'Filmed hours per venue.', tasksTitle: 'Tasks', tasksSub: 'Tasks picked in the EOD. A report can list several tasks, so its hours count toward each of them.', cTask: 'Task', cReports: 'Reports', cVenues: 'Venues', noTask: '(no task picked)',
       foot: t => `Hours come from staff EOD reports in the LINE app and are not QC-checked yet · Updated ${t}`, fail: 'Could not load',
-      eodNotDue: 'Not due yet', plTitle: 'Hours vs platform', plNote: t => `Platform hours use the shortest of the 3 cameras and may be incomplete until uploads finish. Last pulled ${t}.`, plFrom: d => `From ${d}`, cRepH: 'Reported hrs', cPlatH: 'Platform hrs', cDiff: 'Difference', cMissCam: 'Camera without files', stWait: '⏳ Waiting for upload', stDone: '✅ Upload complete', vHead: 'Head', vLeft: 'Left', vRight: 'Right', plOut: n => `${n} clips outside work hours`, plNone: 'No platform data for the selected dates', plNoEod: 'no EOD', fLate: 'Late check-in', lateTxt: m => `${m} min late`, tIn: 'checked in', tShift: 'shift', otTo: 'OT until', noShift: 'not set', photo: 'Check-in photo', camsN: n => `${n} cameras`, ppTitle: 'Hours per person', ppSub: 'Tap a name to see each day. Samut Sakhon: one row per camera, reported by the supervisor.', cName: 'Name', cWorkDays: 'Days worked', cTotH: 'Total hours', cAvgD: 'Avg per day', cSd: 'SD', cCond: 'Camera condition', okC: 'OK', badC: 'Damaged', byRep: (k, w) => `${k} (reported by ${w})`, seePP: 'See hours per person →',
+      eodNotDue: 'Not due yet', plTitle: 'Hours vs platform', plHint: 'Tap a day or team to open or close it.', plUnfold: 'Open all', plFold: 'Close all', plNote: () => 'Platform hours use the shortest of the 3 cameras and may be incomplete until uploads finish.', plPulled: (t, a) => `Platform data last pulled: ${t}${a ? ` (${a})` : ''}`, agoH: n => `${n} h ago`, agoM: n => `${n} min ago`, agoD: n => `${n} days ago`, plFrom: d => `From ${d}`, cRepH: 'Reported hrs', cPlatH: 'Platform hrs', cDiff: 'Difference', cMissCam: 'Camera without files', stWait: '⏳ Waiting for upload', stDone: '✅ Upload complete', vHead: 'Head', vLeft: 'Left', vRight: 'Right', plOut: n => `${n} clips outside work hours`, plNone: 'No platform data for the selected dates', plNoEod: 'no EOD', fLate: 'Late check-in', lateTxt: m => `${m} min late`, tIn: 'checked in', tShift: 'shift', otTo: 'OT until', noShift: 'not set', photo: 'Check-in photo', camsN: n => `${n} cameras`, ppTitle: 'Hours per person', ppSub: 'Tap a name to see each day. Samut Sakhon: one row per camera, reported by the supervisor.', cName: 'Name', cWorkDays: 'Days worked', cTotH: 'Total hours', cAvgD: 'Avg per day', cSd: 'SD', cCond: 'Camera condition', okC: 'OK', badC: 'Damaged', byRep: (k, w) => `${k} (reported by ${w})`, seePP: 'See hours per person →',
       help: '? How to use', hTitle: 'How to use this dashboard', hSub: 'Filming hours reported by staff, by team and person', hOk: 'Got it',
       hSteps: ['Pick dates and a team at the top. Every tab follows this.', 'Overview: reported hours and items to check.', 'Teams: hours per person. Tap a name to see each day.', 'Cameras: who used which camera each day.', 'Data comes from the EODs staff send in LINE and is not QC-checked yet.'] },
     th: { title: 'Project Grape – สรุปผลการถ่าย', subtitle: 'ข้อมูลตามรายงาน EOD ของพนักงาน', all: 'ทั้งหมด', qToday: 'วันนี้', qYday: 'เมื่อวาน', q7: '7 วัน', qPay: 'รอบการจ่ายเงิน', qAll: 'ทั้งหมด', search: 'ค้นหาชื่อพนักงาน กล้อง หรือสถานที่…', more: n => `+ อีก ${n} รายการ`,
@@ -141,7 +146,7 @@
       dodTitle: 'ผลงานรายวัน', dodSub: '14 วันล่าสุดที่มีรายงาน', cDay: 'วัน', cChg: 'เทียบกับวันก่อนหน้า',
       sitesTitle: 'สถานที่', sitesSub: 'ชั่วโมงที่รายงานแยกตามสถานที่', tasksTitle: 'งาน', tasksSub: 'อ้างอิงประเภทงานที่เลือกใน EOD โดยหนึ่งรายงานสามารถเลือกได้หลายงาน ชั่วโมงของแต่ละงานจึงอาจนับซ้ำกัน', cTask: 'งาน', cReports: 'จำนวนรายงาน', cVenues: 'สถานที่', noTask: 'ไม่ระบุประเภทงาน',
       foot: t => `ข้อมูลชั่วโมงการถ่ายมาจากการรายงาน EOD ผ่านแอป LINE และยังไม่ผ่านการตรวจสอบจากระบบ QC · อัปเดตล่าสุด ${t}`, fail: 'โหลดข้อมูลไม่สำเร็จ',
-      eodNotDue: 'ยังไม่ถึงกำหนดส่ง', plTitle: 'เทียบชั่วโมงกับแพลตฟอร์ม', plNote: t => `ชั่วโมงบนแพลตฟอร์มนับจากกล้องที่ถ่ายได้สั้นที่สุดใน 3 ตัว และอาจยังไม่ครบถ้าอัปโหลดยังไม่เสร็จ ข้อมูลดึงล่าสุด ${t}`, plFrom: d => `ตั้งแต่ ${d}`, cRepH: 'ชั่วโมงที่รายงาน', cPlatH: 'ชั่วโมงบนแพลตฟอร์ม', cDiff: 'ส่วนต่าง', cMissCam: 'กล้องที่ยังไม่มีไฟล์', stWait: '⏳ รออัปโหลด', stDone: '✅ อัปโหลดครบ', vHead: 'หัว', vLeft: 'ซ้าย', vRight: 'ขวา', plOut: n => `${n} คลิปอยู่นอกเวลางาน`, plNone: 'ยังไม่มีข้อมูลแพลตฟอร์มในช่วงวันที่เลือก', plNoEod: 'ไม่มี EOD', fLate: 'เข้างานสาย', lateTxt: m => `สาย ${m} นาที`, tIn: 'เข้างาน', tShift: 'เวลางาน', otTo: 'OT ถึง', noShift: 'ยังไม่ระบุ', photo: 'ดูรูปเข้างาน', camsN: n => `${n} กล้อง`, ppTitle: 'ชั่วโมงรายบุคคล', ppSub: 'แตะชื่อเพื่อดูรายละเอียดรายวัน · Samut Sakhon แสดงตามกล้อง เพราะหัวหน้างานรายงานแทนทีม', cName: 'ชื่อ', cWorkDays: 'วันทำงาน', cTotH: 'ชั่วโมงรวม', cAvgD: 'เฉลี่ยต่อวัน', cSd: 'SD', cCond: 'สภาพกล้อง', okC: 'ปกติ', badC: 'ชำรุด', byRep: (k, w) => `${k} (รายงานโดย ${w})`, seePP: 'ดูชั่วโมงรายบุคคล →',
+      eodNotDue: 'ยังไม่ถึงกำหนดส่ง', plTitle: 'เทียบชั่วโมงกับแพลตฟอร์ม', plHint: 'แตะวันที่หรือทีมเพื่อเปิด/ปิดรายละเอียด', plUnfold: 'เปิดทั้งหมด', plFold: 'ปิดทั้งหมด', plNote: () => 'ชั่วโมงบนแพลตฟอร์มนับจากกล้องที่ถ่ายได้สั้นที่สุดใน 3 ตัว และอาจยังไม่ครบถ้าอัปโหลดยังไม่เสร็จ', plPulled: (t, a) => `ดึงข้อมูลแพลตฟอร์มล่าสุด: ${t}${a ? ` (${a})` : ''}`, agoH: n => `${n} ชม. ที่แล้ว`, agoM: n => `${n} นาทีที่แล้ว`, agoD: n => `${n} วันที่แล้ว`, plFrom: d => `ตั้งแต่ ${d}`, cRepH: 'ชั่วโมงที่รายงาน', cPlatH: 'ชั่วโมงบนแพลตฟอร์ม', cDiff: 'ส่วนต่าง', cMissCam: 'กล้องที่ยังไม่มีไฟล์', stWait: '⏳ รออัปโหลด', stDone: '✅ อัปโหลดครบ', vHead: 'หัว', vLeft: 'ซ้าย', vRight: 'ขวา', plOut: n => `${n} คลิปอยู่นอกเวลางาน`, plNone: 'ยังไม่มีข้อมูลแพลตฟอร์มในช่วงวันที่เลือก', plNoEod: 'ไม่มี EOD', fLate: 'เข้างานสาย', lateTxt: m => `สาย ${m} นาที`, tIn: 'เข้างาน', tShift: 'เวลางาน', otTo: 'OT ถึง', noShift: 'ยังไม่ระบุ', photo: 'ดูรูปเข้างาน', camsN: n => `${n} กล้อง`, ppTitle: 'ชั่วโมงรายบุคคล', ppSub: 'แตะชื่อเพื่อดูรายละเอียดรายวัน · Samut Sakhon แสดงตามกล้อง เพราะหัวหน้างานรายงานแทนทีม', cName: 'ชื่อ', cWorkDays: 'วันทำงาน', cTotH: 'ชั่วโมงรวม', cAvgD: 'เฉลี่ยต่อวัน', cSd: 'SD', cCond: 'สภาพกล้อง', okC: 'ปกติ', badC: 'ชำรุด', byRep: (k, w) => `${k} (รายงานโดย ${w})`, seePP: 'ดูชั่วโมงรายบุคคล →',
       help: '? วิธีใช้', hTitle: 'วิธีใช้แดชบอร์ด', hSub: 'สรุปชั่วโมงการถ่ายที่พนักงานรายงาน แยกตามทีมและรายบุคคล', hOk: 'เข้าใจแล้ว',
       hSteps: ['เลือกช่วงวันที่และทีมด้านบน ทุกแท็บจะแสดงตามที่เลือก', 'ภาพรวม: ดูชั่วโมงที่รายงาน และรายการที่ต้องตรวจสอบ', 'ทีม: ดูชั่วโมงรายบุคคล แตะชื่อเพื่อดูรายละเอียดรายวัน', 'กล้อง: ดูว่าใครใช้กล้องไหนในแต่ละวัน', 'ข้อมูลมาจาก EOD ที่พนักงานส่งใน LINE และยังไม่ผ่าน QC'] }
   };
@@ -190,12 +195,16 @@
     $('body').innerHTML = S.tab === 'over' ? overTab(R) : S.tab === 'cams' ? camsTab(R) : S.tab === 'teams' ? teamsTab(R) : sitesTab(R);
     document.querySelectorAll('.card[data-k]').forEach(c => { const k = c.dataset.k; c.classList.toggle('fold', S.fold.has(k)); c.querySelector('h2').onclick = () => { S.fold.has(k) ? S.fold.delete(k) : S.fold.add(k); ls.set('grape_dash_fold', JSON.stringify([...S.fold])); c.classList.toggle('fold', S.fold.has(k)); }; });
     document.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { S.fix = b.dataset.fix; draw(); });
+    document.querySelectorAll('[data-plk]').forEach(r => r.onclick = () => { const k = r.dataset.plk, isOpen = r.classList.contains('open');
+      if (isOpen) { S.plOpen.delete(k); S.plShut.add(k); } else { S.plOpen.add(k); S.plShut.delete(k); } if (S.plAll && isOpen) S.plAll = false; draw(); });
+    document.querySelectorAll('[data-plf]').forEach(b => b.onclick = () => { S.plF = b.dataset.plf; draw(); });
+    document.querySelectorAll('[data-plall]').forEach(b => b.onclick = () => { S.plAll = !S.plAll; if (!S.plAll) { S.plOpen.clear(); S.plShut.clear(); } draw(); });
     document.querySelectorAll('tr.pp').forEach(r => r.onclick = () => { const k = r.dataset.ppk; S.open.has(k) ? S.open.delete(k) : S.open.add(k); draw(); });
     document.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => openPerson(b.dataset.pp));
     document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { S.tab = b.dataset.goto; S.fold.delete('ppTitle'); draw(); const c = $('ppCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const fm = $('fixMore'); if (fm) fm.onclick = () => { S.fixAll = true; draw(); };
     document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft = g.scrollWidth; });
-    $('foot').textContent = t('foot', new Date(D.generatedAt).toLocaleString(loc(), { timeZone: 'Asia/Bangkok' }));
+    $('foot').textContent = t('foot', new Date(D.generatedAt).toLocaleString(loc(), { timeZone: 'Asia/Bangkok' })) + (pulledTxt() ? ' · ' + pulledTxt().txt : '');
   }
   function openPerson(k) { S.tab = 'teams'; S.open.add(k); S.fold.delete('ppTitle'); draw(); const r = $('pp-' + k.replace(/[^\w-]/g, '_')); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   function showHelp() {
@@ -372,25 +381,48 @@
     const row = p => { const o = S.open.has(p.key); return `<tr class="pp${o ? ' open' : ''}" data-ppk="${esc(p.key)}" id="pp-${esc(p.key.replace(/[^\w-]/g, '_'))}"><td><b>${esc(p.who)}</b></td><td class="n">${p.days}</td><td class="n"><b>${f1(p.h)}</b><span class="bar hide-sm" style="width:${Math.max(4, 60 * p.h / max).toFixed(0)}px;margin-left:8px"></span></td><td class="n hide-sm">${f1(p.h / p.days)}</td><td class="hide-sm">${esc([...p.kits].sort((a, b) => knum(a) - knum(b)).join(', '))}</td><td class="hide-sm">${esc(dLabel(p.last))}</td></tr>` + (o ? det(p) : ''); };
     return `<div class="card" data-k="ppTitle" id="ppCard"><h2>${esc(t('ppTitle'))}</h2><p class="sub">${esc(t('ppSub'))}</p><table><tr><th>${esc(t('cName'))}</th><th class="n">${esc(t('cWorkDays'))}</th><th class="n">${esc(t('cTotH'))}</th><th class="n hide-sm">${esc(t('cAvgD'))}</th><th class="hide-sm">${esc(t('cCams'))}</th><th class="hide-sm">${esc(t('cLast'))}</th></tr>${grouped(P, 6, row, l => l[0].key.startsWith('k:') ? t('camsN', l.length) : t('people', l.length))}</table></div>`;
   }
-  const x0 = l => l[0].kit;
-  // reported (EOD) vs client platform, per camera per filming day
+  // "last pulled" label: date, time and how long ago; amber once it is more than a day old
+  function pulledTxt() {
+    const P = S.D.plat, m = P && String(P.pulledAt).match(/(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})/); if (!m) return null;
+    const ms = Date.now() - new Date(m[1] + 'T' + ('0' + m[2]).slice(-5) + ':00+07:00').getTime(), min = Math.max(0, Math.round(ms / 6e4));
+    const ago = min < 60 ? t('agoM', min) : min < 1440 ? t('agoH', Math.round(min / 60)) : t('agoD', Math.floor(min / 1440));
+    return { txt: t('plPulled', dLabel(m[1]) + ' ' + ('0' + m[2]).slice(-5), ago), old: min >= 1440 };
+  }
+  function pulledPill() { const p = pulledTxt(); return p ? `<div class="pulled${p.old ? ' old' : ''}">🕒 ${esc(p.txt)}</div>` : ''; }
+  // reported (EOD) vs client platform, per camera per filming day.
+  // Folded: one row per day → one row per team → people. Newest day opens by itself.
   function platCard() {
     const P = S.D.plat; if (!P) return '';
     const q = S.q ? S.q.toLowerCase() : '';
-    const L = P.list.filter(o => inPeriod(o.d) && (!S.org || o.org === S.org) && (!q || (o.who + ' ' + o.kit).toLowerCase().includes(q)))
-      .map(o => Object.assign({}, o, { who: o.who || o.kit }));
-    const vp = { head: t('vHead'), left: t('vLeft'), right: t('vRight') };
-    const row = o => { const diff = o.ph - o.rep;
-      return `<tr><td>${esc(dLabel(o.d))}</td><td><b>${esc(o.sup ? o.kit : o.who)}</b>${o.sup ? '' : `<div class="muted show-sm" style="font-size:12px">${esc(o.kit)}</div>`}${o.out ? `<div class="when"><b class="late">${esc(t('plOut', o.out))}</b></div>` : ''}</td>
-        <td class="hide-sm">${esc(o.kit)}</td>
+    const A = P.list.filter(o => inPeriod(o.d) && (!S.org || o.org === S.org) && (!q || (o.who + ' ' + o.kit).toLowerCase().includes(q)));
+    const L = A.filter(o => !S.plF || o.sd === S.plF), vp = { head: t('vHead'), left: t('vLeft'), right: t('vRight') };
+    const sumR = l => sum(l, o => o.rep), sumP = l => sum(l, o => o.ph);
+    const dTxt = d => `${d > 0 ? '+' : d < 0 ? '−' : ''}${f1(Math.abs(d))}`;
+    const stOf = l => { const w = l.filter(o => o.sd !== 'done').length, k = l.length - w;
+      return (w ? `<span class="st wait">⏳ ${w}</span> ` : '') + (k ? `<span class="st ok">✅ ${k}</span>` : ''); };
+    const nums = l => { const d = sumP(l) - sumR(l); return `<td class="n">${f1(sumR(l))}</td><td class="n"><b>${f1(sumP(l))}</b></td><td class="n ${d < 0 ? 'neg' : ''}">${dTxt(d)}</td>`; };
+    const open = k => !!q || S.plAll || (S.plOpen.has(k) ? !S.plShut.has(k) : false);
+    const person = o => { const diff = o.ph - o.rep;
+      return `<tr class="pl3"><td></td><td><b>${esc(o.sup ? o.kit : o.who)}</b>${o.sup ? '' : `<span class="muted"> · ${esc(o.kit)}</span>`}<span class="show-sm-i"> ${o.sd === 'done' ? '✅' : '⏳'}</span>${o.out ? `<div class="when"><b class="late">${esc(t('plOut', o.out))}</b></div>` : ''}${o.miss.length ? `<div class="when">${esc(t('cMissCam'))}: ${o.miss.map(v => esc(vp[v] || v)).join(', ')}</div>` : ''}</td>
         <td class="n">${o.rep ? f1(o.rep) : `<span class="muted">${esc(t('plNoEod'))}</span>`}</td><td class="n"><b>${f1(o.ph)}</b></td>
-        <td class="n ${diff < 0 ? 'neg' : ''}">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${f1(Math.abs(diff))}</td>
-        <td class="hide-sm">${o.miss.length ? o.miss.map(v => esc(vp[v] || v)).join(', ') : '<span class="muted">—</span>'}</td>
-        <td><span class="st ${o.sd === 'done' ? 'ok' : 'wait'}" title="${esc(o.sd === 'done' ? t('stDone') : t('stWait'))}">${(o.sd === 'done' ? t('stDone') : t('stWait')).replace(/^(\S+) (.*)$/, (m, a, b) => `${a}<span class="hide-sm"> ${esc(b)}</span>`)}</span></td></tr>`; };
-    const body = L.length ? grouped(L, 8, row, l => l[0].sup ? t('camsN', uniq(l.map(x => x.kit)).length) + ' · ' + t('byRep', '', uniq(l.map(x => x.who).filter(w => w && w !== x0(l))).join(', ') || 'Bank').trim() : t('people', uniq(l.map(x => x.who)).length))
-      : `<tr><td colspan="8" class="muted">${esc(t('plNone'))}</td></tr>`;
-    return `<div class="card" data-k="plTitle"><h2>${esc(t('plTitle'))}</h2><p class="sub">${esc(t('plNote', P.pulledAt || '—'))} · ${esc(t('plFrom', dLabel(P.since)))}<span class="show-sm">${esc(t('stWait'))} · ${esc(t('stDone'))}</span></p>
-      <div class="tw"><table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cWho'))}</th><th class="hide-sm">${esc(t('cam'))}</th><th class="n">${esc(t('cRepH'))}</th><th class="n">${esc(t('cPlatH'))}</th><th class="n">${esc(t('cDiff'))}</th><th class="hide-sm">${esc(t('cMissCam'))}</th><th>${esc(t('cStatus'))}</th></tr>${body}</table></div></div>`;
+        <td class="n ${diff < 0 ? 'neg' : ''}">${dTxt(diff)}</td>
+        <td class="hide-sm"><span class="st ${o.sd === 'done' ? 'ok' : 'wait'}" title="${esc(o.sd === 'done' ? t('stDone') : t('stWait'))}">${(o.sd === 'done' ? t('stDone') : t('stWait')).replace(/^(\S+) (.*)$/, (m, a, b) => `${a}<span class="hide-sm"> ${esc(b)}</span>`)}</span></td></tr>`; };
+    const days = uniq(L.map(o => o.d)).sort().reverse();
+    if (!S.plInit && days.length) { S.plOpen.add('d:' + days[0]); S.plInit = 1; }
+    const body = days.map(d => { const ld = L.filter(o => o.d === d), kd = 'd:' + d, od = open(kd);
+      let h = `<tr class="pl1${od ? ' open' : ''}" data-plk="${esc(kd)}"><td colspan="2"><b>${esc(dLabel(d, true))}</b> <span class="muted">· ${esc(t('camsN', ld.length))}</span><div class="show-sm">${stOf(ld)}</div></td>${nums(ld)}<td class="hide-sm">${stOf(ld)}</td></tr>`;
+      if (od) S.D.orgs.forEach((g, i) => { const lt = ld.filter(o => o.org === g.name); if (!lt.length) return; const kt = 't:' + d + '|' + g.name, ot = open(kt);
+        const lab = lt[0].sup ? t('camsN', lt.length) + ' · ' + t('byRep', '', 'Bank').trim() : t('people', uniq(lt.map(o => o.who)).length);
+        h += `<tr class="pl2${ot ? ' open' : ''}" data-plk="${esc(kt)}"><td></td><td><span class="dot" style="background:${COLORS[i % 4]}"></span><b>${esc(g.name)}</b> <span class="muted">· ${esc(lab)}</span><div class="show-sm">${stOf(lt)}</div></td>${nums(lt)}<td class="hide-sm">${stOf(lt)}</td></tr>`;
+        if (ot) h += lt.map(person).join(''); });
+      return h; }).join('');
+    const cnt = f => A.filter(o => !f || o.sd === f).length;
+    const chips = `<div class="chips">${[['', t('all')], ['wait', t('stWait')], ['done', t('stDone')]].map(([f, l]) => `<button class="${(S.plF || '') === f ? 'on' : ''}" data-plf="${f}">${esc(l)} ${cnt(f)}</button>`).join('')}
+      <button class="link" data-plall="1" style="margin-left:auto">${esc(S.plAll ? t('plFold') : t('plUnfold'))}</button></div>`;
+    return `<div class="card" data-k="plTitle"><h2>${esc(t('plTitle'))}</h2>${pulledPill()}<p class="sub">${esc(t('plNote'))} · ${esc(t('plFrom', dLabel(P.since)))}</p>${chips}
+      <p class="muted" style="font-size:12px;margin:6px 0 2px">${esc(t('plHint'))}</p>
+      <div class="tw"><table class="pltab"><tr><th colspan="2">${esc(t('cDate'))} / ${esc(t('cWho'))}</th><th class="n">${esc(t('cRepH'))}</th><th class="n">${esc(t('cPlatH'))}</th><th class="n">${esc(t('cDiff'))}</th><th class="hide-sm">${esc(t('cStatus'))}</th></tr>
+      ${body || `<tr><td colspan="6" class="muted">${esc(t('plNone'))}</td></tr>`}</table></div></div>`;
   }
   function teamsTab(R) { if (!R.length && !S.D.plat) return `<p class="lead">${esc(t('none'))}</p>`; const days = uniq(R.map(r => r.d)).sort(); return (R.length ? peopleCard(R) : '') + platCard() + (R.length ? compare(R) + chart(R, days) + dod(R) : ''); }
   // ---------------- Sites & tasks ----------------
