@@ -8,6 +8,9 @@
  */
 var ATT_ID = '1MbdLTk3g8yH-JqUxGEDA9gFGHElKFYXzk1VZrPwzjRU';
 var TZ = 'Asia/Bangkok';
+var PULL_ID = '1MbZfARTDvjV-qTsnJbhaEaR50YAWrZbAHNrXiNpW_es';   // "Grape platform pull" (Scenes, About)
+var TRK_ID = '1EdCHUsBj31KMKATTnFVcyVduFiu66kjxWs1xNPMu-xI';    // Project Grape Transfer Tracker (SD handovers)
+var PLAT_SINCE = '2026-12-17';                                   // 16 Dec footage has no EOD
 var DEF = { kits: ['GR01','GR02','GR03','GR04','GR05','GR06','GR07','GR08','GR09','GR10','GR11','GR12','GR13','GR14','GR15','GR16','GR17','GR18','GR19','GR20'], supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'], supOrg: 'Samut Sakhon', dcOrg: 'BKK' };
 
 function doGet() {
@@ -89,13 +92,59 @@ function buildData_(T, today) {
       status: String(s.status || ''), flags: String(s.flags || '').split(',').filter(Boolean), dist: s.distance_m === '' ? null : Number(s.distance_m),
       eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
   });
-  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), generatedAt: new Date().toISOString() };
+  var plat = T.Scenes ? platform_(T, cfg, dcs, name, isSup, isTest) : null;
+  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), plat: plat, generatedAt: new Date().toISOString() };
+}
+// Reported hours (Camera hours tab) vs platform hours (shortest of 3 cameras), per kit per filming day,
+// with the SD status from the transfer tracker: sent to the uploader → waiting; given back → upload complete.
+function platform_(T, cfg, dcs, name, isSup, isTest) {
+  var since = PLAT_SINCE, kd = {}, sup = {}; (cfg.supKits || []).forEach(function (k) { sup[String(k).toUpperCase()] = 1; });
+  var holder = {}; Object.keys(dcs).forEach(function (id) { var d = dcs[id], k = String(d.kit || '').toUpperCase(); if (/^GR\d+$/.test(k) && !isSup(d) && !isTest(id)) holder[k] = id; });
+  var get = function (d, k) { var key = d + '|' + k; return kd[key] || (kd[key] = { d: d, kit: k, org: sup[k] ? cfg.supOrg : cfg.dcOrg, sup: !!sup[k], emp: '', who: '', rep: 0, ph: 0, scenes: 0, out: 0, miss: [], win: [], sd: '' }); };
+  (T['Camera hours'] || []).forEach(function (c) {
+    var d = day_(c.work_date); if (d < since || String(c.mode) === 'practice' || isTest(c.employee_id)) return;
+    var o = get(d, String(c.kit).toUpperCase()); o.rep += Number(c.filmed_hours) || 0; o.emp = c.employee_id; o.who = name(c.employee_id);
+  });
+  // the person's working window that day: every check-in → its EOD (an open check-in has no end yet)
+  var eBySess = {}; (T.EODs || []).forEach(function (x) { eBySess[x.session_id] = x; });
+  (T.Sessions || []).forEach(function (s) { if (s.status === 'replaced' || String(s.mode) === 'practice') return;
+    var d = day_(s.work_date); Object.keys(kd).forEach(function (k) { var o = kd[k]; if (o.d === d && o.emp && o.emp === s.employee_id) { var e = eBySess[s.session_id]; o.win.push([tin_(s.original_photo_time || s.photo_time), e ? tin_(e.submit_time) : '']); } }); });
+  (T.Scenes || []).forEach(function (r) {
+    var d = day_(r.film_date), k = String(r.kit || '').toUpperCase(); if (!k || d < since) return;
+    var o = get(d, k), secs = ['head_sec', 'left_sec', 'right_sec'].map(function (c) { return Number(r[c]) || 0; });
+    var sh = r.shortest_sec !== '' && r.shortest_sec != null ? Number(r.shortest_sec) : Math.min.apply(null, secs);
+    o.ph += (sh || 0) / 3600; o.scenes++;
+    ['head', 'left', 'right'].forEach(function (v, i) { if (!secs[i] && o.miss.indexOf(v) < 0) o.miss.push(v); });
+    var st = hm_(r.start_time);
+    if (st && o.win.length && !o.win.some(function (w) { return w[0] && st >= w[0] && (!w[1] || st <= w[1]); })) o.out++;
+  });
+  // SD handovers: card GR-071..140 belongs to set 11..20 (7 cards per set) = that DC's camera; cards 001..070 are the supervisor team's
+  var hv = (T.Handovers || []).map(function (h) { try { var j = JSON.parse(h['Data (do not edit)'] || '{}'); j.status = String(h.Status || ''); return j; } catch (e) { return null; } })
+    .filter(function (j) { return j && j.status !== 'Cancelled' && j.sentAt; });
+  hv.filter(function (j) { return j.type === 'sd'; }).forEach(function (j) {
+    var t = new Date(j.sentAt), d = Utilities.formatDate(t, TZ, 'yyyy-MM-dd');
+    if (+Utilities.formatDate(t, TZ, 'H') < 12) d = Utilities.formatDate(new Date(t.getTime() - 864e5), TZ, 'yyyy-MM-dd');   // sent next morning = yesterday's cards
+    if (d < since) return;
+    var back = (j.coded || []).every(function (c) { return hv.some(function (b) { return b.from === j.to && b.sentAt > j.sentAt && (b.coded || []).indexOf(c) >= 0; }); });
+    var kits = {}; (j.coded || []).forEach(function (c) { var n = +String(c).replace(/\D/g, ''); if (!n) return; var set = Math.ceil(n / 7);
+      if (set > 10) kits['GR' + ('0' + set).slice(-2)] = 1; else Object.keys(sup).forEach(function (k) { kits[k] = 1; }); });
+    Object.keys(kits).forEach(function (k) { var key = d + '|' + k, o = kd[key]; if (!o) return; if (o.sd !== 'done') o.sd = back ? 'done' : 'wait'; });
+  });
+  var list = Object.keys(kd).map(function (k) { var o = kd[k]; delete o.win;
+    if (!o.who) { var h = holder[o.kit]; o.who = o.sup ? '' : (h ? name(h) : ''); o.emp = h || ''; }
+    o.rep = Math.round(o.rep * 100) / 100; o.ph = Math.round(o.ph * 100) / 100; return o; });
+  var about = {}; (T.About || []).forEach(function (r) { about[r.k] = r.v; });
+  return { pulledAt: String(about['Last pulled'] || ''), since: since, list: list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.kit < b.kit ? -1 : 1; }) };
 }
 function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
 
 function loadData_() {
   var book = SpreadsheetApp.openById(ATT_ID), T = {};
   ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule'].forEach(function (n) { T[n] = tab_(book, n); });
+  try { var pull = SpreadsheetApp.openById(PULL_ID); T.Scenes = tab_(pull, 'Scenes');
+    var ab = pull.getSheetByName('About'); T.About = ab ? ab.getDataRange().getDisplayValues().map(function (r) { return { k: r[0], v: r[1] }; }) : [];
+    T.Handovers = tab_(SpreadsheetApp.openById(TRK_ID), 'Handovers');
+  } catch (e) { T.Scenes = null; }   // the comparison card just hides if a source can't be read
   return buildData_(T, today_());
 }
 /** Called by the page. */

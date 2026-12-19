@@ -1,7 +1,7 @@
 // Dashboard data + Slack text (pure parts of dashboard/Code.gs).
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const ctx = { console, JSON, Math, Date, Object, String, Number, Array, module: { exports: {} },
-  Utilities: { formatDate: (d, tz, f) => { const x = new Date(d.getTime() + 7 * 3600e3); if (f === 'yyyy-MM-dd') return x.toISOString().slice(0, 10); if (f === 'HH:mm') return x.toISOString().slice(11, 16); return x.toUTCString().slice(0, 3) + ' ' + x.getUTCDate() + ' ' + x.toUTCString().slice(8, 11); } } };
+  Utilities: { formatDate: (d, tz, f) => { const x = new Date(d.getTime() + 7 * 3600e3); if (f === 'yyyy-MM-dd') return x.toISOString().slice(0, 10); if (f === 'HH:mm') return x.toISOString().slice(11, 16); if (f === 'H') return String(+x.toISOString().slice(11, 13)); return x.toUTCString().slice(0, 3) + ' ' + x.getUTCDate() + ' ' + x.toUTCString().slice(8, 11); } } };
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname + '/../dashboard/Code.gs', 'utf8'), ctx);
 const { buildData_, summaryText_ } = ctx.module.exports;
 const T = {
@@ -54,5 +54,31 @@ sample.sess.push({ d: '2026-12-16', mode: 'official', emp: 'e9', who: 'มาร
 sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e8', who: 'X', org: 'BKK', kit: 'GR18', own: 'GR18', venue: 'Choice Mart', vid: 'BKK-02', status: 'open', flags: ['far'], dist: 24778, tin: '09:43', ws: '09:00', we: '17:00', ot: '', late: 43, photo: 'abc', eod: null });
 sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'e7', who: 'แพท', org: 'BKK', kit: 'GR12', own: 'GR19', venue: 'Winnergem Group', vid: 'BKK-07', status: 'closed', flags: [], dist: 30, tin: '08:44', ws: '09:00', we: '17:30', ot: '20:00', late: 0, photo: 'p2', eod: { flags: ['filmed_over_span'], h: 9, bad: true, note: 'เลนส์มีรอย', lead: false } });
 sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org: 'Samut Sakhon', kit: 'NONE', own: 'NONE', venue: 'โรงงานสมุทรสาคร', vid: 'SKN-01', status: 'closed', flags: [], dist: null, eod: { flags: [], h: 40, bad: false, note: '', lead: false } });
+
+// ---- platform comparison ----
+{
+  const P = JSON.parse(JSON.stringify(T)); P.Sessions[0].photo_time = '2026-12-17T09:00:00.000+07:00';
+  P.EODs[0].submit_time = '2026-12-17T17:00:00.000+07:00';
+  P['Camera hours'].push({ eod_id: 'e1', session_id: 's1', work_date: '2026-12-17', mode: 'official', org: 'BKK', employee_id: 'VN-TH-091', kit: 'GR11', filmed_hours: 4 });
+  P.Scenes = [
+    { kit: 'GR11', film_date: '2026-12-17', start_time: '09:39:09', head_sec: 1427, left_sec: 1413, right_sec: 1396, shortest_sec: '' },
+    { kit: 'GR11', film_date: '2026-12-17', start_time: '18:30:00', head_sec: 1800, left_sec: 1800, right_sec: 0, shortest_sec: '' },
+    { kit: 'GR01', film_date: '2026-12-16', start_time: '14:03:46', head_sec: 1321, left_sec: 1320, right_sec: 1308, shortest_sec: 1308 }];
+  const H = (id, type, from, to, coded, sentAt, status) => ({ Status: status || 'Confirmed', 'Data (do not edit)': JSON.stringify({ id, type, from, to, coded, sentAt }) });
+  P.Handovers = [H('a', 'sd', 'นัท', 'Nat', ['GR-071', 'GR-073', 'GR-075'], '2026-12-17T10:13:38Z'),
+    H('b', 'sdback', 'Nat', 'นัท', ['GR-071', 'GR-073', 'GR-075'], '2026-12-18T13:23:02Z'),
+    H('c', 'sd', 'Bank Tee', 'Nat', ['GR-001', 'GR-002'], '2026-12-18T00:17:00Z')];   // 07:17 next morning = 17 Dec cards, not returned
+  P.About = [{ k: 'Last pulled', v: '2026-12-19 11:35' }];
+  P['Camera hours'].forEach(c => { if (c.eod_id === 'e2') Object.assign(c, { work_date: '2026-12-17', mode: 'official', employee_id: 'VN-TH-020' }); });
+  const L = JSON.parse(JSON.stringify(buildData_(P, '2026-12-19'))).plat.list;
+  const g11 = L.find(o => o.kit === 'GR11' && o.d === '2026-12-17');
+  assert.strictEqual(g11.rep, 4, 'reported = Camera hours rows only (no EOD fallback)');
+  assert.strictEqual(g11.ph, Math.round((1396 + 0) / 36) / 100, 'shortest camera per scene (a missing camera counts 0)');
+  assert.deepStrictEqual([g11.scenes, g11.out, g11.miss, g11.sd], [2, 1, ['right'], 'done'], 'scene count, outside-window clip, missing camera, cards returned');
+  assert.ok(!L.some(o => o.d < '2026-12-17'), '16 Dec excluded');
+  const g01 = L.find(o => o.kit === 'GR01' && o.d === '2026-12-17');
+  assert.ok(g01 && g01.sd === 'wait' && g01.sup, 'supervisor batch sent next morning counts for the day before, still waiting');
+}
+
 fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
 console.log('dashboard data + slack text ok');
