@@ -80,6 +80,18 @@ function buildData_(T, today) {
   // every check-in (for missing EODs, who had which camera, moves, field checks)
   var ws = {}; (T['Work schedule'] || []).forEach(function (w) { if (w.venue_uuid) ws[w.venue_uuid] = { s: hm_(w.work_start), e: hm_(w.work_end), ot: hm_(w.ot_end) }; });
   var lateMin = Number(cfg.lateFlagMin) || 15, mins = function (t) { var p = String(t).split(':'); return p.length === 2 ? +p[0] * 60 + +p[1] : null; };
+  // Lead decisions in the LIFF (same rule as the app: latest wins; an allowed/denied travel closes far + late for that day)
+  var dec = {}; (T.Decisions || []).slice().sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (x) {
+    var k = x.employee_id + '|' + day_(x.work_date), o = dec[k] = dec[k] || { acks: {}, travel: false }, it = String(x.item || ''), dn = String(x.decision || '');
+    if (it === 'travel') o.travel = dn === 'allow' || dn === 'deny'; else if (dn === 'reopen') delete o.acks[it]; else o.acks[it] = 1; });
+  var closed = function (emp, d, sid) { var o = dec[emp + '|' + d] || { acks: {}, travel: false }, a = function (t) { return !!o.acks[t + ':' + sid]; };
+    var out = [];
+    if (a('late') || o.travel) out.push('late');
+    if (a('far_first') || a('far') || o.travel) out.push('far');
+    if (a('missing_eod')) out.push('miss');
+    if (a('manual')) out.push('lead');
+    if (a('kit_shared')) out.push('move');
+    return out; };
   var eodBySess = {}; (T.EODs || []).forEach(function (e) { eodBySess[e.session_id] = e; });
   var sessOut = (T.Sessions || []).filter(function (s) { return !isTest(s.employee_id) && s.status !== 'replaced'; }).map(function (s) {
     var d = dcs[s.employee_id] || {}, e = eodBySess[s.session_id], sup = isSup(d);
@@ -88,7 +100,7 @@ function buildData_(T, today) {
     var late = first && sch.s && tin && mins(tin) - mins(sch.s) > lateMin ? mins(tin) - mins(sch.s) : 0;
     return { d: day_(s.work_date), mode: String(s.mode || 'official'), emp: s.employee_id, who: name(s.employee_id), org: sup ? cfg.supOrg : cfg.dcOrg,
       kit: String(s.kit || '').toUpperCase(), own: String(d.kit || '').toUpperCase(), venue: String(s.venue_name || ''), vid: String(s.venue_id || ''),
-      tin: tin, ws: sch.s, we: sch.e, ot: sch.ot, late: late, photo: String(s.photo_id || ''),
+      done: closed(s.employee_id, day_(s.work_date), s.session_id), tin: tin, ws: sch.s, we: sch.e, ot: sch.ot, late: late, photo: String(s.photo_id || ''),
       status: String(s.status || ''), flags: String(s.flags || '').split(',').filter(Boolean), dist: s.distance_m === '' ? null : Number(s.distance_m),
       eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
   });
@@ -140,7 +152,7 @@ function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return 
 
 function loadData_() {
   var book = SpreadsheetApp.openById(ATT_ID), T = {};
-  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule'].forEach(function (n) { T[n] = tab_(book, n); });
+  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule', 'Decisions'].forEach(function (n) { T[n] = tab_(book, n); });
   try { var pull = SpreadsheetApp.openById(PULL_ID); T.Scenes = tab_(pull, 'Scenes');
     var ab = pull.getSheetByName('About'); T.About = ab ? ab.getDataRange().getDisplayValues().map(function (r) { return { k: r[0], v: r[1] }; }) : [];
     T.Handovers = tab_(SpreadsheetApp.openById(TRK_ID), 'Handovers');

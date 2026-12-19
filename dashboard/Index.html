@@ -237,7 +237,8 @@
     const D = S.D, out = [];
     sessNow(a, b).forEach(s => {
       const tags = [], det = [];
-      const add = (kind, lv, tag, txt) => { tags.push({ kind, lv, tag }); if (txt) det.push(txt); };
+      const add = (kind, lv, tag, txt) => { if ((s.done || []).includes(kind)) return;   // already closed by a lead in the LIFF
+        tags.push({ kind, lv, tag }); if (txt) det.push(txt); };
       if (!s.eod) { if (s.d < D.today) add('miss', 'r', t('fMiss'), ''); }
       else {
         if (s.eod.bad) add('bad', 'r', t('fBad'), (s.kit === 'NONE' ? '' : s.kit + ' ') + s.eod.note);

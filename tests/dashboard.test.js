@@ -80,5 +80,19 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   assert.ok(g01 && g01.sd === 'wait' && g01.sup, 'supervisor batch sent next morning counts for the day before, still waiting');
 }
 
+// ---- items closed in the LIFF ----
+{
+  const P = JSON.parse(JSON.stringify(T));
+  const s3 = P.Sessions.find(x => x.session_id === 's3');
+  P.Decisions = [
+    { ts: '2026-12-17T18:00:00+07:00', employee_id: s3.employee_id, work_date: '2026-12-17', item: 'travel', decision: 'allow' },
+    { ts: '2026-12-17T18:01:00+07:00', employee_id: s3.employee_id, work_date: '2026-12-17', item: 'kit_shared:s3', decision: 'ack' },
+    { ts: '2026-12-17T18:02:00+07:00', employee_id: s3.employee_id, work_date: '2026-12-17', item: 'kit_shared:s3', decision: 'reopen' }];
+  const x = JSON.parse(JSON.stringify(buildData_(P, '2026-12-19'))).sess.find(o => o.who === 'ปกป้อง' && o.late);
+  assert.deepStrictEqual(x.done, ['late', 'far'], 'travel decision closes late + far; a reopened ack stays open');
+  const y = JSON.parse(JSON.stringify(buildData_(T, '2026-12-19'))).sess.find(o => o.who === 'ปกป้อง' && o.late);
+  assert.deepStrictEqual(y.done, [], 'nothing closed without decisions');
+}
+
 fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
 console.log('dashboard data + slack text ok');
