@@ -38,7 +38,7 @@
   .muted { color: var(--mut); } .loading { text-align: center; color: var(--mut); padding: 60px 0; }
   .spin { width: 34px; height: 34px; margin: 0 auto 10px; border: 4px solid #e5e7eb; border-top-color: var(--a); border-radius: 50%; animation: s .9s linear infinite; } @keyframes s { to { transform: rotate(360deg); } }
   .bad { color: #b42318; }
-  .lights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .lights { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; } button.light { text-align: left; font: inherit; cursor: pointer; background: #fff; } button.light.plat { border-left: 4px solid #6366f1; } button.light.plat:hover { background: #f8fafc; } button.light.plat .s::after { content: ' →'; }
   .light { border-radius: 10px; padding: 12px 14px; border: 1px solid var(--bd); background: #fff; }
   .light .l { font-size: 12.5px; color: var(--mut); } .light .v { font-size: 20px; font-weight: 700; margin-top: 2px; } .light .s { font-size: 12px; color: var(--mut); }
   .light.g { border-left: 5px solid #16a34a; } .light.a { border-left: 5px solid #f59e0b; } .light.r { border-left: 5px solid #dc2626; }
@@ -123,7 +123,7 @@
       dodTitle: 'Day-over-day', dodSub: 'Last 14 report days.', cDay: 'Day', cChg: 'vs day before',
       sitesTitle: 'Sites', sitesSub: 'Filmed hours per venue.', tasksTitle: 'Tasks', tasksSub: 'Tasks picked in the EOD. A report can list several tasks, so its hours count toward each of them.', cTask: 'Task', cReports: 'Reports', cVenues: 'Venues', noTask: '(no task picked)',
       foot: t => `Hours come from staff EOD reports in the LINE app and are not QC-checked yet · Updated ${t}`, fail: 'Could not load',
-      eodNotDue: 'Not due yet', plTitle: 'Hours vs platform', plEmpty: d => `No platform data for these dates yet. Latest: ${d}.`, plTry7: 'Show 7 days', plNote: () => 'Platform hours use the shortest of the 3 cameras and may be incomplete until uploads finish.', plPulled: (t, a) => `Platform data last pulled: ${t}${a ? ` (${a})` : ''}`, agoH: n => `${n} h ago`, agoM: n => `${n} min ago`, agoD: n => `${n} days ago`, plFrom: d => `From ${d}`, cRepH: 'Reported hrs', cPlatH: 'Platform hrs', cDiff: 'Difference', cMissCam: 'Camera without files', stWait: '⏳ Waiting for upload', stDone: '✅ Upload complete', vHead: 'Head', vLeft: 'Left', vRight: 'Right', plOut: n => `${n} clips outside work hours`, plNoEod: 'no EOD', fLate: 'Late check-in', lateTxt: m => `${m} min late`, tIn: 'checked in', tShift: 'shift', otTo: 'OT until', noShift: 'not set', photo: 'Check-in photo', camsN: n => `${n} cameras`, ppTitle: 'Hours per person', ppSub: 'Tap a name to see each day. Samut Sakhon: one row per camera, reported by the supervisor.', cName: 'Name', cWorkDays: 'Days worked', cTotH: 'Total hours', cAvgD: 'Avg per day', cSd: 'SD', cCond: 'Camera condition', okC: 'OK', badC: 'Damaged', byRep: (k, w) => `${k} (reported by ${w})`, seePP: 'See hours per person →',
+      eodNotDue: 'Not due yet', plTitle: 'Hours vs platform', plLight: 'Platform hours', plLightS: (d, tm) => `Latest ${d} · pulled ${tm}`, plEmpty: d => `No platform data for these dates yet. Latest: ${d}.`, plTry7: 'Show 7 days', plNote: () => 'Platform hours use the shortest of the 3 cameras and may be incomplete until uploads finish.', plPulled: (t, a) => `Platform data last pulled: ${t}${a ? ` (${a})` : ''}`, agoH: n => `${n} h ago`, agoM: n => `${n} min ago`, agoD: n => `${n} days ago`, plFrom: d => `From ${d}`, cRepH: 'Reported hrs', cPlatH: 'Platform hrs', cDiff: 'Difference', cMissCam: 'Camera without files', stWait: '⏳ Waiting for upload', stDone: '✅ Upload complete', vHead: 'Head', vLeft: 'Left', vRight: 'Right', plOut: n => `${n} clips outside work hours`, plNoEod: 'no EOD', fLate: 'Late check-in', lateTxt: m => `${m} min late`, tIn: 'checked in', tShift: 'shift', otTo: 'OT until', noShift: 'not set', photo: 'Check-in photo', camsN: n => `${n} cameras`, ppTitle: 'Hours per person', ppSub: 'Tap a name to see each day. Samut Sakhon: one row per camera, reported by the supervisor.', cName: 'Name', cWorkDays: 'Days worked', cTotH: 'Total hours', cAvgD: 'Avg per day', cSd: 'SD', cCond: 'Camera condition', okC: 'OK', badC: 'Damaged', byRep: (k, w) => `${k} (reported by ${w})`, seePP: 'See hours per person →',
       help: '? How to use', hTitle: 'How to use this dashboard', hSub: 'Filming hours reported by staff, by team and person', hOk: 'Got it',
       hSteps: ['Pick dates and a team at the top. Every tab follows this.', 'Overview: reported hours and items to check.', 'Teams: hours per person. Tap a name to see each day.', 'Cameras: who used which camera each day.', 'Data comes from the EODs staff send in LINE and is not QC-checked yet.'] },
     th: { title: 'Project Grape – สรุปผลการถ่าย', subtitle: 'ข้อมูลตามรายงาน EOD ของพนักงาน', all: 'ทั้งหมด', qToday: 'วันนี้', qYday: 'เมื่อวาน', q7: '7 วัน', qPay: 'รอบการจ่ายเงิน', qAll: 'ทั้งหมด', search: 'ค้นหาชื่อพนักงาน กล้อง หรือสถานที่…', more: n => `+ อีก ${n} รายการ`,
@@ -146,7 +146,7 @@
       dodTitle: 'ผลงานรายวัน', dodSub: '14 วันล่าสุดที่มีรายงาน', cDay: 'วัน', cChg: 'เทียบกับวันก่อนหน้า',
       sitesTitle: 'สถานที่', sitesSub: 'ชั่วโมงที่รายงานแยกตามสถานที่', tasksTitle: 'งาน', tasksSub: 'อ้างอิงประเภทงานที่เลือกใน EOD โดยหนึ่งรายงานสามารถเลือกได้หลายงาน ชั่วโมงของแต่ละงานจึงอาจนับซ้ำกัน', cTask: 'งาน', cReports: 'จำนวนรายงาน', cVenues: 'สถานที่', noTask: 'ไม่ระบุประเภทงาน',
       foot: t => `ข้อมูลชั่วโมงการถ่ายมาจากการรายงาน EOD ผ่านแอป LINE และยังไม่ผ่านการตรวจสอบจากระบบ QC · อัปเดตล่าสุด ${t}`, fail: 'โหลดข้อมูลไม่สำเร็จ',
-      eodNotDue: 'ยังไม่ถึงกำหนดส่ง', plTitle: 'เทียบชั่วโมงกับแพลตฟอร์ม', plEmpty: d => `ยังไม่มีข้อมูลแพลตฟอร์มในช่วงนี้ ข้อมูลล่าสุดคือ ${d}`, plTry7: 'ลองเลือก "7 วัน"', plNote: () => 'ชั่วโมงบนแพลตฟอร์มนับจากกล้องที่ถ่ายได้สั้นที่สุดใน 3 ตัว และอาจยังไม่ครบถ้าอัปโหลดยังไม่เสร็จ', plPulled: (t, a) => `ดึงข้อมูลแพลตฟอร์มล่าสุด: ${t}${a ? ` (${a})` : ''}`, agoH: n => `${n} ชม. ที่แล้ว`, agoM: n => `${n} นาทีที่แล้ว`, agoD: n => `${n} วันที่แล้ว`, plFrom: d => `ตั้งแต่ ${d}`, cRepH: 'ชั่วโมงที่รายงาน', cPlatH: 'ชั่วโมงบนแพลตฟอร์ม', cDiff: 'ส่วนต่าง', cMissCam: 'กล้องที่ยังไม่มีไฟล์', stWait: '⏳ รออัปโหลด', stDone: '✅ อัปโหลดครบ', vHead: 'หัว', vLeft: 'ซ้าย', vRight: 'ขวา', plOut: n => `${n} คลิปอยู่นอกเวลางาน`, plNoEod: 'ไม่มี EOD', fLate: 'เข้างานสาย', lateTxt: m => `สาย ${m} นาที`, tIn: 'เข้างาน', tShift: 'เวลางาน', otTo: 'OT ถึง', noShift: 'ยังไม่ระบุ', photo: 'ดูรูปเข้างาน', camsN: n => `${n} กล้อง`, ppTitle: 'ชั่วโมงรายบุคคล', ppSub: 'แตะชื่อเพื่อดูรายละเอียดรายวัน · Samut Sakhon แสดงตามกล้อง เพราะหัวหน้างานรายงานแทนทีม', cName: 'ชื่อ', cWorkDays: 'วันทำงาน', cTotH: 'ชั่วโมงรวม', cAvgD: 'เฉลี่ยต่อวัน', cSd: 'SD', cCond: 'สภาพกล้อง', okC: 'ปกติ', badC: 'ชำรุด', byRep: (k, w) => `${k} (รายงานโดย ${w})`, seePP: 'ดูชั่วโมงรายบุคคล →',
+      eodNotDue: 'ยังไม่ถึงกำหนดส่ง', plTitle: 'เทียบชั่วโมงกับแพลตฟอร์ม', plLight: 'ชั่วโมงบนแพลตฟอร์ม', plLightS: (d, tm) => `ล่าสุด ${d} · ดึงข้อมูล ${tm}`, plEmpty: d => `ยังไม่มีข้อมูลแพลตฟอร์มในช่วงนี้ ข้อมูลล่าสุดคือ ${d}`, plTry7: 'ลองเลือก "7 วัน"', plNote: () => 'ชั่วโมงบนแพลตฟอร์มนับจากกล้องที่ถ่ายได้สั้นที่สุดใน 3 ตัว และอาจยังไม่ครบถ้าอัปโหลดยังไม่เสร็จ', plPulled: (t, a) => `ดึงข้อมูลแพลตฟอร์มล่าสุด: ${t}${a ? ` (${a})` : ''}`, agoH: n => `${n} ชม. ที่แล้ว`, agoM: n => `${n} นาทีที่แล้ว`, agoD: n => `${n} วันที่แล้ว`, plFrom: d => `ตั้งแต่ ${d}`, cRepH: 'ชั่วโมงที่รายงาน', cPlatH: 'ชั่วโมงบนแพลตฟอร์ม', cDiff: 'ส่วนต่าง', cMissCam: 'กล้องที่ยังไม่มีไฟล์', stWait: '⏳ รออัปโหลด', stDone: '✅ อัปโหลดครบ', vHead: 'หัว', vLeft: 'ซ้าย', vRight: 'ขวา', plOut: n => `${n} คลิปอยู่นอกเวลางาน`, plNoEod: 'ไม่มี EOD', fLate: 'เข้างานสาย', lateTxt: m => `สาย ${m} นาที`, tIn: 'เข้างาน', tShift: 'เวลางาน', otTo: 'OT ถึง', noShift: 'ยังไม่ระบุ', photo: 'ดูรูปเข้างาน', camsN: n => `${n} กล้อง`, ppTitle: 'ชั่วโมงรายบุคคล', ppSub: 'แตะชื่อเพื่อดูรายละเอียดรายวัน · Samut Sakhon แสดงตามกล้อง เพราะหัวหน้างานรายงานแทนทีม', cName: 'ชื่อ', cWorkDays: 'วันทำงาน', cTotH: 'ชั่วโมงรวม', cAvgD: 'เฉลี่ยต่อวัน', cSd: 'SD', cCond: 'สภาพกล้อง', okC: 'ปกติ', badC: 'ชำรุด', byRep: (k, w) => `${k} (รายงานโดย ${w})`, seePP: 'ดูชั่วโมงรายบุคคล →',
       help: '? วิธีใช้', hTitle: 'วิธีใช้แดชบอร์ด', hSub: 'สรุปชั่วโมงการถ่ายที่พนักงานรายงาน แยกตามทีมและรายบุคคล', hOk: 'เข้าใจแล้ว',
       hSteps: ['เลือกช่วงวันที่และทีมด้านบน ทุกแท็บจะแสดงตามที่เลือก', 'ภาพรวม: ดูชั่วโมงที่รายงาน และรายการที่ต้องตรวจสอบ', 'ทีม: ดูชั่วโมงรายบุคคล แตะชื่อเพื่อดูรายละเอียดรายวัน', 'กล้อง: ดูว่าใครใช้กล้องไหนในแต่ละวัน', 'ข้อมูลมาจาก EOD ที่พนักงานส่งใน LINE และยังไม่ผ่าน QC'] }
   };
@@ -200,7 +200,7 @@
     document.querySelectorAll('.card [data-q]').forEach(b => b.onclick = () => { setQuick(b.dataset.q); draw(); });
     document.querySelectorAll('tr.pp').forEach(r => r.onclick = () => { const k = r.dataset.ppk; S.open.has(k) ? S.open.delete(k) : S.open.add(k); draw(); });
     document.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => openPerson(b.dataset.pp));
-    document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { S.tab = b.dataset.goto; S.fold.delete('ppTitle'); draw(); const c = $('ppCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { const to = b.dataset.to || 'ppCard'; S.tab = b.dataset.goto; S.fold.delete(to === 'plCard' ? 'plTitle' : 'ppTitle'); draw(); const c = $(to); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const fm = $('fixMore'); if (fm) fm.onclick = () => { S.fixAll = true; draw(); };
     document.querySelectorAll('.gridwrap').forEach(g => { g.scrollLeft = g.scrollWidth; });
     $('foot').textContent = t('foot', new Date(D.generatedAt).toLocaleString(loc(), { timeZone: 'Asia/Bangkok' })) + (pulledTxt() ? ' · ' + pulledTxt().txt : '');
@@ -261,9 +261,19 @@
     const card = (cls, l, v, s) => `<div class="light ${cls}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
     return `<div class="card" data-k="wkTitle"><h2>${esc(t('wkTitle'))}</h2><p class="sub">${esc(t('wkSub', dLabel(a), dLabel(b), n))}</p><div class="lights">
       ${card(pct == null ? 'g' : pct >= 0 ? 'g' : pct > -20 ? 'a' : 'r', t('wkHours'), f1(h) + ' h', pct == null ? '—' : `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span> ${esc(t('vsPrev', ''))}`)}
+      ${platLight(a, b)}
       ${card(eodPct == null ? '' : eodPct >= 95 ? 'g' : eodPct >= 80 ? 'a' : 'r', t('wkEod'), eodPct == null ? '—' : eodPct + '%', esc(ss.length ? t('wkEodS', sent, ss.length) : t('eodNotDue')))}
       ${card(camPct >= 80 ? 'g' : camPct >= 50 ? 'a' : 'r', t('wkCams'), camsPerDay.toFixed(1), esc(t('wkCamsS', owned)))}
       ${card(!iss ? 'g' : iss <= 3 ? 'a' : 'r', t('wkIss'), iss, esc(t('wkIssS')))}</div></div>`;
+  }
+  // overview tile: platform hours in the same dates (no colour: it is not a verdict). Tap → the comparison card.
+  function platLight(a, b) {
+    const P = S.D.plat; if (!P) return '';
+    const q = S.q ? S.q.toLowerCase() : '', L = P.list.filter(o => o.d >= a && o.d <= b && (!S.org || o.org === S.org) && (!q || (o.who + ' ' + o.kit).toLowerCase().includes(q)));
+    const h = sum(L, o => o.ph), last = P.list.filter(o => o.ph > 0).map(o => o.d).sort().pop(), p = pulledTxt();
+    const m = String(P.pulledAt).match(/(\d{1,2}:\d{2})/);
+    return `<button class="light plat" data-goto="teams" data-to="plCard"><div class="l">${esc(t('plLight'))}</div><div class="v">${h > 0 ? f1(h) + ' h' : '—'}</div>
+      <div class="s">${esc(t('plLightS', last ? dLabel(last) : '—', m ? m[1] : '—'))}</div></button>`;
   }
   function fixCard() {
     const [a, b] = win(7), all = issues(a, b);
@@ -417,7 +427,7 @@
       return h; }).join('');
     const last = P.list.filter(o => o.ph > 0).map(o => o.d).sort().pop();
     const empty = `<p class="muted" style="margin:8px 0 2px">${esc(t('plEmpty', last ? dLabel(last) : '—'))} · <button class="link" data-q="7">${esc(t('plTry7'))}</button></p>`;
-    return `<div class="card" data-k="plTitle"><h2>${esc(t('plTitle'))}</h2>${pulledPill()}<p class="sub">${esc(t('plNote'))} · ${esc(t('plFrom', dLabel(P.since)))}</p>
+    return `<div class="card" data-k="plTitle" id="plCard"><h2>${esc(t('plTitle'))}</h2>${pulledPill()}<p class="sub">${esc(t('plNote'))} · ${esc(t('plFrom', dLabel(P.since)))}</p>
       ${body ? `<div class="tw"><table class="pltab"><tr><th colspan="2">${esc(t('cDate'))} / ${esc(t('cWho'))}</th><th class="n">${esc(t('cRepH'))}</th><th class="n">${esc(t('cPlatH'))}</th><th class="n">${esc(t('cDiff'))}</th><th class="hide-sm">${esc(t('cStatus'))}</th></tr>
       ${body}</table></div>` : empty}</div>`;
   }
