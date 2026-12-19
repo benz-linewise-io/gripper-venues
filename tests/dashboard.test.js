@@ -89,7 +89,7 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
     { ts: '2026-12-17T18:01:00+07:00', employee_id: s3.employee_id, work_date: '2026-12-17', item: 'kit_shared:s3', decision: 'ack' },
     { ts: '2026-12-17T18:02:00+07:00', employee_id: s3.employee_id, work_date: '2026-12-17', item: 'kit_shared:s3', decision: 'reopen' }];
   const x = JSON.parse(JSON.stringify(buildData_(P, '2026-12-19'))).sess.find(o => o.who === 'ปกป้อง' && o.late);
-  assert.deepStrictEqual(x.done, ['late', 'far'], 'travel decision closes late + far; a reopened ack stays open');
+  assert.deepStrictEqual(x.done, ['late', 'far', 'lead'], 'travel decision closes late, far and lead-entered EOD; a reopened ack stays open');
   const y = JSON.parse(JSON.stringify(buildData_(T, '2026-12-19'))).sess.find(o => o.who === 'ปกป้อง' && o.late);
   assert.deepStrictEqual(y.done, [], 'nothing closed without decisions');
 }

@@ -89,7 +89,7 @@ function buildData_(T, today) {
     if (a('late') || o.travel) out.push('late');
     if (a('far_first') || a('far') || o.travel) out.push('far');
     if (a('missing_eod')) out.push('miss');
-    if (a('manual')) out.push('lead');
+    if (a('manual') || o.travel) out.push('lead');   // a lead-entered EOD can't be acked in the LIFF; the day's travel decision closes it
     if (a('kit_shared')) out.push('move');
     return out; };
   var eodBySess = {}; (T.EODs || []).forEach(function (e) { eodBySess[e.session_id] = e; });
