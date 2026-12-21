@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.6 — supervisor posts again
+- Bank (internal + SUP) check-in and EOD now post to the LINE chat the app was opened from (ร้านตามสั่ง), with the team-camera list. Other internal staff still never post. Client only.
+
 ## 0.8.3 — leaderboard week Mon–Sat, no one who left
 - Weekly board = Monday–Saturday. On Sunday the staff post goes out only if someone worked (OT); its board shows the Mon–Sat just finished, Sunday hours in the "today" line only.
 - People who left (HR Status Left / Resigned / Withdrawn, or past their Last day) are no longer ranked; their hours still count in the total.

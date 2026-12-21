@@ -76,7 +76,7 @@
   const attKits = Array.from({ length: 20 }, (_, i) => 'GR' + String(i + 1).padStart(2, '0'));
   const attDcs = Array.from({ length: 10 }, (_, i) => ({ employee_id: 'VN-TH-' + (91 + i), project_id: 'GRA-TH-' + String(i + 1).padStart(3, '0'), name: 'พนักงานตัวอย่าง ' + (i + 1), name_th: 'พนักงานตัวอย่าง ' + (i + 1), kit: i < 6 ? 'GR' + (11 + i) : '', consent: i < 7, linked: i < 5, line_user_id: i < 5 ? 'Udemo' + i : '' }));
   attDcs[0].line_user_id = 'UME'; attDcs[0].name = 'เดโม'; attDcs[0].kit = 'GR11';
-  if (as === 'dcsup') Object.assign(attDcs[0], { project_id: 'SUP', kit: 'NONE', name: 'แบงค์' });
+  if (as === 'dcsup') Object.assign(attDcs[0], { project_id: 'SUP', kit: 'NONE', name: 'แบงค์', internal: true, sup: true });   // like the real Bank: internal + supervisor
   if (as === 'admin') attDcs.push({ employee_id: 'VN-TH-020', project_id: 'SUP', name: 'แบงค์', name_th: 'แบงค์', kit: 'NONE', consent: true, linked: true, line_user_id: 'Usup', internal: true, sup: true });
   if (as === 'admin') attDcs.push({ employee_id: 'INT-ABC123', project_id: 'INT', name: 'ทีมงาน', name_th: 'ทีมงาน', kit: '', consent: true, linked: true, line_user_id: 'Uint', internal: true, sup: false });
   attDcs.forEach((d, i) => { d.nickname = ['เดโม', 'บี', 'ซี', 'ดี', 'อี', 'เอฟ', 'ฝน', 'เอช', 'ไอ', 'เจ'][i]; d.line_name = d.linked ? 'LINE ' + d.nickname : ''; });
