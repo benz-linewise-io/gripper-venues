@@ -16,7 +16,7 @@
       shoot: '📷 ถ่ายรูปหน้าร้าน เพื่อเข้างาน', shootHint: 'ถ่ายจากกล้องในแอปเท่านั้น (ไม่ใช้รูปจากอัลบั้ม)',
       kit: 'ชุดอุปกรณ์', confirmIn: '✅ ยืนยันเข้างาน', retake: 'ถ่ายใหม่', cancel: 'ยกเลิก', far: m => `⚠️ อยู่ห่างสถานที่ ${m} ม. (เกิน 200 ม.) · บันทึกได้ แต่จะถูกตรวจสอบ`,
       working: 'กำลังทำงานที่', since: 'ตั้งแต่', eodBtn: '🏁 เลิกงาน / ส่ง EOD', fixBtn: 'เช็คอินผิดที่? แก้ไข', fixTitle: 'แก้ไขเช็คอิน', fixHint: 'เลือกสถานที่ที่ถูกต้องแล้วถ่ายรูปใหม่ เวลาเข้างานยังเป็นเวลาเดิม',
-      eodTitle: 'ส่ง EOD', hours: 'เวลาที่ถ่ายได้', hUnit: 'ชม.', mUnit: 'นาที', hPick: 'เลือกชั่วโมง', total: (h, m) => `รวม ${h} ชม. ${m} นาที`, sending: 'กำลังส่ง…', sentClose: 'ส่งแล้ว · กำลังปิดแอป…', sentOk: 'ส่งแล้ว', pendingSaved: 'บันทึกในเครื่องแล้ว · ยังไม่มีสัญญาณ ระบบจะส่งให้เองเมื่อมีสัญญาณ กรุณาเปิดแอปค้างไว้', msgIn: 'เข้างาน', msgOut: 'เลิกงาน', msgFilmed: 'ถ่ายได้', msgSd: 'SD', msgKit: 'อุปกรณ์', msgPractice: 'ฝึกใช้งาน', msgFar: m => `ห่างสถานที่ ${m} ม.`, msgNote: 'หมายเหตุ', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
+      eodTitle: 'ส่ง EOD', hours: 'เวลาที่ถ่ายได้', hUnit: 'ชม.', mUnit: 'นาที', hPick: 'เลือกชั่วโมง', total: (h, m) => `รวม ${h} ชม. ${m} นาที`, sending: 'กำลังส่ง…', sentClose: 'ส่งแล้ว · กำลังปิดแอป…', postedSaving: 'โพสต์แล้ว ✓ กำลังบันทึกเข้าระบบ…', sentOk: 'ส่งแล้ว', pendingSaved: 'บันทึกในเครื่องแล้ว · ยังไม่มีสัญญาณ ระบบจะส่งให้เองเมื่อมีสัญญาณ กรุณาเปิดแอปค้างไว้', msgIn: 'เข้างาน', msgOut: 'เลิกงาน', msgFilmed: 'ถ่ายได้', msgSd: 'SD', msgKit: 'อุปกรณ์', msgPractice: 'ฝึกใช้งาน', msgFar: m => `ห่างสถานที่ ${m} ม.`, msgNote: 'หมายเหตุ', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
       kitCond: 'สภาพอุปกรณ์', kitOk: 'ปกติ', kitBad: 'เสียหาย / มีปัญหา', kitNote: 'อธิบายปัญหาอุปกรณ์', issues: 'ปัญหาอื่น ๆ (ถ้ามี)', sendEod: '✅ ส่ง EOD', req: 'กรุณากรอก',
       hoursBad: 'กรุณาเลือกชั่วโมงและนาที', stSaved: 'บันทึกในเครื่องแล้ว', stSending: 'กำลังส่ง…', stSent: 'ส่งแล้ว', stFailed: 'ส่งไม่สำเร็จ', stPending: 'รอส่ง (ไม่มีสัญญาณ)',
       pendingNote: n => `มี ${n} รายการรอส่ง · ระบบจะส่งเองเมื่อมีสัญญาณและเปิดแอปอยู่`, retry: 'ส่งอีกครั้ง', discard: 'ลบรายการนี้', discardQ: 'ลบรายการที่ยังส่งไม่สำเร็จนี้ใช่ไหม? (ข้อมูลนี้จะหายไป)',
@@ -57,7 +57,7 @@
       shoot: '📷 Photo of the storefront to check in', shootHint: 'In-app camera only (no photos from the gallery)',
       kit: 'Kit', confirmIn: '✅ Confirm check-in', retake: 'Retake', cancel: 'Cancel', far: m => `⚠️ ${m} m from the venue (over 200 m) · saved, but will be reviewed`,
       working: 'Working at', since: 'since', eodBtn: '🏁 Finish / send EOD', fixBtn: 'Wrong venue? Fix it', fixTitle: 'Fix check-in', fixHint: 'Pick the right venue and take a new photo. Your start time stays the same.',
-      eodTitle: 'Send EOD', hours: 'Time filmed', hUnit: 'h', mUnit: 'min', hPick: 'Pick hours', total: (h, m) => `Total ${h} h ${m} min`, sending: 'Sending…', sentClose: 'Sent · closing…', sentOk: 'Sent', pendingSaved: 'Saved on the phone · no signal yet. It will send by itself when there is signal. Keep the app open.', msgIn: 'Check in', msgOut: 'Check out', msgFilmed: 'Filmed', msgSd: 'SD', msgKit: 'Kit', msgPractice: 'practice', msgFar: m => `${m} m from venue`, msgNote: 'Note', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
+      eodTitle: 'Send EOD', hours: 'Time filmed', hUnit: 'h', mUnit: 'min', hPick: 'Pick hours', total: (h, m) => `Total ${h} h ${m} min`, sending: 'Sending…', sentClose: 'Sent · closing…', postedSaving: 'Posted ✓ saving…', sentOk: 'Sent', pendingSaved: 'Saved on the phone · no signal yet. It will send by itself when there is signal. Keep the app open.', msgIn: 'Check in', msgOut: 'Check out', msgFilmed: 'Filmed', msgSd: 'SD', msgKit: 'Kit', msgPractice: 'practice', msgFar: m => `${m} m from venue`, msgNote: 'Note', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
       kitCond: 'Kit condition', kitOk: 'OK', kitBad: 'Damaged / problem', kitNote: 'Describe the kit problem', issues: 'Other issues (optional)', sendEod: '✅ Send EOD', req: 'Required',
       hoursBad: 'Pick hours and minutes', stSaved: 'Saved on phone', stSending: 'Sending…', stSent: 'Sent', stFailed: 'Not sent', stPending: 'Waiting to send (no signal)',
       pendingNote: n => `${n} waiting to send · sends automatically when there is signal and the app is open`, retry: 'Send again', discard: 'Delete this', discardQ: 'Delete this unsent entry? (It will be lost)',
@@ -125,6 +125,16 @@
     else { btn.disabled = false; btn.classList.remove('att-busy'); if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
   }
   /** Post a summary to the LINE chat the app was opened from (as the DC), then close the app. Only after the server confirmed. */
+  /** Post to the chat the app was opened from (else the share picker). -> true if posted. Does not close. */
+  async function postOnly(text, photoUrl) {
+    let posted = false;
+    const msgs = [{ type: 'text', text: text.slice(0, 4900) }];
+    if (photoUrl) msgs.push({ type: 'image', originalContentUrl: photoUrl, previewImageUrl: photoUrl + '=w480' });
+    if (!APP().canPost()) { let ty = ''; try { const c = APP().liff().getContext(); ty = c && c.type; } catch (e) { } logErr('post_skip', 'context:' + ty, 'not opened from a chat'); }
+    if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages(msgs).catch(e => photoUrl ? APP().liff().sendMessages(msgs.slice(0, 1)) : Promise.reject(e)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
+    if (!posted) { try { const lf = APP().liff(); if (lf.isApiAvailable && lf.isApiAvailable('shareTargetPicker')) { const r = await lf.shareTargetPicker(msgs, { isMultiple: false }); posted = !!(r && r.status === 'success'); } } catch (e) { logErr('share', e && e.name, e && e.message); } }
+    return posted;
+  }
   async function postAndClose(text, photoUrl) {
     let posted = false;
     const msgs = [{ type: 'text', text: text.slice(0, 4900) }];
@@ -193,16 +203,28 @@
     L.push(`Ref: ${String(op.session_id).slice(0, 8)}`);
     return L.join('\n');
   }
-  /** Save on phone → send → wait for the server → post to the group and close. No signal: keep it queued and say so. */
+  /** 0.7.7 instant: save on phone → post to the group right away from phone data → the server confirms in the background.
+   *  The DC no longer waits ~8 s. Things only the server knows (exact distance flag etc.) still land in the lead's review list.
+   *  Server refuses (rare, final): the post is already out, so the DC sees the error and a lead fixes it. No signal: stays queued. */
   async function submit(kind, body, btn, sheetErr, msg) {
     busyBtn(btn, true);
-    const res = await Promise.race([enqueue(kind, body, msg), new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
-    const text = isInt() && !isSup() ? null : typeof msg === 'function' ? msg(res.ok ? res.session : null) : msg;   // internal staff: never posted; supervisors (Bank, SUP) do post (21 Dec) — he opens the app from ร้านตามสั่ง
-    if (res.ok && !text) { closeSheet(); showDone(t('intSent')); setTimeout(() => { const d = $('attDone'); if (d) d.remove(); render(); }, 1300); return; }
-    if (res.ok) { closeSheet(); await postAndClose(text, kind === 'checkin' && res.session && res.session.photo_url); return; }
-    if (res.final) { busyBtn(btn, false); if (sheetErr) { sheetErr.textContent = res.err || t('stFailed'); sheetErr.classList.remove('hide'); } return; }
-    setState(body.submissionId, { post: text });   // posts to the group when it finally sends (app open)
-    closeSheet(); render(); APP().banner('💾 ' + t('pendingSaved'), 'warn');
+    const p = enqueue(kind, body, msg);
+    const text = isInt() && !isSup() ? null : typeof msg === 'function' ? msg(null) : msg;   // internal staff: never posted; supervisors do
+    const photoUrl = kind === 'checkin' && body.photoId ? 'https://lh3.googleusercontent.com/d/' + body.photoId : null;
+    closeSheet();
+    const posted = text ? await postOnly(text, photoUrl) : false;
+    showDone(!text ? t('sending') : posted ? t('postedSaving') : t('sentNoPost'), !!(text && !posted));
+    const res = await Promise.race([p, new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
+    if (res.ok && text && !posted) { setTimeout(() => { const x = $('attDone'); if (x) x.remove(); render(); }, 3200); return; }   // keep "not posted" readable
+    const d = $('attDone'); if (d) d.remove();
+    if (res.ok) {
+      let inClient = false; try { inClient = APP().liff().isInClient(); } catch (e) { }
+      if (!text) { showDone(t('intSent')); setTimeout(() => { const x = $('attDone'); if (x) x.remove(); render(); }, 1300); return; }
+      if (inClient && posted) { showDone(t('sentClose')); setTimeout(() => { try { APP().liff().closeWindow(); } catch (e) { render(); } }, 700); return; }
+      render(); return;
+    }
+    if (res.final) { render(); APP().banner('⚠️ ' + (res.err || t('stFailed')), 'err'); return; }
+    render(); APP().banner('💾 ' + t('pendingSaved'), 'warn');   // no signal: sends when the app is open again (already posted)
   }
 
   // ---------------- data ----------------
