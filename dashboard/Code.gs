@@ -93,6 +93,8 @@ function buildData_(T, today) {
     if (a('missing_eod')) out.push('miss');
     if (a('manual') || o.travel) out.push('lead');   // a lead-entered EOD can't be acked in the LIFF; the day's travel decision closes it
     if (a('kit_shared')) out.push('move');
+    if (a('eod_bad')) out.push('bad');
+    if (a('over_span')) out.push('over');
     return out; };
   var eodBySess = {}; (T.EODs || []).forEach(function (e) { eodBySess[e.session_id] = e; });
   var sessOut = (T.Sessions || []).filter(function (s) { return !isTest(s.employee_id) && s.status !== 'replaced'; }).map(function (s) {
@@ -102,12 +104,13 @@ function buildData_(T, today) {
     var late = first && sch.s && tin && mins(tin) - mins(sch.s) > lateMin ? mins(tin) - mins(sch.s) : 0;
     return { d: day_(s.work_date), mode: String(s.mode || 'official'), emp: s.employee_id, who: name(s.employee_id), org: sup ? cfg.supOrg : cfg.dcOrg,
       kit: String(s.kit || '').toUpperCase(), own: String(d.kit || '').toUpperCase(), venue: String(s.venue_name || ''), vid: String(s.venue_id || ''),
-      done: closed(s.employee_id, day_(s.work_date), s.session_id), tin: tin, ws: sch.s, we: sch.e, ot: sch.ot, late: late, photo: String(s.photo_id || ''),
+      sid: String(s.session_id || ''), done: closed(s.employee_id, day_(s.work_date), s.session_id), tin: tin, ws: sch.s, we: sch.e, ot: sch.ot, late: late, photo: String(s.photo_id || ''),
       status: String(s.status || ''), flags: String(s.flags || '').split(',').filter(Boolean), dist: s.distance_m === '' ? null : Number(s.distance_m),
       eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
   });
   var plat = T.Scenes ? platform_(T, cfg, dcs, name, isSup, isTest, gone) : null;
-  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), plat: plat, generatedAt: new Date().toISOString() };
+  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), plat: plat,
+    acks: Object.keys(dec).reduce(function (m, k) { var a = Object.keys(dec[k].acks); if (a.length) m[k] = a; return m; }, {}), generatedAt: new Date().toISOString() };
 }
 // Reported hours (Camera hours tab) vs platform hours (shortest of 3 cameras), per kit per filming day,
 // with the SD status from the transfer tracker: sent to the uploader → waiting; given back → upload complete.
@@ -197,6 +200,23 @@ function loadData_() {
     T.Handovers = tab_(SpreadsheetApp.openById(TRK_ID), 'Handovers');
   } catch (e) { T.Scenes = null; }   // the comparison card just hides if a source can't be read
   return buildData_(T, today_());
+}
+/** Resolve (or undo) items to check from the dashboard: same Decisions tab the LIFF writes, so both stay in step. */
+var RESOLVABLE_ = ['late', 'far', 'missing_eod', 'manual', 'kit_shared', 'eod_bad', 'over_span', 'head'];
+function resolveItems(req) {
+  var emp = String(req && req.emp || ''), d = String(req && req.d || ''), items = (req && req.items) || [], dn = req && req.undo ? 'reopen' : 'ack';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !emp || !items.length) throw new Error('bad request');
+  items.forEach(function (it) { if (RESOLVABLE_.indexOf(String(it).split(':')[0]) < 0) throw new Error('bad item ' + it); });
+  var who = '';
+  try { who = Session.getActiveUser().getEmail(); } catch (e) {}
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = SpreadsheetApp.openById(ATT_ID).getSheetByName('Decisions'), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    var rows = items.map(function (it) { var r = { ts: new Date().toISOString(), actor: who || 'dashboard', actor_name: 'Dashboard' + (who ? ' · ' + who : ''), employee_id: emp, work_date: d, item: String(it), decision: dn, reason: req.undo ? 'reopened in dashboard' : 'resolved in dashboard', decision_id: Utilities.getUuid() };
+      return head.map(function (h) { return h in r ? r[h] : ''; }); });
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
+  } finally { lock.releaseLock(); }
+  return getData();
 }
 /** Called by the page. */
 function getData() { return JSON.stringify(loadData_()); }
