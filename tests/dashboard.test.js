@@ -69,6 +69,8 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
     H('b', 'sdback', 'Nat', 'นัท', ['GR-071', 'GR-073', 'GR-075'], '2026-12-18T13:23:02Z'),
     H('c', 'sd', 'Bank Tee', 'Nat', ['GR-001', 'GR-002'], '2026-12-18T00:17:00Z')];   // 07:17 next morning = 17 Dec cards, not returned
   P.About = [{ k: 'Last pulled', v: '2026-12-19 11:35' }];
+  P.TaskVideos = [{ kit: 'GR11', film_date: '2026-12-17', task: 'pack_spoons', first_start: '09:39:09', head_sec: 3600, left_sec: 3500, right_sec: 3700 },
+    { kit: 'GR11', film_date: '2026-12-17', task: 'box_pack', first_start: '14:10:00', head_sec: 1800, left_sec: 1800, right_sec: 1800 }];
   P.Videos = [{ kit: 'GR11', film_date: '2026-12-17', viewpoint: 'head', uploaded_sec: 7200 }, { kit: 'GR11', film_date: '2026-12-17', viewpoint: 'left', uploaded_sec: 7000 }, { kit: 'GR11', film_date: '2026-12-17', viewpoint: 'right', uploaded_sec: 7300 },
     { kit: 'GR12', film_date: '2026-12-17', viewpoint: 'left', uploaded_sec: 3600 }, { kit: 'GR12', film_date: '2026-12-17', viewpoint: 'right', uploaded_sec: 3600 }];
   P['Camera hours'].forEach(c => { if (c.eod_id === 'e2') Object.assign(c, { work_date: '2026-12-17', mode: 'official', employee_id: 'VN-TH-020' }); });
@@ -78,6 +80,10 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   assert.strictEqual(g11.ph, Math.round((1396 + 0) / 36) / 100, 'shortest camera per scene (a missing camera counts 0)');
   assert.deepStrictEqual([g11.scenes, g11.out, g11.miss, g11.sd], [2, 1, [], 'done'], 'scene count, outside-window clip, missing camera comes from uploaded videos, cards returned');
   assert.ok(!L.some(o => o.d < '2026-12-17'), '16 Dec excluded');
+  const P3 = JSON.parse(JSON.stringify(P));
+  P3.Sessions.push({ session_id: 's7', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'Choice Mart', venue_id: 'BKK-02', work_date: '2026-12-17', status: 'closed', mode: 'official', seq: 2, photo_time: '2026-12-17T13:00:00.000+07:00' });
+  const TK = JSON.parse(JSON.stringify(buildData_(P3, '2026-12-19'))).plat.tasks;
+  assert.deepStrictEqual(TK.map(o => [o.task, o.h, o.vid]), [['pack_spoons', 0.97, 'BKK-15'], ['box_pack', 0.5, 'BKK-02']], 'hours per task = shortest camera; location = last check-in before the first clip');
   assert.strictEqual(g11.up, Math.round(7000 / 36) / 100, 'uploaded = shortest of the 3 cameras');
   assert.strictEqual(g11.wait, Math.round((g11.up - g11.ph) * 100) / 100, 'waiting = uploaded minus in scenes');
   assert.deepStrictEqual(g11.miss, [], 'all 3 cameras uploaded');
