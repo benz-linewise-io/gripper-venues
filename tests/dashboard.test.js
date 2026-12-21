@@ -69,13 +69,20 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
     H('b', 'sdback', 'Nat', 'นัท', ['GR-071', 'GR-073', 'GR-075'], '2026-12-18T13:23:02Z'),
     H('c', 'sd', 'Bank Tee', 'Nat', ['GR-001', 'GR-002'], '2026-12-18T00:17:00Z')];   // 07:17 next morning = 17 Dec cards, not returned
   P.About = [{ k: 'Last pulled', v: '2026-12-19 11:35' }];
+  P.Videos = [{ kit: 'GR11', film_date: '2026-12-17', viewpoint: 'head', uploaded_sec: 7200 }, { kit: 'GR11', film_date: '2026-12-17', viewpoint: 'left', uploaded_sec: 7000 }, { kit: 'GR11', film_date: '2026-12-17', viewpoint: 'right', uploaded_sec: 7300 },
+    { kit: 'GR12', film_date: '2026-12-17', viewpoint: 'left', uploaded_sec: 3600 }, { kit: 'GR12', film_date: '2026-12-17', viewpoint: 'right', uploaded_sec: 3600 }];
   P['Camera hours'].forEach(c => { if (c.eod_id === 'e2') Object.assign(c, { work_date: '2026-12-17', mode: 'official', employee_id: 'VN-TH-020' }); });
   const L = JSON.parse(JSON.stringify(buildData_(P, '2026-12-19'))).plat.list;
   const g11 = L.find(o => o.kit === 'GR11' && o.d === '2026-12-17');
   assert.strictEqual(g11.rep, 4, 'reported = Camera hours rows only (no EOD fallback)');
   assert.strictEqual(g11.ph, Math.round((1396 + 0) / 36) / 100, 'shortest camera per scene (a missing camera counts 0)');
-  assert.deepStrictEqual([g11.scenes, g11.out, g11.miss, g11.sd], [2, 1, ['right'], 'done'], 'scene count, outside-window clip, missing camera, cards returned');
+  assert.deepStrictEqual([g11.scenes, g11.out, g11.miss, g11.sd], [2, 1, [], 'done'], 'scene count, outside-window clip, missing camera comes from uploaded videos, cards returned');
   assert.ok(!L.some(o => o.d < '2026-12-17'), '16 Dec excluded');
+  assert.strictEqual(g11.up, Math.round(7000 / 36) / 100, 'uploaded = shortest of the 3 cameras');
+  assert.strictEqual(g11.wait, Math.round((g11.up - g11.ph) * 100) / 100, 'waiting = uploaded minus in scenes');
+  assert.deepStrictEqual(g11.miss, [], 'all 3 cameras uploaded');
+  const g12 = L.find(o => o.kit === 'GR12' && o.d === '2026-12-17');
+  assert.ok(g12.up === 0 && g12.miss.includes('head'), 'no head camera upload = 0 uploaded and head listed as missing');
   const g01 = L.find(o => o.kit === 'GR01' && o.d === '2026-12-17');
   assert.ok(g01 && g01.sd === 'wait' && g01.sup, 'supervisor batch sent next morning counts for the day before, still waiting');
 }

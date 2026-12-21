@@ -114,7 +114,7 @@ function buildData_(T, today) {
 function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
   var since = PLAT_SINCE, kd = {}, sup = {}; (cfg.supKits || []).forEach(function (k) { sup[String(k).toUpperCase()] = 1; });
   var holder = {}; Object.keys(dcs).forEach(function (id) { var d = dcs[id], k = String(d.kit || '').toUpperCase(); if (/^GR\d+$/.test(k) && !isSup(d) && !isTest(id) && !gone(d)) holder[k] = id; });
-  var get = function (d, k) { var key = d + '|' + k; return kd[key] || (kd[key] = { d: d, kit: k, org: sup[k] ? cfg.supOrg : cfg.dcOrg, sup: !!sup[k], emp: '', who: '', rep: 0, ph: 0, scenes: 0, out: 0, miss: [], win: [], sd: '' }); };
+  var get = function (d, k) { var key = d + '|' + k; return kd[key] || (kd[key] = { d: d, kit: k, org: sup[k] ? cfg.supOrg : cfg.dcOrg, sup: !!sup[k], emp: '', who: '', rep: 0, ph: 0, scenes: 0, out: 0, miss: [], win: [], sd: '', vid: null }); };
   (T['Camera hours'] || []).forEach(function (c) {
     var d = day_(c.work_date); if (d < since || String(c.mode) === 'practice' || isTest(c.employee_id)) return;
     var o = get(d, String(c.kit).toUpperCase()); o.rep += Number(c.filmed_hours) || 0; o.emp = c.employee_id; o.who = name(c.employee_id);
@@ -132,6 +132,11 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     var st = hm_(r.start_time);
     if (st && o.win.length && !o.win.some(function (w) { return w[0] && st >= w[0] && (!w[1] || st <= w[1]); })) o.out++;
   });
+  // Uploaded videos (Videos tab): per camera, day and viewpoint. Uploaded hours = shortest of the 3 cameras, same rule as scenes.
+  (T.Videos || []).forEach(function (r) {
+    var d = day_(r.film_date), k = String(r.kit || '').toUpperCase(), vp = String(r.viewpoint || ''); if (!k || d < since || ['head', 'left', 'right'].indexOf(vp) < 0) return;
+    var o = get(d, k); o.vid = o.vid || { head: 0, left: 0, right: 0 }; o.vid[vp] += Number(r.uploaded_sec) || 0;
+  });
   // SD handovers: card GR-071..140 belongs to set 11..20 (7 cards per set) = that DC's camera; cards 001..070 are the supervisor team's
   var hv = (T.Handovers || []).map(function (h) { try { var j = JSON.parse(h['Data (do not edit)'] || '{}'); j.status = String(h.Status || ''); return j; } catch (e) { return null; } })
     .filter(function (j) { return j && j.status !== 'Cancelled' && j.sentAt; });
@@ -145,10 +150,13 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     Object.keys(kits).forEach(function (k) { var key = d + '|' + k, o = kd[key]; if (!o) return; if (o.sd !== 'done') o.sd = back ? 'done' : 'wait'; });
   });
   var list = Object.keys(kd).map(function (k) { var o = kd[k]; delete o.win;
+    if (o.vid) { o.up = Math.round(Math.min(o.vid.head, o.vid.left, o.vid.right) / 36) / 100; o.miss = ['head', 'left', 'right'].filter(function (v) { return !o.vid[v]; }); }
+    else o.up = o.ph;   // no video pull yet: fall back to scenes
+    o.wait = Math.max(0, Math.round((o.up - o.ph) * 100) / 100); delete o.vid;
     if (!o.who) { var h = holder[o.kit]; o.who = o.sup ? '' : (h ? name(h) : ''); o.emp = h || ''; }
     o.rep = Math.round(o.rep * 100) / 100; o.ph = Math.round(o.ph * 100) / 100; return o; });
   var about = {}; (T.About || []).forEach(function (r) { about[r.k] = r.v; });
-  return { pulledAt: String(about['Last pulled'] || ''), since: since, list: list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.kit < b.kit ? -1 : 1; }) };
+  return { pulledAt: String(about['Videos last pulled'] || about['Last pulled'] || ''), hasVideos: !!(T.Videos && T.Videos.length), since: since, list: list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.kit < b.kit ? -1 : 1; }) };
 }
 function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
 
@@ -157,6 +165,7 @@ function loadData_() {
   ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule', 'Decisions'].forEach(function (n) { T[n] = tab_(book, n); });
   try { var pull = SpreadsheetApp.openById(PULL_ID); T.Scenes = tab_(pull, 'Scenes');
     var ab = pull.getSheetByName('About'); T.About = ab ? ab.getDataRange().getDisplayValues().map(function (r) { return { k: r[0], v: r[1] }; }) : [];
+    T.Videos = tab_(pull, 'Videos');
     T.Handovers = tab_(SpreadsheetApp.openById(TRK_ID), 'Handovers');
   } catch (e) { T.Scenes = null; }   // the comparison card just hides if a source can't be read
   return buildData_(T, today_());
