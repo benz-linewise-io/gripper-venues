@@ -120,7 +120,7 @@
       fMiss: 'No EOD', fOut: 'Still working', fBad: 'Camera damaged', fOver: 'Hours > time on site', fFar: 'Far from venue', fMove: 'Camera moved', fUna: 'No one assigned', fLead: 'Closed by lead',
       overTxt: h => `reported ${h} h, more than the time on site`, farTxt: m => `${m} m from the venue`, moveTxt: (k, o) => `used ${k}${o ? ` (their camera is ${o})` : ''}`,
       missTitle: 'Missing EOD reports', missSub: 'Checked in on an earlier day but no EOD sent (All: last 14 days) · today’s are not due yet', missNone: 'Everyone sent an EOD. 👍',
-      idleTitle: 'Cameras that didn\'t film', idleSub: d => `Latest report day (${d}): cameras with a holder but no hours reported, and cameras nobody holds.`, idleNone: 'Every assigned camera filmed.', una: 'No one assigned',
+      idleTitle: 'Cameras that didn\'t film', idleSub: d => `Last finished day (${d}): cameras with a holder but no hours reported, and cameras nobody holds.`, idleNone: 'Every assigned camera filmed.', una: 'No one assigned',
       orgTitle: 'Teams', orgSub: 'BKK: each DC reports their own camera · Samut Sakhon: the supervisor reports for the team',
       cOrg: 'Team', cCams: 'Cameras', cHours: 'Hours', cRep: 'Reporting, last day', cLast: 'Last report', cBy: 'Reported by', noRep: 'No reports yet', of: 'of',
       gridTitle: 'Hours per camera per day', gridSub: n => `Filmed hours from each day's EOD; small text = who reported it. Darker = more hours.${n ? ' Showing the last 21 report days.' : ''}`, cam: 'Camera', tot: 'Total', allRow: 'All',
@@ -143,7 +143,7 @@
       fMiss: 'ยังไม่ส่ง EOD', fOut: 'กำลังปฏิบัติงาน', fBad: 'กล้องชำรุด', fOver: 'ชั่วโมงที่รายงานเกินเวลาหน้างาน', fFar: 'พิกัดห่างจากสถานที่ถ่าย', fMove: 'ใช้กล้องไม่ตรงกับที่ได้รับมอบหมาย', fUna: 'กล้องยังไม่มีผู้รับผิดชอบ', fLead: 'หัวหน้างานปิดงานแทน',
       overTxt: h => `ชั่วโมงที่รายงาน ${h} ชม. เกินเวลาปฏิบัติงาน`, farTxt: m => `ห่างจากสถานที่ถ่าย ${m} ม.`, moveTxt: (k, o) => o ? `ใช้กล้อง ${k} แทนกล้องที่ได้รับมอบหมาย ${o}` : `ใช้กล้อง ${k}`,
       missTitle: 'ยังไม่ส่งรายงาน EOD', missSub: 'เข้างานวันก่อนหน้าแต่ยังไม่ส่ง EOD (ทั้งหมด: 14 วันล่าสุด) · ของวันนี้ยังไม่ถึงกำหนดส่ง', missNone: 'ทุกคนส่ง EOD แล้ว 👍', cStatus: 'สถานะ', sOut: 'กำลังปฏิบัติงาน', sLate: 'เลยกำหนดส่ง',
-      idleTitle: 'กล้องที่ไม่มีชั่วโมงรายงาน', idleSub: d => `ข้อมูลล่าสุด (${d}): กล้องที่ไม่มีชั่วโมงรายงาน และกล้องที่ยังไม่มีผู้รับผิดชอบ`, idleNone: 'กล้องที่ได้รับมอบหมายมีชั่วโมงรายงานครบทุกตัว', una: 'กล้องที่ยังไม่มีผู้รับผิดชอบ',
+      idleTitle: 'กล้องที่ไม่มีชั่วโมงรายงาน', idleSub: d => `วันที่ถ่ายเสร็จล่าสุด (${d}): กล้องที่ไม่มีชั่วโมงรายงาน และกล้องที่ยังไม่มีผู้รับผิดชอบ`, idleNone: 'กล้องที่ได้รับมอบหมายมีชั่วโมงรายงานครบทุกตัว', una: 'กล้องที่ยังไม่มีผู้รับผิดชอบ',
       orgTitle: 'ทีม', orgSub: 'BKK: พนักงานรายงานกล้องที่ได้รับมอบหมายเอง · Samut Sakhon: หัวหน้างานรายงานแทนทีม',
       cOrg: 'ทีม', cCams: 'กล้อง', cHours: 'ชั่วโมงที่รายงาน', cCum: 'ชั่วโมงสะสม', cLastH: 'ชั่วโมงวันล่าสุด', cLast: 'รายงานล่าสุด', cBy: 'รายงานโดย', noRep: 'ยังไม่มีข้อมูลรายงาน', of: 'จาก', people: n => `${n} คน`, places: n => `${n} สถานที่`,
       gridTitle: 'ชั่วโมงต่อกล้องต่อวัน', gridSub: n => `ชั่วโมงตามรายงาน EOD รายวัน · ชื่อด้านล่างคือผู้รายงาน · สีเข้มหมายถึงชั่วโมงสูง${n ? ' · แสดง 21 วันล่าสุด' : ''}`, cam: 'กล้อง', tot: 'รวม', allRow: 'รวม',
@@ -323,7 +323,8 @@
     return `<div class="card" data-k="missTitle"><h2>${esc(t('missTitle'))}</h2><p class="sub">${esc(t('missSub'))}</p>${list.length ? `<table><tr><th>${esc(t('cDate'))}</th><th>${esc(t('cWho'))}</th><th>${esc(t('cStatus'))}</th><th>${esc(t('cUsed'))}</th><th class="hide-sm">${esc(t('cVenue'))}</th></tr>${grouped(list, 5, row)}</table>` : `<p>${esc(t('missNone'))}</p>`}</div>`;
   }
   function idleCard(R) {
-    const D = S.D, last = uniq(R.map(r => r.d)).sort().pop() || (S.to && S.to < D.today ? S.to : D.today), used = new Set(R.filter(r => r.d === last && r.h > 0).map(r => r.org + '|' + r.kit));
+    const D = S.D, ds = uniq(R.map(r => r.d)).sort(), last = ds.filter(d => d < D.today).pop() || ds.pop() || (S.to && S.to < D.today ? S.to : D.today),   // today is still in progress: use the last finished day
+      used = new Set(R.filter(r => r.d === last && r.h > 0).map(r => r.org + '|' + r.kit));
     const parts = orgsSel().map(o => { const k = o.kits.filter(x => !used.has(o.name + '|' + x) && D.holder[x] && (!S.q || (x + ' ' + D.holder[x]).toLowerCase().includes(S.q.toLowerCase()))).sort((a, b) => knum(a) - knum(b)); return k.length ? `<tr><td><b>${esc(o.name)}</b></td><td>${k.map(x => `<span class="tag">${esc(x)}${D.holder[x] && D.holder[x].indexOf(o.name) < 0 ? ' · ' + esc(D.holder[x]) : ''}</span>`).join(' ')}</td></tr>` : ''; }).join('');
     const unaL = D.unassigned.filter(x => !S.q || x.toLowerCase().includes(S.q.toLowerCase())), una = unaL.length ? `<tr><td><b>${esc(t('una'))}</b></td><td>${unaL.map(x => `<span class="tag r">${esc(x)}</span>`).join(' ')}</td></tr>` : '';
     return `<div class="card" data-k="idleTitle"><h2>${esc(t('idleTitle'))}</h2><p class="sub">${esc(t('idleSub', dLabel(last, true)))}</p>${parts || una ? `<table>${parts}${una}</table>` : `<p>${esc(t('idleNone'))}</p>`}</div>`;
