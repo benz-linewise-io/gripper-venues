@@ -94,5 +94,16 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   assert.deepStrictEqual(y.done, [], 'nothing closed without decisions');
 }
 
+// ---- people who left hold no camera ----
+{
+  const P = JSON.parse(JSON.stringify(T)); const d = P.DCs.find(x => x.kit === 'GR12');
+  d.hr_status = 'Left'; d.last_day = '2026-12-17';
+  const D2 = JSON.parse(JSON.stringify(buildData_(P, '2026-12-19')));
+  assert.ok(!D2.holder.GR12 && D2.unassigned.includes('GR12'), 'a DC who left frees the camera');
+  const P2 = JSON.parse(JSON.stringify(T)); P2.DCs.find(x => x.kit === 'GR12').last_day = '2026-12-18';
+  assert.ok(JSON.parse(JSON.stringify(buildData_(P2, '2026-12-19'))).unassigned.includes('GR12'), 'last day in the past frees it too');
+  assert.ok(!JSON.parse(JSON.stringify(buildData_(P2, '2026-12-18'))).unassigned.includes('GR12'), 'still holds it on the last day');
+}
+
 fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
 console.log('dashboard data + slack text ok');

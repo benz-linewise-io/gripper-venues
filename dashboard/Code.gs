@@ -45,6 +45,8 @@ function buildData_(T, today) {
   (T.Settings || []).forEach(function (r) { if (!r.key) return; try { cfg[r.key] = JSON.parse(r.value); } catch (e) { cfg[r.key] = r.value; } });
   var dcs = {}; (T.DCs || []).forEach(function (d) { dcs[d.employee_id] = d; });
   var isSup = function (d) { return String(d && d.project_id || '').toUpperCase() === 'SUP'; };
+  // someone who has left (HR status "Left"/"Resigned", or a last day before today) no longer holds a camera
+  var gone = function (d) { return /^(left|resigned|terminated|inactive)$/i.test(String(d && d.hr_status || '').trim()) || (d && day_(d.last_day) && day_(d.last_day) < today); };
   var isTest = function (id) { var d = dcs[id]; return /^TEST/i.test(id) || (d && String(d.project_id || '').toUpperCase() === 'TEST'); };
   var name = function (id) { var d = dcs[id] || {}; return String(d.nickname || d.name_th || d.name_en || d.project_id || id); };
   var sess = {}; (T.Sessions || []).forEach(function (s) { sess[s.session_id] = s; });
@@ -72,7 +74,7 @@ function buildData_(T, today) {
   var orgs = [{ name: cfg.dcOrg, kits: uniq_(dcKits).sort() }, { name: cfg.supOrg, kits: (cfg.supKits || []).slice() }];
   // who holds each camera (a DC with no name in HR = nobody, e.g. a no-show)
   var holder = {};
-  holders.forEach(function (d) { if (d.nickname || d.name_th || d.name_en || d.line_user_id) holder[String(d.kit).toUpperCase()] = (d.nickname || d.name_th || d.name_en) ? name(d.employee_id) : String(d.project_id || d.employee_id); });   // linked LINE account counts even if HR blanked the name
+  holders.forEach(function (d) { if (gone(d)) return; if (d.nickname || d.name_th || d.name_en || d.line_user_id) holder[String(d.kit).toUpperCase()] = (d.nickname || d.name_th || d.name_en) ? name(d.employee_id) : String(d.project_id || d.employee_id); });   // linked LINE account counts even if HR blanked the name
   (cfg.supKits || []).forEach(function (k) { if (!holder[k]) holder[k] = cfg.supOrg + ' team'; });
   var unassigned = (cfg.kits || []).map(function (k) { return String(k).toUpperCase(); }).filter(function (k) { return !holder[k]; });
   // who checked in today but has no EOD yet (for the alert)
@@ -104,14 +106,14 @@ function buildData_(T, today) {
       status: String(s.status || ''), flags: String(s.flags || '').split(',').filter(Boolean), dist: s.distance_m === '' ? null : Number(s.distance_m),
       eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
   });
-  var plat = T.Scenes ? platform_(T, cfg, dcs, name, isSup, isTest) : null;
+  var plat = T.Scenes ? platform_(T, cfg, dcs, name, isSup, isTest, gone) : null;
   return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), plat: plat, generatedAt: new Date().toISOString() };
 }
 // Reported hours (Camera hours tab) vs platform hours (shortest of 3 cameras), per kit per filming day,
 // with the SD status from the transfer tracker: sent to the uploader → waiting; given back → upload complete.
-function platform_(T, cfg, dcs, name, isSup, isTest) {
+function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
   var since = PLAT_SINCE, kd = {}, sup = {}; (cfg.supKits || []).forEach(function (k) { sup[String(k).toUpperCase()] = 1; });
-  var holder = {}; Object.keys(dcs).forEach(function (id) { var d = dcs[id], k = String(d.kit || '').toUpperCase(); if (/^GR\d+$/.test(k) && !isSup(d) && !isTest(id)) holder[k] = id; });
+  var holder = {}; Object.keys(dcs).forEach(function (id) { var d = dcs[id], k = String(d.kit || '').toUpperCase(); if (/^GR\d+$/.test(k) && !isSup(d) && !isTest(id) && !gone(d)) holder[k] = id; });
   var get = function (d, k) { var key = d + '|' + k; return kd[key] || (kd[key] = { d: d, kit: k, org: sup[k] ? cfg.supOrg : cfg.dcOrg, sup: !!sup[k], emp: '', who: '', rep: 0, ph: 0, scenes: 0, out: 0, miss: [], win: [], sd: '' }); };
   (T['Camera hours'] || []).forEach(function (c) {
     var d = day_(c.work_date); if (d < since || String(c.mode) === 'practice' || isTest(c.employee_id)) return;
