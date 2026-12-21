@@ -150,7 +150,8 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     Object.keys(kits).forEach(function (k) { var key = d + '|' + k, o = kd[key]; if (!o) return; if (o.sd !== 'done') o.sd = back ? 'done' : 'wait'; });
   });
   var list = Object.keys(kd).map(function (k) { var o = kd[k]; delete o.win;
-    if (o.vid) { o.up = Math.round(Math.min(o.vid.head, o.vid.left, o.vid.right) / 36) / 100; o.miss = ['head', 'left', 'right'].filter(function (v) { return !o.vid[v]; }); }
+    if (o.vid) { o.up = Math.round(Math.min(o.vid.head, o.vid.left, o.vid.right) / 36) / 100; o.miss = ['head', 'left', 'right'].filter(function (v) { return !o.vid[v]; });
+      o.hd = Math.round(o.vid.head / 36) / 100; o.lr = Math.round(Math.max(o.vid.left, o.vid.right) / 36) / 100; }   // head-camera coverage
     else o.up = o.ph;   // no video pull yet: fall back to scenes
     o.wait = Math.max(0, Math.round((o.up - o.ph) * 100) / 100); delete o.vid;
     if (!o.who) { var h = holder[o.kit]; o.who = o.sup ? '' : (h ? name(h) : ''); o.emp = h || ''; }
@@ -164,18 +165,26 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     keys.forEach(function (k) { (sessK[d + '|' + k] = sessK[d + '|' + k] || []).push({ t: tin_(x.original_photo_time || x.photo_time), venue: String(x.venue_name || ''), vid: String(x.venue_id || '') }); }); });
   // A kit-day's uploaded hours (shortest of the 3 cameras' day totals) are split across its tasks by each task's
   // longest camera, so a head clip matched to the other task doesn't zero a task out.
-  var kd = {}; (T.TaskVideos || []).forEach(function (r) { var key = day_(r.film_date) + '|' + String(r.kit || '').toUpperCase(), o = kd[key] = kd[key] || { s: [0, 0, 0], w: 0 };
+  var tkd = {}; (T.TaskVideos || []).forEach(function (r) { var key = day_(r.film_date) + '|' + String(r.kit || '').toUpperCase(), o = tkd[key] = tkd[key] || { s: [0, 0, 0], w: 0 };
     var c = ['head_sec', 'left_sec', 'right_sec'].map(function (x) { return Number(r[x]) || 0; }); c.forEach(function (v, i) { o.s[i] += v; }); o.w += Math.max.apply(null, c); });
   var tasks = (T.TaskVideos || []).map(function (r) {
     var d = day_(r.film_date), k = String(r.kit || '').toUpperCase(); if (!k || d < since) return null;
-    var c = ['head_sec', 'left_sec', 'right_sec'].map(function (x) { return Number(r[x]) || 0; }), o = kd[d + '|' + k];
+    var c = ['head_sec', 'left_sec', 'right_sec'].map(function (x) { return Number(r[x]) || 0; }), o = tkd[d + '|' + k];
     var secs = [o.w ? Math.min.apply(null, o.s) * Math.max.apply(null, c) / o.w : 0];
     var ss = (sessK[d + '|' + k] || []).sort(function (a, b) { return a.t < b.t ? -1 : 1; }), st = hm_(r.first_start), at = ss[0] || { venue: '', vid: '' };
     ss.forEach(function (x) { if (x.t && st && x.t <= st) at = x; });
     return { d: d, kit: k, org: sup[k] ? cfg.supOrg : cfg.dcOrg, task: String(r.task || ''), venue: at.venue, vid: at.vid, h: Math.round(Math.min.apply(null, secs) / 36) / 100 };
   }).filter(function (x) { return x && x.h > 0; });
+  // Platform pipeline per task and upload day (Task pipeline tab): raw → matched with the other cameras → ready to train.
+  // Each task is placed at the site where most of its hours were filmed.
+  var site = {}; tasks.forEach(function (o) { var m = site[o.task] = site[o.task] || {}; m[o.vid + '|' + o.venue + '|' + o.org] = (m[o.vid + '|' + o.venue + '|' + o.org] || 0) + o.h; });
+  var H = function (v) { return Math.round((Number(v) || 0) / 36) / 100; };
+  var pipe = (T.Pipeline || []).map(function (r) {
+    var task = String(r.task || ''), m = site[task] || {}, best = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; })[0] || '||', b = best.split('|');
+    return { d: day_(r.upload_date), task: task, vid: b[0], venue: b[1], org: b[2], raw: H(r.raw_sec), ok: H(r.matched_sec), ing: H(r.matching_sec), fail: H(r.match_failed_sec), ready: H(r.ready_sec) };
+  }).filter(function (x) { return x.task && !/thtest/i.test(x.task) && x.raw > 0; });
   var about = {}; (T.About || []).forEach(function (r) { about[r.k] = r.v; });
-  return { pulledAt: String(about['Videos last pulled'] || about['Last pulled'] || ''), hasVideos: !!(T.Videos && T.Videos.length), tasks: tasks, since: since, list: list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.kit < b.kit ? -1 : 1; }) };
+  return { pipe: pipe, pipeAt: String(about['Task pipeline last pulled'] || ''), pulledAt: String(about['Videos last pulled'] || about['Last pulled'] || ''), hasVideos: !!(T.Videos && T.Videos.length), tasks: tasks, since: since, list: list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.kit < b.kit ? -1 : 1; }) };
 }
 function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
 
@@ -184,7 +193,7 @@ function loadData_() {
   ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule', 'Decisions'].forEach(function (n) { T[n] = tab_(book, n); });
   try { var pull = SpreadsheetApp.openById(PULL_ID); T.Scenes = tab_(pull, 'Scenes');
     var ab = pull.getSheetByName('About'); T.About = ab ? ab.getDataRange().getDisplayValues().map(function (r) { return { k: r[0], v: r[1] }; }) : [];
-    T.Videos = tab_(pull, 'Videos'); T.TaskVideos = tab_(pull, 'Task videos');
+    T.Videos = tab_(pull, 'Videos'); T.TaskVideos = tab_(pull, 'Task videos'); T.Pipeline = tab_(pull, 'Task pipeline');
     T.Handovers = tab_(SpreadsheetApp.openById(TRK_ID), 'Handovers');
   } catch (e) { T.Scenes = null; }   // the comparison card just hides if a source can't be read
   return buildData_(T, today_());
