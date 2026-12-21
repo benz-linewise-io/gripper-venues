@@ -450,7 +450,7 @@
   }
   // Sites tab: uploaded hours per location → per task
   function taskCard() {
-    const P = S.D.plat; if (!P || !P.tasks) return '';
+    const P = S.D.plat; if (!P || !P.tasks || !P.tasks.length) return '';
     const L = taskRows();
     const vk = uniq(L.map(o => o.vid + '|' + o.venue)).map(k => { const l = L.filter(o => o.vid + '|' + o.venue === k);
       const tk = uniq(l.map(o => o.task)).map(x => { const m = l.filter(o => o.task === x); return { x, h: sum(m, o => o.h), days: uniq(m.map(o => o.d)).length, cams: uniq(m.map(o => o.kit)).length }; }).sort((a, b) => b.h - a.h);
