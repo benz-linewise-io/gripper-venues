@@ -205,6 +205,8 @@ function loadData_() {
 var RESOLVABLE_ = ['late', 'far', 'missing_eod', 'manual', 'kit_shared', 'eod_bad', 'over_span', 'head'];
 function resolveItems(req) {
   var emp = String(req && req.emp || ''), d = String(req && req.d || ''), items = (req && req.items) || [], dn = req && req.undo ? 'reopen' : 'ack';
+  var pass = PropertiesService.getScriptProperties().getProperty('RESOLVE_PASSWORD');   // set in Project settings → Script properties
+  if (!pass || String(req && req.pass || '') !== pass) throw new Error('WRONG_PASSWORD');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !emp || !items.length) throw new Error('bad request');
   items.forEach(function (it) { if (RESOLVABLE_.indexOf(String(it).split(':')[0]) < 0) throw new Error('bad item ' + it); });
   var who = '';
