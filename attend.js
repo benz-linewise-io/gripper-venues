@@ -197,7 +197,7 @@
   async function submit(kind, body, btn, sheetErr, msg) {
     busyBtn(btn, true);
     const res = await Promise.race([enqueue(kind, body, msg), new Promise(r => setTimeout(() => r({ pending: true }), 25000))]);
-    const text = isInt() ? null : typeof msg === 'function' ? msg(res.ok ? res.session : null) : msg;   // internal staff: never posted to the DC group
+    const text = isInt() && !isSup() ? null : typeof msg === 'function' ? msg(res.ok ? res.session : null) : msg;   // internal staff: never posted; supervisors (Bank, SUP) do post (21 Dec) — he opens the app from ร้านตามสั่ง
     if (res.ok && !text) { closeSheet(); showDone(t('intSent')); setTimeout(() => { const d = $('attDone'); if (d) d.remove(); render(); }, 1300); return; }
     if (res.ok) { closeSheet(); await postAndClose(text, kind === 'checkin' && res.session && res.session.photo_url); return; }
     if (res.final) { busyBtn(btn, false); if (sheetErr) { sheetErr.textContent = res.err || t('stFailed'); sheetErr.classList.remove('hide'); } return; }
