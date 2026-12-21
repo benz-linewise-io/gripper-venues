@@ -83,7 +83,7 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   const P3 = JSON.parse(JSON.stringify(P));
   P3.Sessions.push({ session_id: 's7', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'Choice Mart', venue_id: 'BKK-02', work_date: '2026-12-17', status: 'closed', mode: 'official', seq: 2, photo_time: '2026-12-17T13:00:00.000+07:00' });
   const TK = JSON.parse(JSON.stringify(buildData_(P3, '2026-12-19'))).plat.tasks;
-  assert.deepStrictEqual(TK.map(o => [o.task, o.h, o.vid]), [['pack_spoons', 0.97, 'BKK-15'], ['box_pack', 0.5, 'BKK-02']], 'hours per task = shortest camera; location = last check-in before the first clip');
+  assert.deepStrictEqual(TK.map(o => [o.task, o.h, o.vid]), [['pack_spoons', 0.99, 'BKK-15'], ['box_pack', 0.48, 'BKK-02']], 'kit-day shortest camera split by task share; location = last check-in before the first clip');
   assert.strictEqual(g11.up, Math.round(7000 / 36) / 100, 'uploaded = shortest of the 3 cameras');
   assert.strictEqual(g11.wait, Math.round((g11.up - g11.ph) * 100) / 100, 'waiting = uploaded minus in scenes');
   assert.deepStrictEqual(g11.miss, [], 'all 3 cameras uploaded');

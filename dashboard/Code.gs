@@ -162,9 +162,14 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     var d = day_(x.work_date), dc = dcs[x.employee_id] || {}, ks = String(x.kit || '').toUpperCase();
     var keys = /^GR\d+$/.test(ks) ? [ks] : isSup(dc) ? Object.keys(sup) : [];
     keys.forEach(function (k) { (sessK[d + '|' + k] = sessK[d + '|' + k] || []).push({ t: tin_(x.original_photo_time || x.photo_time), venue: String(x.venue_name || ''), vid: String(x.venue_id || '') }); }); });
+  // A kit-day's uploaded hours (shortest of the 3 cameras' day totals) are split across its tasks by each task's
+  // longest camera, so a head clip matched to the other task doesn't zero a task out.
+  var kd = {}; (T.TaskVideos || []).forEach(function (r) { var key = day_(r.film_date) + '|' + String(r.kit || '').toUpperCase(), o = kd[key] = kd[key] || { s: [0, 0, 0], w: 0 };
+    var c = ['head_sec', 'left_sec', 'right_sec'].map(function (x) { return Number(r[x]) || 0; }); c.forEach(function (v, i) { o.s[i] += v; }); o.w += Math.max.apply(null, c); });
   var tasks = (T.TaskVideos || []).map(function (r) {
     var d = day_(r.film_date), k = String(r.kit || '').toUpperCase(); if (!k || d < since) return null;
-    var secs = ['head_sec', 'left_sec', 'right_sec'].map(function (c) { return Number(r[c]) || 0; });
+    var c = ['head_sec', 'left_sec', 'right_sec'].map(function (x) { return Number(r[x]) || 0; }), o = kd[d + '|' + k];
+    var secs = [o.w ? Math.min.apply(null, o.s) * Math.max.apply(null, c) / o.w : 0];
     var ss = (sessK[d + '|' + k] || []).sort(function (a, b) { return a.t < b.t ? -1 : 1; }), st = hm_(r.first_start), at = ss[0] || { venue: '', vid: '' };
     ss.forEach(function (x) { if (x.t && st && x.t <= st) at = x; });
     return { d: d, kit: k, org: sup[k] ? cfg.supOrg : cfg.dcOrg, task: String(r.task || ''), venue: at.venue, vid: at.vid, h: Math.round(Math.min.apply(null, secs) / 36) / 100 };
