@@ -284,6 +284,7 @@ function attCalcAll_(opt) {
 function attDirty_() { PropertiesService.getScriptProperties().setProperty('ATT_DIRTY', String(Date.now())); }
 function attRecomputeJob() {
   try { if (attOn_()) vlTick_(); } catch (e) { try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
+  try { if (attOn_() && typeof vfTick_ === 'function') vfTick_(); } catch (e) { try { health_('last_vf_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
   var P = PropertiesService.getScriptProperties(), d = P.getProperty('ATT_DIRTY');
   if (!d || !attOn_()) return 0;
   P.deleteProperty('ATT_DIRTY');

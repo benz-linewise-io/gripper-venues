@@ -42,7 +42,7 @@
       review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
       fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
       onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', closeRest: 'ปิดเรื่องอื่นของวันเดียวกันด้วย', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
-      fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', fShort: 'ไม่ถึง 5 ชม.', excuse: 'ยกเว้น (ไม่ใช่ความผิด DC)', countShort: 'รับทราบ (นับว่าไม่ถึงเป้า)', shortWhy: 'สาเหตุ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
+      fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', fShort: 'ไม่ถึง 5 ชม.', vfLine: (d, v, e) => `วิดีโอยืนยัน (${d}): ${v} ชม. · EOD ${e} ชม. (ทดลอง)`, excuse: 'ยกเว้น (ไม่ใช่ความผิด DC)', countShort: 'รับทราบ (นับว่าไม่ถึงเป้า)', shortWhy: 'สาเหตุ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
@@ -82,7 +82,7 @@
       review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
       fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
       onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', closeRest: 'Also close the other items for the same day', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
-      fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', fShort: 'Under 5 h', excuse: 'Excuse (not the DC\'s fault)', countShort: 'OK (counts as under target)', shortWhy: 'Reason', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
+      fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', fShort: 'Under 5 h', vfLine: (d, v, e) => `Verified video (${d}): ${v} h · EOD ${e} h (trial)`, excuse: 'Excuse (not the DC\'s fault)', countShort: 'OK (counts as under target)', shortWhy: 'Reason', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
@@ -268,6 +268,9 @@
     return list.filter(s => s.status !== 'replaced');
   }
   const openSession = () => merged().find(s => s.status === 'open');
+  /** 0.7.9: latest verified day from the uploaded videos (trial, no pay effect). */
+  const vfLine = d => { const v = (d.verified || []).slice(-1)[0]; if (!v) return '';
+    return `<div class="small" id="attVf" style="margin-top:4px">📹 ${esc(t('vfLine', dShort(v[0]), (Math.round(v[1] * 10) / 10).toFixed(1), (Math.round(v[2] * 10) / 10).toFixed(1)))}</div>`; };
 
   // ---------------- 0.7.8 daily target (5 h) · streaks · week total — from the phone's own history, no server change ----------------
   const DAY_H = 5, WEEK_H = 30, r1 = v => String(Math.round(v * 10) / 10);
@@ -346,7 +349,7 @@
       return;
     }
     const op = openSession();
-    let html = `<div class="card att-hello"><div class="att-name">${esc(t('hello', d.dc.name))}</div><div class="small muted">${esc(dLabel(bkkDate(Date.now())))} · ${esc(d.dc.internal ? t('intTag') : String(d.dc.project_id).toUpperCase() === 'SUP' ? d.dc.employee_id : (d.dc.project_id || d.dc.employee_id))}${d.dc.kit ? ' · ' + esc(d.dc.kit === 'NONE' ? noKitTxt() : d.dc.kit) : ''}</div>${d.dc.consent ? '' : `<div class="badbox">${esc(t('noConsent'))}</div>`}</div>`;
+    let html = `<div class="card att-hello"><div class="att-name">${esc(t('hello', d.dc.name))}</div><div class="small muted">${esc(dLabel(bkkDate(Date.now())))} · ${esc(d.dc.internal ? t('intTag') : String(d.dc.project_id).toUpperCase() === 'SUP' ? d.dc.employee_id : (d.dc.project_id || d.dc.employee_id))}${d.dc.kit ? ' · ' + esc(d.dc.kit === 'NONE' ? noKitTxt() : d.dc.kit) : ''}</div>${d.dc.consent ? '' : `<div class="badbox">${esc(t('noConsent'))}</div>`}${vfLine(d)}</div>`;
     html += obNote();
     if (op) {
       html += `<div class="card att-open"><div class="small muted">${esc(t('working'))}</div><div class="att-venue">${esc(op.venue_name)}</div>

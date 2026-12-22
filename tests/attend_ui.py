@@ -104,6 +104,7 @@ with sync_playwright() as p:
         check('⚠️ ต้องตรวจ' in last and 'มากกว่าเวลาที่อยู่หน้างาน' in last, f'{tag}: EOD message warns filmed hours > time on site')
         check('อุปกรณ์ชำรุด' in last, f'{tag}: EOD message warns kit damaged')
         check(pg.locator('#attShoot').count() == 1, f'{tag}: after EOD, ready for the next venue')
+        check('วิดีโอยืนยัน (20 ธ.ค.): 4.5 ชม. · EOD 5.0 ชม.' in pg.inner_text('#attVf'), f'{tag}: latest verified day on the check-in screen')
         pg.click('#attShoot'); pg.wait_for_selector('#agGo', timeout=3000)
         check('เลิกงานที่' in pg.inner_text('#attSheet'), f'{tag}: second check-in asks first (already finished a venue today)')
         overflow(pg, f'{tag} check-in again prompt'); pg.click('#agX'); pg.wait_for_timeout(200)

@@ -25,6 +25,7 @@ function syncJob() {
   } catch (e2) { }
   listEnd_();
   try { if (attOn_()) attSyncDcs_(true); } catch (e5) { console.warn('DC sync skipped: ' + e5.message); }   // 0.9.1: moved here from the lead tab
+  try { if (attOn_() && typeof vfRefresh_ === 'function') vfRefresh_(); } catch (e6) { try { health_('last_vf_error', { at: CORE.nowIso(), msg: String(e6.message).slice(0, 200) }); } catch (x) { } }   // 0.9.3 verified hours for phones
   try { if (attOn_()) { attFillSchedule_(true); attRecompute_(); } } catch (e4) { console.warn('schedule fill skipped: ' + e4.message); }
   try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
 }

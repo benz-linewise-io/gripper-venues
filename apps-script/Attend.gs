@@ -286,7 +286,8 @@ function attBootstrap_(b) {
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || []
+    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [],
+    verified: mine.dc && !mine.dc.sup && typeof vfMine_ === 'function' ? vfMine_(mine.dc.employee_id) : []   // 0.9.3: [[date, verifiedH, eodH]]
   };
 }
 
