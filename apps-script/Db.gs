@@ -225,7 +225,7 @@ function auditFlush_() {
 // Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
 // Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
 var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
-var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings'];
+var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings', 'Decisions'];
 Tbl.prototype._dirty = function () {
   if (this.which === 'ATT' && ATT_VER_TABS.indexOf(this.name) >= 0) { attBump_(); return; }   // 0.9.1: per-DC bootstrap cache
   if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;

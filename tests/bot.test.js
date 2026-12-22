@@ -18,7 +18,7 @@ let NOW = Date.parse('2026-12-18T21:05:00+07:00');
 class FDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } static [Symbol.hasInstance](x) { return x instanceof Date; } }
 const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date: FDate, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
 ctx.Buffer = Buffer;
-for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs'])
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs'])
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -156,4 +156,37 @@ t('Sunday OT: post today; board = Mon–Sat just finished (Sunday hours in today
   assert.ok(L.includes('🥇 นัท 10.0 ชม.'), L.join('|'));
 });
 
+t('0.9.3 verified hours: 08:30 recap of the day before yesterday once the pull is ready; team total in group; phones get their own', () => {
+  const pull = env.addBook('Grape platform pull'); pull.sheets = [];
+  const ab = pull.insertSheet('About'); ab._set(1, 1, 'Grape platform pull'); ab._set(2, 1, 'Videos last pulled'); ab._set(2, 2, '2026-12-19 11:20');
+  const vd = pull.insertSheet('Videos'); ['kit', 'film_date', 'viewpoint', 'uploaded_sec'].forEach((h, i) => vd._set(1, i + 1, h));
+  [['GR11', 'head', 15120], ['GR11', 'left', 15200], ['GR11', 'right', 15300], ['GR12', 'head', 16200], ['GR12', 'left', 18000], ['GR12', 'right', 18000], ['GR11', 'head', 999, '2026-12-17']]
+    .forEach((r, k) => [r[0], r[3] || '2026-12-18', r[1], r[2]].forEach((v, i) => vd._set(2 + k, i + 1, v)));
+  T('Settings').insert({ key: 'pullId', value: JSON.stringify(pull.id), notes: '' }); ctx.attCfgFlush_();
+  const C = T('Camera hours');
+  [['VN-TH-091', 'GR11', 5, 'นัท'], ['VN-TH-092', 'GR12', 4, 'ปกป้อง'], ['VN-TH-093', 'GR13', 3, 'ก้อง']].forEach(([emp, kit, h, nm]) =>
+    C.insert({ eod_id: 'vf-' + kit, session_id: 'x', work_date: '2026-12-18', mode: 'official', org: 'BKK', employee_id: emp, reporter: nm, kit, filmed_hours: h }));
+  ctx.tblReset_(true);
+  const n0 = pushes.length;
+  NOW = Date.parse('2026-12-20T08:20:00+07:00'); assert.strictEqual(ctx.vfTick_(), 0, 'before 08:30');
+  NOW = Date.parse('2026-12-20T08:31:00+07:00'); assert.strictEqual(ctx.vfTick_(), 0, 'pull of 19 Dec 11:20 is too early for 18 Dec footage');
+  assert.strictEqual(pushes.length, n0);
+  ab._set(2, 2, '2026-12-19 21:40'); ctx.CacheService.getScriptCache().remove('vf_wait'); ctx.tblReset_(true);
+  NOW = Date.parse('2026-12-20T08:41:00+07:00'); assert.ok(ctx.vfTick_() >= 1);
+  const g = pushes.slice(n0).find(p => p.to === STAFF_G);
+  assert.ok(g && /ศ\. 18 ธ\.ค\./.test(g.text) && g.text.includes('รวมทีม 8.7 / EOD 12.0 ชม. (73%) · รออัปโหลด 1 กล้อง') && g.text.includes('ช่วงทดลอง') && !g.text.includes('นัท'), g && g.text);
+  NOW = Date.parse('2026-12-20T09:00:00+07:00'); assert.strictEqual(ctx.vfTick_(), 0, 'once a day');
+  const L = ctx.VF.leadsText(ctx.VF.day('2026-12-18', C.all(), ctx.vfPull_(ctx.attCfg_()).secs, { 'VN-TH-091': 'นัท', 'VN-TH-092': 'ปกป้อง', 'VN-TH-093': 'ก้อง' }, {}));
+  assert.ok(L.includes('• นัท GR11: 4.2 / EOD 5.0 (84%)') && L.includes('• ปกป้อง GR12: 4.5 / EOD 4.0 (113%)') && L.includes('• ก้อง GR13: ⏳ รออัปโหลด'), L);
+  // phones: own latest ready day
+  ctx.vfRefresh_(true);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.vfMine_('VN-TH-091'))), [['2026-12-18', 4.2, 5]]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.vfMine_('VN-TH-093'))), [], 'no upload yet → nothing shown');
+});
+t('vlForgetOtherGroups keeps only the staff / leads groups', () => {
+  env.props.VL_GROUPS = JSON.stringify({ [STAFF_G]: { name: names[STAFF_G] }, [LEADS_G]: { name: names[LEADS_G] }, [OTHER_G]: { name: 'Chua Grp x VL (G)' } });
+  const gone = JSON.parse(JSON.stringify(ctx.vlForgetOtherGroups()));
+  assert.deepStrictEqual(gone, ['Chua Grp x VL (G)']);
+  assert.deepStrictEqual(Object.keys(JSON.parse(env.props.VL_GROUPS)).sort(), [STAFF_G, LEADS_G].sort());
+});
 console.log('\n' + n + ' bot tests passed');

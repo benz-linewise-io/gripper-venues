@@ -54,7 +54,8 @@ var ATTC_ITEMS = {
   gps: { th: 'GPS ไม่มี / ไม่แม่น', blocks: '', fix: 'ack' },
   clock_skew: { th: 'เวลาเครื่องไม่ตรง', blocks: '', fix: 'ack' },
   offline_late: { th: 'ส่งช้าเกิน 15 นาที (ออฟไลน์)', blocks: '', fix: 'ack' },
-  kit_shared: { th: 'กล้องชุดเดียวกันใช้ 2 คน', blocks: '', fix: 'ack' }
+  kit_shared: { th: 'กล้องชุดเดียวกันใช้ 2 คน', blocks: '', fix: 'ack' },
+  short_day: { th: 'ถ่ายไม่ถึง 5 ชม.', blocks: '', fix: 'short' }   // 0.9.2: lead excuses (not the DC's fault) or counts it, one by one
 };
 
 /** Pure calculation (tested in Node). */
@@ -184,6 +185,17 @@ var ATTC = {
   },
   /** Apply approver decisions on travel; mark which items are still open. */
   finish: function (cfg, out, dec, inp) {
+    // 0.9.2 short day: all EODs in, day finished, total filmed < target → one review item with the DC's reason (supervisors excluded)
+    var S2 = inp.sessions || [], tgt = Number(cfg.dayTargetH) || 5;
+    if (out.status === 'worked' && inp.closed && !inp.noTarget && inp.date >= (cfg.shortDayFrom || '2026-12-23') && S2.length && S2.every(function (s) { return s.eod; })) {
+      var fh = S2.reduce(function (a, s) { return a + (Number(s.eod.hrs) || 0); }, 0);
+      if (fh < tgt) {
+        var why = S2.map(function (s) { var m = String(s.eod.issues || '').match(/⏳[^:]*:\s*([\s\S]*)$/); return m ? m[1].trim() : ''; }).filter(Boolean).join(' / ')
+          || S2.map(function (s) { return String(s.eod.issues || '').trim(); }).filter(Boolean).join(' / ');
+        out.items.push({ key: 'short_day', type: 'short_day', th: 'ถ่ายไม่ถึง ' + tgt + ' ชม. (รวม ' + ATTC.r2(fh) + ' ชม.)', blocks: '', fix: 'short', session: '',
+          acked: !!(dec.acks || {})['short_day'], note: why.slice(0, 400) });
+      }
+    }
     if (dec.allow && out.status !== 'leave' && out.status !== 'off') { out.travel = 'Eligible'; out.travelReason = 'อนุมัติ: ' + dec.allow.reason; }
     else if (dec.deny && out.status !== 'leave' && out.status !== 'off') { out.travel = 'Ineligible'; out.travelReason = 'ไม่อนุมัติ: ' + dec.deny.reason; }
     var decidedTravel = !!(dec.allow || dec.deny);
@@ -242,7 +254,7 @@ function attCalcAll_(opt) {
       id: s.session_id, venue: s.venue_name, start: ATT.normTime(s.venue_start) || sc.start,
       end: ATT.normTime(s.venue_end) || sc.end, otEnd: ATT.normTime(s.venue_ot_end) || sc.ot,
       checkinMs: ATT.parseTime(s.photo_time), flags: String(s.flags || '').split(',').filter(Boolean), manual: !!s.entered_by,
-      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e) } : null
+      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e), issues: e.issues || '' } : null
     });
   });
   var leave = {}; attTbl_('Leave').all().forEach(function (l) { if (l.employee_id && l.date) leave[l.employee_id + '|' + wd_(l.date)] = l.type || 'leave'; });
@@ -261,7 +273,7 @@ function attCalcAll_(opt) {
       var k = d.employee_id + '|' + date, sess = byDay[k] || [];
       var type = ATTC.dayType(cfg, date), closed = date < today || closedToday;
       if (!sess.length && (!expected || (date === today && !closed))) continue;
-      var r = ATTC.day(cfg, { date: date, type: type, leave: !!leave[k], closed: closed, sessions: sess, decisions: decs[k] });
+      var r = ATTC.day(cfg, { date: date, type: type, leave: !!leave[k], closed: closed, sessions: sess, decisions: decs[k], noTarget: attIsSup_(d) });
       rows.push({ dc: d, date: date, type: type, r: r, log: decs[k] ? decs[k].log : [] });
     }
   });
@@ -272,6 +284,7 @@ function attCalcAll_(opt) {
 function attDirty_() { PropertiesService.getScriptProperties().setProperty('ATT_DIRTY', String(Date.now())); }
 function attRecomputeJob() {
   try { if (attOn_()) vlTick_(); } catch (e) { try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
+  try { if (attOn_() && typeof vfTick_ === 'function') vfTick_(); } catch (e) { try { health_('last_vf_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
   var P = PropertiesService.getScriptProperties(), d = P.getProperty('ATT_DIRTY');
   if (!d || !attOn_()) return 0;
   P.deleteProperty('ATT_DIRTY');
@@ -320,7 +333,7 @@ function attWriteCalc_(tab, rows) {
 
 // ---------------- API ----------------
 function attPublicItem_(x, it) {
-  return { key: it.key, type: it.type, th: it.th, blocks: it.blocks, fix: it.fix, session: it.session, open: it.open };
+  return { key: it.key, type: it.type, th: it.th, blocks: it.blocks, fix: it.fix, session: it.session, open: it.open, note: it.note || '' };
 }
 /** Lead review queue. -> { approver, days: [{ employee_id, name, date, type, status, travel, travelReason, hours..., items[] }], totals } */
 function attReview_(b) {
@@ -366,7 +379,7 @@ function attDecide_(b) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('bad_request', 'date');
   var type = item.split(':')[0];
   if (item !== 'travel' && !ATTC_ITEMS[type]) throw new AppError('bad_request', 'item');
-  var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+  var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : type === 'short_day' ? ['excuse', 'count', 'reopen'] : ['ack', 'reopen'];
   if (ok.indexOf(dec) < 0) throw new AppError('bad_request', 'decision');
   var needApprover = item === 'travel' || (type === 'over_end' && dec === 'approve');
   if (needApprover && !isApprover_(me)) throw new AppError('forbidden', 'เฉพาะ Benz / Nene อนุมัติได้');
@@ -402,7 +415,7 @@ function attDecideMany_(b) {
   list.forEach(function (x) {
     var emp = CORE.clean(x.employeeId, 30), date = String(x.date || '').slice(0, 10), item = CORE.clean(x.item, 80), dec = CORE.clean(x.decision, 20), type = item.split(':')[0];
     var res = { employeeId: emp, date: date, item: item, ok: false };
-    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : type === 'short_day' ? ['excuse', 'count', 'reopen'] : ['ack', 'reopen'];
     var needWhy = (item === 'travel' && dec !== 'clear') || (type === 'over_end' && dec === 'approve');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (item !== 'travel' && !ATTC_ITEMS[type]) || ok.indexOf(dec) < 0) res.message = 'bad request';
     else if (!dcs[emp]) res.message = 'DC not found';

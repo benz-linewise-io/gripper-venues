@@ -36,6 +36,7 @@ var ATT_DEFAULTS = {
   supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'],   // cameras a supervisor (SUP row) reports in EOD
   supOrg: 'Samut Sakhon', dcOrg: 'BKK',   // 'org' column of Camera hours
   projectStart: '2026-12-17',            // official counting starts (Official start)
+  dayTargetH: 5, shortDayFrom: '2026-12-23',   // 0.9.2: days under target from this date go to the review list
   practiceDates: ['2026-12-16'],         // orientation: every record that day is practice
   practiceForce: false,                  // manual switch (Benz): everything is practice while true
   practiceVenues: [{ id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', radiusM: 400 }],
@@ -262,7 +263,14 @@ function mySessions_(empId, days) {
     .map(function (s) { return sessOut_(s, eods[s.session_id]); });
 }
 
-/** { enabled, dc, lead, cfg, venues, sessions, practiceToday } */
+/** 0.9.2: dates a lead excused as a short day (not the DC's fault) → skipped in the phone's streak count. */
+function attExcused_(empId) {
+  var last = {};
+  attTbl_('Decisions').all().filter(function (x) { return x.employee_id === empId && x.item === 'short_day'; })
+    .sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (x) { last[wd_(x.work_date)] = x.decision; });
+  return Object.keys(last).filter(function (k) { return last[k] === 'excuse'; }).sort();
+}
+/** { enabled, dc, lead, cfg, venues, sessions, excused, practiceToday } */
 function attBootstrap_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!attOn_()) return { enabled: false };
@@ -272,13 +280,14 @@ function attBootstrap_(b) {
   if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
   if (!mine) {
     var d = myDc_(me);
-    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [] };
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [] };
     var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
   }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: mine.dc, sessions: mine.sessions
+    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [],
+    verified: mine.dc && !mine.dc.sup && typeof vfMine_ === 'function' ? vfMine_(mine.dc.employee_id) : []   // 0.9.3: [[date, verifiedH, eodH]]
   };
 }
 

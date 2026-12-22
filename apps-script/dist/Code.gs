@@ -506,7 +506,7 @@ function auditFlush_() {
 // Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
 // Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
 var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
-var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings'];
+var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings', 'Decisions'];
 Tbl.prototype._dirty = function () {
   if (this.which === 'ATT' && ATT_VER_TABS.indexOf(this.name) >= 0) { attBump_(); return; }   // 0.9.1: per-DC bootstrap cache
   if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;
@@ -653,7 +653,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.1';
+var APP_VERSION = '0.9.3';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -1572,6 +1572,7 @@ function syncJob() {
   } catch (e2) { }
   listEnd_();
   try { if (attOn_()) attSyncDcs_(true); } catch (e5) { console.warn('DC sync skipped: ' + e5.message); }   // 0.9.1: moved here from the lead tab
+  try { if (attOn_() && typeof vfRefresh_ === 'function') vfRefresh_(); } catch (e6) { try { health_('last_vf_error', { at: CORE.nowIso(), msg: String(e6.message).slice(0, 200) }); } catch (x) { } }   // 0.9.3 verified hours for phones
   try { if (attOn_()) { attFillSchedule_(true); attRecompute_(); } } catch (e4) { console.warn('schedule fill skipped: ' + e4.message); }
   try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
 }
@@ -2060,6 +2061,7 @@ var ATT_DEFAULTS = {
   supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'],   // cameras a supervisor (SUP row) reports in EOD
   supOrg: 'Samut Sakhon', dcOrg: 'BKK',   // 'org' column of Camera hours
   projectStart: '2026-12-17',            // official counting starts (Official start)
+  dayTargetH: 5, shortDayFrom: '2026-12-23',   // 0.9.2: days under target from this date go to the review list
   practiceDates: ['2026-12-16'],         // orientation: every record that day is practice
   practiceForce: false,                  // manual switch (Benz): everything is practice while true
   practiceVenues: [{ id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', radiusM: 400 }],
@@ -2286,7 +2288,14 @@ function mySessions_(empId, days) {
     .map(function (s) { return sessOut_(s, eods[s.session_id]); });
 }
 
-/** { enabled, dc, lead, cfg, venues, sessions, practiceToday } */
+/** 0.9.2: dates a lead excused as a short day (not the DC's fault) → skipped in the phone's streak count. */
+function attExcused_(empId) {
+  var last = {};
+  attTbl_('Decisions').all().filter(function (x) { return x.employee_id === empId && x.item === 'short_day'; })
+    .sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (x) { last[wd_(x.work_date)] = x.decision; });
+  return Object.keys(last).filter(function (k) { return last[k] === 'excuse'; }).sort();
+}
+/** { enabled, dc, lead, cfg, venues, sessions, excused, practiceToday } */
 function attBootstrap_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!attOn_()) return { enabled: false };
@@ -2296,13 +2305,14 @@ function attBootstrap_(b) {
   if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
   if (!mine) {
     var d = myDc_(me);
-    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [] };
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [] };
     var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
   }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: mine.dc, sessions: mine.sessions
+    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [],
+    verified: mine.dc && !mine.dc.sup && typeof vfMine_ === 'function' ? vfMine_(mine.dc.employee_id) : []   // 0.9.3: [[date, verifiedH, eodH]]
   };
 }
 
@@ -2909,7 +2919,8 @@ var ATTC_ITEMS = {
   gps: { th: 'GPS ไม่มี / ไม่แม่น', blocks: '', fix: 'ack' },
   clock_skew: { th: 'เวลาเครื่องไม่ตรง', blocks: '', fix: 'ack' },
   offline_late: { th: 'ส่งช้าเกิน 15 นาที (ออฟไลน์)', blocks: '', fix: 'ack' },
-  kit_shared: { th: 'กล้องชุดเดียวกันใช้ 2 คน', blocks: '', fix: 'ack' }
+  kit_shared: { th: 'กล้องชุดเดียวกันใช้ 2 คน', blocks: '', fix: 'ack' },
+  short_day: { th: 'ถ่ายไม่ถึง 5 ชม.', blocks: '', fix: 'short' }   // 0.9.2: lead excuses (not the DC's fault) or counts it, one by one
 };
 
 /** Pure calculation (tested in Node). */
@@ -3039,6 +3050,17 @@ var ATTC = {
   },
   /** Apply approver decisions on travel; mark which items are still open. */
   finish: function (cfg, out, dec, inp) {
+    // 0.9.2 short day: all EODs in, day finished, total filmed < target → one review item with the DC's reason (supervisors excluded)
+    var S2 = inp.sessions || [], tgt = Number(cfg.dayTargetH) || 5;
+    if (out.status === 'worked' && inp.closed && !inp.noTarget && inp.date >= (cfg.shortDayFrom || '2026-12-23') && S2.length && S2.every(function (s) { return s.eod; })) {
+      var fh = S2.reduce(function (a, s) { return a + (Number(s.eod.hrs) || 0); }, 0);
+      if (fh < tgt) {
+        var why = S2.map(function (s) { var m = String(s.eod.issues || '').match(/⏳[^:]*:\s*([\s\S]*)$/); return m ? m[1].trim() : ''; }).filter(Boolean).join(' / ')
+          || S2.map(function (s) { return String(s.eod.issues || '').trim(); }).filter(Boolean).join(' / ');
+        out.items.push({ key: 'short_day', type: 'short_day', th: 'ถ่ายไม่ถึง ' + tgt + ' ชม. (รวม ' + ATTC.r2(fh) + ' ชม.)', blocks: '', fix: 'short', session: '',
+          acked: !!(dec.acks || {})['short_day'], note: why.slice(0, 400) });
+      }
+    }
     if (dec.allow && out.status !== 'leave' && out.status !== 'off') { out.travel = 'Eligible'; out.travelReason = 'อนุมัติ: ' + dec.allow.reason; }
     else if (dec.deny && out.status !== 'leave' && out.status !== 'off') { out.travel = 'Ineligible'; out.travelReason = 'ไม่อนุมัติ: ' + dec.deny.reason; }
     var decidedTravel = !!(dec.allow || dec.deny);
@@ -3097,7 +3119,7 @@ function attCalcAll_(opt) {
       id: s.session_id, venue: s.venue_name, start: ATT.normTime(s.venue_start) || sc.start,
       end: ATT.normTime(s.venue_end) || sc.end, otEnd: ATT.normTime(s.venue_ot_end) || sc.ot,
       checkinMs: ATT.parseTime(s.photo_time), flags: String(s.flags || '').split(',').filter(Boolean), manual: !!s.entered_by,
-      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e) } : null
+      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e), issues: e.issues || '' } : null
     });
   });
   var leave = {}; attTbl_('Leave').all().forEach(function (l) { if (l.employee_id && l.date) leave[l.employee_id + '|' + wd_(l.date)] = l.type || 'leave'; });
@@ -3116,7 +3138,7 @@ function attCalcAll_(opt) {
       var k = d.employee_id + '|' + date, sess = byDay[k] || [];
       var type = ATTC.dayType(cfg, date), closed = date < today || closedToday;
       if (!sess.length && (!expected || (date === today && !closed))) continue;
-      var r = ATTC.day(cfg, { date: date, type: type, leave: !!leave[k], closed: closed, sessions: sess, decisions: decs[k] });
+      var r = ATTC.day(cfg, { date: date, type: type, leave: !!leave[k], closed: closed, sessions: sess, decisions: decs[k], noTarget: attIsSup_(d) });
       rows.push({ dc: d, date: date, type: type, r: r, log: decs[k] ? decs[k].log : [] });
     }
   });
@@ -3127,6 +3149,7 @@ function attCalcAll_(opt) {
 function attDirty_() { PropertiesService.getScriptProperties().setProperty('ATT_DIRTY', String(Date.now())); }
 function attRecomputeJob() {
   try { if (attOn_()) vlTick_(); } catch (e) { try { health_('last_vl_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
+  try { if (attOn_() && typeof vfTick_ === 'function') vfTick_(); } catch (e) { try { health_('last_vf_error', { at: CORE.nowIso(), msg: String(e.message).slice(0, 200) }); } catch (x) { } }
   var P = PropertiesService.getScriptProperties(), d = P.getProperty('ATT_DIRTY');
   if (!d || !attOn_()) return 0;
   P.deleteProperty('ATT_DIRTY');
@@ -3175,7 +3198,7 @@ function attWriteCalc_(tab, rows) {
 
 // ---------------- API ----------------
 function attPublicItem_(x, it) {
-  return { key: it.key, type: it.type, th: it.th, blocks: it.blocks, fix: it.fix, session: it.session, open: it.open };
+  return { key: it.key, type: it.type, th: it.th, blocks: it.blocks, fix: it.fix, session: it.session, open: it.open, note: it.note || '' };
 }
 /** Lead review queue. -> { approver, days: [{ employee_id, name, date, type, status, travel, travelReason, hours..., items[] }], totals } */
 function attReview_(b) {
@@ -3221,7 +3244,7 @@ function attDecide_(b) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('bad_request', 'date');
   var type = item.split(':')[0];
   if (item !== 'travel' && !ATTC_ITEMS[type]) throw new AppError('bad_request', 'item');
-  var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+  var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : type === 'short_day' ? ['excuse', 'count', 'reopen'] : ['ack', 'reopen'];
   if (ok.indexOf(dec) < 0) throw new AppError('bad_request', 'decision');
   var needApprover = item === 'travel' || (type === 'over_end' && dec === 'approve');
   if (needApprover && !isApprover_(me)) throw new AppError('forbidden', 'เฉพาะ Benz / Nene อนุมัติได้');
@@ -3257,7 +3280,7 @@ function attDecideMany_(b) {
   list.forEach(function (x) {
     var emp = CORE.clean(x.employeeId, 30), date = String(x.date || '').slice(0, 10), item = CORE.clean(x.item, 80), dec = CORE.clean(x.decision, 20), type = item.split(':')[0];
     var res = { employeeId: emp, date: date, item: item, ok: false };
-    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : type === 'short_day' ? ['excuse', 'count', 'reopen'] : ['ack', 'reopen'];
     var needWhy = (item === 'travel' && dec !== 'clear') || (type === 'over_end' && dec === 'approve');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (item !== 'travel' && !ATTC_ITEMS[type]) || ok.indexOf(dec) < 0) res.message = 'bad request';
     else if (!dcs[emp]) res.message = 'DC not found';
@@ -3503,6 +3526,14 @@ function vlRetryKey_(date, kind) {
 function vlPreview() { var m = vlBuild_(); Logger.log(JSON.stringify({ groups: VL.groups(), remind: m.remind, staff: m.staff, leads: m.leads }, null, 1)); return m; }
 /** Send a one-line test to the leads group only. */
 function vlTestLeads() { return notifyRole_(/grape_lead/, '🧪 ทดสอบระบบแจ้งเตือน Grape · ทุกคืน 21:00 จะส่งรายชื่อที่ต้องตรวจมาทางแชทนี้ค่ะ'); }
+/** Run once from the editor (0.9.2): forget groups the bot is not used in (e.g. the stray "Chua Grp x VL (G)"). Keeps the staff / leads groups. */
+function vlForgetOtherGroups() {
+  var cfg = attCfg_(), keep = [cfg.vlStaffGroup, cfg.vlLeadsGroup].filter(Boolean).map(String), G = VL.groups(), out = {}, gone = [];
+  Object.keys(G).forEach(function (id) { var nm = String(G[id] && G[id].name || ''); if (keep.some(function (k) { return nm.indexOf(k) >= 0; })) out[id] = G[id]; else gone.push(nm); });
+  VL.props().setProperty('VL_GROUPS', JSON.stringify(out));
+  Logger.log('kept ' + Object.keys(out).length + ', removed: ' + gone.join(', '));
+  return gone;
+}
 /**
  * Transport.gs — Grape flat transport (0.9.0, Benz 21 Dec 2026).
  *
@@ -3741,3 +3772,146 @@ function installTransportTrigger() {
   ScriptApp.newTrigger('transportJob').timeBased().everyMinutes(15).create();
   return 'transportJob every 15 min';
 }
+/**
+ * Verified.gs — verified video hours, no-penalty trial (0.9.3, Benz 22 Dec 2026).
+ *
+ * Source: the "Grape platform pull" sheet (Settings pullId), Videos tab = uploaded seconds per camera, filming day and
+ * viewpoint. Benz refreshes it by hand every night (~21:00–22:00); there is no client API.
+ * Verified hours of a camera-day = the shortest of its head / left / right uploads (same rule as the dashboard).
+ * Day D's footage finishes uploading around 21:00 on D+1, so day D counts as ready once "Videos last pulled" (About tab)
+ * is on or after D+1 20:00.
+ *
+ * 08:30 every morning (vfPostHm): recap of the day before yesterday.
+ *   Staff group  → team total only ("ช่วงทดลอง ยังไม่มีผลกับค่าจ้าง").
+ *   Leads        → the named list, privately (Gripper Venues Alert, like the 21:00 list).
+ *   Not ready by vfStopHm (pull not done) → that day is skipped. No camera hours that day (Sunday) → nothing.
+ * Phones: each DC sees their own latest verified day on the check-in screen (VF_DATA, refreshed by syncJob).
+ */
+
+ATT_DEFAULTS.pullId = '';            // set in Settings: "Grape platform pull" spreadsheet id
+ATT_DEFAULTS.vfEnabled = true;
+ATT_DEFAULTS.vfPostHm = '08:30';
+ATT_DEFAULTS.vfStopHm = '20:00';
+
+var VF = {
+  /** Videos rows → { 'date|KIT': { head, left, right } } (seconds) */
+  kitSecs: function (videos) {
+    var out = {};
+    (videos || []).forEach(function (r) {
+      var d = String(r.film_date || '').slice(0, 10), k = String(r.kit || '').toUpperCase(), vp = String(r.viewpoint || '');
+      if (!d || !/^GR\d+$/.test(k) || ['head', 'left', 'right'].indexOf(vp) < 0) return;
+      var o = out[d + '|' + k] = out[d + '|' + k] || { head: 0, left: 0, right: 0 };
+      o[vp] += Number(r.uploaded_sec) || 0;
+    });
+    return out;
+  },
+  /** Ready when the pull ran on or after D+1 20:00. pulled = 'YYYY-MM-DD HH:MM' (Bangkok). */
+  ready: function (date, pulled) { return !!pulled && String(pulled).slice(0, 16) >= ATTC.addDays(date, 1) + ' 20:00'; },
+  /**
+   * One filming day. cams: Camera hours rows (any date; official only used). secs: kitSecs(). names: emp → nickname. sup: emp → true.
+   * -> { date, people: [{ emp, name, sup, kits[], eod, vh (null = no upload yet) }], team: { eod, vh, waiting } }
+   */
+  day: function (date, cams, secs, names, sup) {
+    var by = {};
+    (cams || []).forEach(function (c) {
+      if (String(c.work_date || '').slice(0, 10) !== date || String(c.mode) !== 'official') return;
+      var emp = String(c.employee_id || ''), k = String(c.kit || '').toUpperCase(); if (!emp || !/^GR\d+$/.test(k)) return;
+      var p = by[emp] = by[emp] || { emp: emp, name: names[emp] || c.reporter || emp, sup: !!sup[emp], kits: [], eod: 0, vh: 0, waiting: 0 };
+      if (p.kits.indexOf(k) < 0) {
+        p.kits.push(k);
+        var s = secs[date + '|' + k];
+        if (s && (s.head || s.left || s.right)) p.vh += Math.min(s.head, s.left, s.right) / 3600; else p.waiting++;
+      }
+      p.eod += Number(c.filmed_hours) || 0;
+    });
+    var people = Object.keys(by).map(function (k) { var p = by[k];
+      p.vh = p.waiting === p.kits.length ? null : ATTC.r2(p.vh); p.eod = ATTC.r2(p.eod); return p; })
+      .sort(function (a, b) { return (a.sup - b.sup) || String(a.name).localeCompare(String(b.name)); });
+    var team = { eod: 0, vh: 0, waiting: 0 };
+    people.forEach(function (p) { team.eod += p.eod; team.vh += p.vh || 0; team.waiting += p.waiting; });
+    team.eod = ATTC.r2(team.eod); team.vh = ATTC.r2(team.vh);
+    return { date: date, people: people, team: team };
+  },
+  pct: function (a, b) { return b > 0 ? ' (' + Math.round(a / b * 100) + '%)' : ''; },
+  groupText: function (s) {
+    return ['📹 ชั่วโมงวิดีโอที่ยืนยันแล้ว · ' + vlDay_(s.date, true), '(ช่วงทดลอง ยังไม่มีผลกับค่าจ้าง)',
+      'รวมทีม ' + vlH1_(s.team.vh) + ' / EOD ' + vlH1_(s.team.eod) + ' ชม.' + VF.pct(s.team.vh, s.team.eod) + (s.team.waiting ? ' · รออัปโหลด ' + s.team.waiting + ' กล้อง' : ''),
+      'ดูของตัวเองได้ในแอป หน้าลงเวลา'].join('\n');
+  },
+  leadsText: function (s) {
+    var L = ['📹 ชั่วโมงวิดีโอยืนยัน · ' + vlDay_(s.date, true) + ' (ทดลอง)'];
+    s.people.forEach(function (p) {
+      var who = p.sup ? p.name + ' (ทีม ' + p.kits.length + ' กล้อง)' : p.name + ' ' + p.kits.join(',');
+      L.push('• ' + who + ': ' + (p.vh == null ? '⏳ รออัปโหลด' : vlH1_(p.vh) + ' / EOD ' + vlH1_(p.eod) + VF.pct(p.vh, p.eod)) + (p.vh != null && p.waiting ? ' · รอ ' + p.waiting + ' กล้อง' : ''));
+    });
+    L.push('รวม ' + vlH1_(s.team.vh) + ' / ' + vlH1_(s.team.eod) + ' ชม.' + VF.pct(s.team.vh, s.team.eod));
+    return L.join('\n');
+  }
+};
+function vlH1_(h) { return (Math.round(h * 10) / 10).toFixed(1); }
+
+/** -> { pulled, secs } or null when no pull sheet is set. */
+function vfPull_(cfg) {
+  if (!cfg.pullId) return null;
+  var book = SpreadsheetApp.openById(cfg.pullId), ab = book.getSheetByName('About'), pulled = '';
+  if (ab) ab.getDataRange().getDisplayValues().forEach(function (r) { if (/^videos last pulled$/i.test(String(r[0]).trim())) pulled = String(r[1]).trim(); });
+  var sh = book.getSheetByName('Videos'), rows = [];
+  if (sh && sh.getLastRow() > 1) {
+    var v = sh.getDataRange().getValues(), h = v[0].map(function (x) { return String(x).trim(); });
+    rows = v.slice(1).map(function (r) { var o = {}; h.forEach(function (c, i) { o[c] = r[i] instanceof Date ? ATT.bkkDate(r[i].getTime()) : r[i]; }); return o; });
+  }
+  return { pulled: pulled, secs: VF.kitSecs(rows) };
+}
+function vfNames_() { var n = {}, s = {}; attTbl_('DCs').all().forEach(function (d) { n[d.employee_id] = dcName_(d); if (attIsSup_(d)) s[d.employee_id] = true; }); return { names: n, sup: s }; }
+
+/** Every minute (attRecomputeJob): 08:30 recap of the day before yesterday, once, when the pull is ready. */
+function vfTick_() {
+  var cfg = attCfg_();
+  if (cfg.vfEnabled === false || String(cfg.vfEnabled).toUpperCase() === 'FALSE' || !cfg.pullId) return 0;
+  var now = Date.now(), today = ATT.bkkDate(now), hm = ATTC.hm(now), D = ATTC.addDays(today, -2), P = VL.props();
+  if (hm < (cfg.vfPostHm || '08:30') || hm >= (cfg.vfStopHm || '20:00')) return 0;
+  var read = function () { var s = {}; try { s = JSON.parse(P.getProperty('VF_SENT') || '{}'); } catch (e) { } return s.date === today ? s : { date: today }; };
+  if (read().done) return 0;
+  var c = CacheService.getScriptCache(); if (c.get('vf_wait')) return 0;   // pull not ready: look again in 10 min, not every minute
+  var claimed = withLock_(function () { var s = read(); if (s.done || (s.claim && now - s.claim < 10 * 60000)) return false; s.claim = now; P.setProperty('VF_SENT', JSON.stringify(s)); return true; }, 10000);
+  if (!claimed) return 0;
+  var res = '';
+  try {
+    var pull = vfPull_(cfg);
+    if (!pull || !VF.ready(D, pull.pulled)) { c.put('vf_wait', '1', 600); return 0; }
+    var ns = vfNames_(), sum = VF.day(D, attTbl_('Camera hours').all(), pull.secs, ns.names, ns.sup);
+    if (!sum.people.length) { res = 'skip'; return 0; }   // nobody filmed that day (Sunday / holiday)
+    var staffG = VL.groupFor(cfg.vlStaffGroup), n = 0;
+    if (staffG && VL.push(staffG, VF.groupText(sum), vlRetryKey_(D, 'verified'))) n++;
+    if (P.getProperty('LINE_MSG_TOKEN') && notifyRole_(/grape_lead/, VF.leadsText(sum)) > 0) n++;
+    res = n ? CORE.nowIso() : '';
+    return n;
+  } finally {
+    withLock_(function () { var s = read(); delete s.claim; if (res) s.done = res; P.setProperty('VF_SENT', JSON.stringify(s)); }, 20000);
+  }
+}
+
+/** syncJob (15 min): each DC's last 7 ready days → VF_DATA, read by attBootstrap for the check-in screen. Only when the pull changed. */
+function vfRefresh_(force) {
+  var cfg = attCfg_(); if (!cfg.pullId) return 0;
+  var pull = vfPull_(cfg), P = PropertiesService.getScriptProperties();
+  if (!pull || (!force && P.getProperty('VF_PULLED') === pull.pulled)) return 0;
+  var today = ATT.bkkDate(Date.now()), cams = attTbl_('Camera hours').all(), ns = vfNames_(), out = {};
+  for (var i = 2; i <= 9; i++) {
+    var D = ATTC.addDays(today, -i); if (!VF.ready(D, pull.pulled)) continue;
+    VF.day(D, cams, pull.secs, ns.names, ns.sup).people.forEach(function (p) {
+      if (p.sup || p.vh == null) return;
+      (out[p.emp] = out[p.emp] || []).push([D, p.vh, p.eod]);
+    });
+  }
+  Object.keys(out).forEach(function (k) { out[k] = out[k].sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).slice(-7); });
+  P.setProperty('VF_DATA', JSON.stringify(out)); P.setProperty('VF_PULLED', pull.pulled);
+  return Object.keys(out).length;
+}
+/** This DC's verified days for the phone: [[date, verifiedH, eodH], …] oldest first. */
+function vfMine_(empId) { try { return (JSON.parse(PropertiesService.getScriptProperties().getProperty('VF_DATA') || '{}')[empId]) || []; } catch (e) { return []; } }
+
+/** Editor helpers. */
+function vfPreview() { var cfg = attCfg_(), pull = vfPull_(cfg), D = ATTC.addDays(ATT.bkkDate(Date.now()), -2), ns = vfNames_();
+  var s = VF.day(D, attTbl_('Camera hours').all(), pull ? pull.secs : {}, ns.names, ns.sup);
+  Logger.log('ready=' + (pull && VF.ready(D, pull.pulled)) + ' pulled=' + (pull && pull.pulled) + '\n\n' + VF.groupText(s) + '\n\n' + VF.leadsText(s)); return s; }
