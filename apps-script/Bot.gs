@@ -223,3 +223,11 @@ function vlRetryKey_(date, kind) {
 function vlPreview() { var m = vlBuild_(); Logger.log(JSON.stringify({ groups: VL.groups(), remind: m.remind, staff: m.staff, leads: m.leads }, null, 1)); return m; }
 /** Send a one-line test to the leads group only. */
 function vlTestLeads() { return notifyRole_(/grape_lead/, '🧪 ทดสอบระบบแจ้งเตือน Grape · ทุกคืน 21:00 จะส่งรายชื่อที่ต้องตรวจมาทางแชทนี้ค่ะ'); }
+/** Run once from the editor (0.9.2): forget groups the bot is not used in (e.g. the stray "Chua Grp x VL (G)"). Keeps the staff / leads groups. */
+function vlForgetOtherGroups() {
+  var cfg = attCfg_(), keep = [cfg.vlStaffGroup, cfg.vlLeadsGroup].filter(Boolean).map(String), G = VL.groups(), out = {}, gone = [];
+  Object.keys(G).forEach(function (id) { var nm = String(G[id] && G[id].name || ''); if (keep.some(function (k) { return nm.indexOf(k) >= 0; })) out[id] = G[id]; else gone.push(nm); });
+  VL.props().setProperty('VL_GROUPS', JSON.stringify(out));
+  Logger.log('kept ' + Object.keys(out).length + ', removed: ' + gone.join(', '));
+  return gone;
+}

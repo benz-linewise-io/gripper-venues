@@ -42,7 +42,7 @@
       review: n => `ต้องตรวจ (${n})`, reviewNone: '✅ ไม่มีรายการต้องตรวจ', ack: 'รับทราบ', approveOt: 'อนุมัติ OT เพิ่ม', keepCap: 'ตัดที่เวลาเลิก', travelAllow: 'ให้ค่าเดินทาง', travelDeny: 'ไม่ให้ค่าเดินทาง',
       fixSched: 'ตั้งเวลาในชีต Work schedule', travel: 'ค่าเดินทาง', trE: 'ได้', trI: 'ไม่ได้', trP: 'รอตัดสิน', trN: 'ไม่เกี่ยว', net: 'ชม.สุทธิ', hPend: 'ชม. รอตรวจ',
       onlyAppr: 'เฉพาะ Benz / Nene', decideTitle: 'บันทึกการตัดสิน', closeRest: 'ปิดเรื่องอื่นของวันเดียวกันด้วย', reviewMore: n => `ดูเพิ่มอีก ${n} วัน`, dayIn: 'เข้า', dayOut: 'EOD', cap: 'ตัดที่',
-      fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
+      fAll: 'ทั้งหมด', fLate: 'สาย', fFar: 'ไกลร้าน / GPS', fHours: 'ชั่วโมง / EOD', fAbsent: 'ขาด', fTravel: 'ค่าเดินทาง', fOther: 'อื่นๆ', fShort: 'ไม่ถึง 5 ชม.', excuse: 'ยกเว้น (ไม่ใช่ความผิด DC)', countShort: 'รับทราบ (นับว่าไม่ถึงเป้า)', shortWhy: 'สาเหตุ', selAll: 'เลือกทั้งหมด', selN: n => `เลือก ${n} คน`, selClear: 'ล้าง',
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
@@ -82,7 +82,7 @@
       review: n => `Needs review (${n})`, reviewNone: '✅ Nothing to review', ack: 'OK', approveOt: 'Approve extra OT', keepCap: 'Keep cut at end time', travelAllow: 'Give travel allowance', travelDeny: 'No travel allowance',
       fixSched: 'Set the time in the Work schedule sheet', travel: 'Travel', trE: 'yes', trI: 'no', trP: 'to decide', trN: 'n/a', net: 'net h', hPend: 'hours pending',
       onlyAppr: 'Benz / Nene only', decideTitle: 'Record decision', closeRest: 'Also close the other items for the same day', reviewMore: n => `Show ${n} more days`, dayIn: 'In', dayOut: 'EOD', cap: 'cut at',
-      fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
+      fAll: 'All', fLate: 'Late', fFar: 'Far / GPS', fHours: 'Hours / EOD', fAbsent: 'Absent', fTravel: 'Travel', fOther: 'Other', fShort: 'Under 5 h', excuse: 'Excuse (not the DC\'s fault)', countShort: 'OK (counts as under target)', shortWhy: 'Reason', selAll: 'Select all', selN: n => `${n} selected`, selClear: 'Clear',
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
@@ -275,8 +275,9 @@
   /** Days count only when an EOD exists (days off / Sundays are skipped, not breaks). hrs = this EOD (null = not picked yet). */
   function kpi(op, hrs) {
     const by = {}, today = op.work_date || bkkDate(Date.parse(op.photo_time));
+    const ex = new Set((A.data && A.data.excused) || []);   // 0.7.9: days a lead excused are skipped in streaks like days off (still in the week total)
     merged().forEach(s => { if (s.mode === 'practice' || !s.eod || s.session_id === op.session_id) return; by[s.work_date] = (by[s.work_date] || 0) + (+s.eod.filmed_hours || 0); });
-    const before = by[today] || 0, total = before + (hrs || 0), past = Object.keys(by).filter(d => d < today).sort().reverse();
+    const before = by[today] || 0, total = before + (hrs || 0), past = Object.keys(by).filter(d => d < today && !ex.has(d)).sort().reverse();
     let shortRun = 0; for (const d of past) { if (by[d] < DAY_H) shortRun++; else break; }
     let okRun = 0; for (const d of past) { if (by[d] >= DAY_H) okRun++; else break; }
     const dt = new Date(today + 'T00:00:00Z'), mon = new Date(dt.getTime() - ((dt.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
@@ -771,10 +772,10 @@
   }
   // ---------------- review queue (Phase 2): compact rows, filter chips, select many → one action ----------------
   const QF = { late: ['late'], far: ['far_first', 'far', 'unverified_first', 'gps'], hours: ['over_end', 'early_leave', 'late_eod', 'missing_eod', 'no_end_time'], absent: ['absent'],
-    other: ['manual', 'clock_skew', 'offline_late', 'kit_shared', 'no_start_time'] };
+    other: ['manual', 'clock_skew', 'offline_late', 'kit_shared', 'no_start_time'], short: ['short_day'] };
   const QSHORT = { late: ['สาย', 'Late'], far_first: ['ไกลร้าน', 'Far'], far: ['ไกลร้าน 2', 'Far 2'], unverified_first: ['GPS ไม่ได้', 'No GPS'], gps: ['GPS', 'GPS'], over_end: ['เกินเวลาเลิก', 'Over end'],
     early_leave: ['เลิกก่อน', 'Left early'], late_eod: ['EOD ดึก', 'Late EOD'], missing_eod: ['ไม่มี EOD', 'No EOD'], no_end_time: ['ไม่มีเวลาเลิก', 'No end time'], no_start_time: ['ไม่มีเวลาเริ่ม', 'No start time'],
-    absent: ['ขาด', 'Absent'], manual: ['บันทึกแทน', 'Manual'], clock_skew: ['เวลาเครื่อง', 'Clock'], offline_late: ['ส่งช้า', 'Sent late'], kit_shared: ['กล้องซ้ำ', 'Shared kit'] };
+    absent: ['ขาด', 'Absent'], short_day: ['ไม่ถึง 5 ชม.', 'Under 5 h'], manual: ['บันทึกแทน', 'Manual'], clock_skew: ['เวลาเครื่อง', 'Clock'], offline_late: ['ส่งช้า', 'Sent late'], kit_shared: ['กล้องซ้ำ', 'Shared kit'] };
   const qShort = ty => (QSHORT[ty] || [ty, ty])[APP().S.lang === 'en' ? 1 : 0];
   const qKey = d => d.employee_id + '|' + d.date;
   const qTravelOpen = d => d.travel === 'Pending';   // only days that really wait for an approver; auto 'not eligible' (late, far) can still be overridden from the row
@@ -809,7 +810,8 @@
         else if (it.fix === 'extra_ot') btns = `${R.approver ? `<button class="btn att-sm primary" data-dec="${i}" data-item="${esc(it.key)}" data-d="approve" data-why="1">${esc(t('approveOt'))}</button>` : ''}<button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="keep_cap">${esc(t('keepCap'))}</button>`;
         else if (it.fix === 'eod') btns = `<button class="btn att-sm" data-closeq="${esc(it.session)}" data-who="${esc(d.name)}">${esc(t('closeFor'))}</button>`;
         else if (it.fix === 'schedule') btns = `<span class="small muted">${esc(t('fixSched'))}</span>`;
-        return `<div class="att-item"><span>⚠️ ${esc(it.th)}</span><span class="att-btns">${btns}</span></div>`;
+        else if (it.fix === 'short') btns = `<button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="excuse">✅ ${esc(t('excuse'))}</button><button class="btn att-sm" data-dec="${i}" data-item="${esc(it.key)}" data-d="count">📌 ${esc(t('countShort'))}</button>`;
+        return `<div class="att-item"><span>⚠️ ${esc(it.th)}${it.note ? `<br><span class="small">⏳ ${esc(t('shortWhy'))}: ${esc(it.note)}</span>` : ''}</span><span class="att-btns">${btns}</span></div>`;
       }).join('');
       const tr = d.status === 'worked' || d.status === 'absent' ? (R.approver
         ? `<div class="att-btns" style="margin-top:6px"><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="allow" data-why="1">✅ ${esc(t('travelAllow'))}</button><button class="btn att-sm" data-dec="${i}" data-item="travel" data-d="deny" data-why="1">✖ ${esc(t('travelDeny'))}</button></div>`
@@ -821,7 +823,7 @@
         <div class="qbody">${times ? `<div class="small muted">${times}${hrs ? ' · ' + hrs : ''}</div>` : ''}${d.travelReason ? `<div class="small">${esc(t('travel'))}: ${esc(d.travelReason)}</div>` : ''}${items}${tr}</div></div>`;
     };
     const cnt = f => days.filter(d => qIn(d, f)).length;
-    const chips = [['', t('fAll')], ['late', t('fLate')], ['far', t('fFar')], ['hours', t('fHours')], ['absent', t('fAbsent')], ['travel', t('fTravel')], ['other', t('fOther')]]
+    const chips = [['', t('fAll')], ['late', t('fLate')], ['far', t('fFar')], ['hours', t('fHours')], ['absent', t('fAbsent')], ['short', t('fShort')], ['travel', t('fTravel')], ['other', t('fOther')]]
       .map(([f, l]) => [f, l, f ? cnt(f) : days.length]).filter(x => !x[0] || x[2])
       .map(([f, l, n]) => `<button type="button" class="chip ${(A.qf || '') === f ? 'on' : ''}" data-qf="${f}">${esc(l)} ${n}</button>`).join('');
     const allOn = shown.length && shown.every(d => A.qsel.has(qKey(d)));

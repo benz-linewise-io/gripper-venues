@@ -156,4 +156,10 @@ t('Sunday OT: post today; board = Mon–Sat just finished (Sunday hours in today
   assert.ok(L.includes('🥇 นัท 10.0 ชม.'), L.join('|'));
 });
 
+t('vlForgetOtherGroups keeps only the staff / leads groups', () => {
+  env.props.VL_GROUPS = JSON.stringify({ [STAFF_G]: { name: names[STAFF_G] }, [LEADS_G]: { name: names[LEADS_G] }, [OTHER_G]: { name: 'Chua Grp x VL (G)' } });
+  const gone = JSON.parse(JSON.stringify(ctx.vlForgetOtherGroups()));
+  assert.deepStrictEqual(gone, ['Chua Grp x VL (G)']);
+  assert.deepStrictEqual(Object.keys(JSON.parse(env.props.VL_GROUPS)).sort(), [STAFF_G, LEADS_G].sort());
+});
 console.log('\n' + n + ' bot tests passed');

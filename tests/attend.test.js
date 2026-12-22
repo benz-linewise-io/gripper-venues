@@ -710,4 +710,31 @@ t('OT from filmed hours (17 Dec rule): minutes over 5 h + 5 min per full 25 min;
   assert.strictEqual(r.ot15, 1);
 });
 
+t('0.9.2 short day: review item with the DC reason, excuse/count one by one, excused dates for the phone', () => {
+  new ctx.Tbl('ATT', 'Settings').insert({ key: 'shortDayFrom', value: JSON.stringify('2026-12-15'), notes: '' }); ctx.attCfgFlush_();
+  const iso = (d, hm) => d + 'T' + hm + ':00.000+07:00';
+  const Ss = new ctx.Tbl('ATT', 'Sessions'), Es = new ctx.Tbl('ATT', 'EODs');
+  const mk = (d, hrs, issues) => { const id = uuid();
+    Ss.insert({ session_id: id, employee_id: 'VN-TH-092', work_date: d, mode: 'official', seq: 1, venue_uuid: 'ven-1', venue_id: 'BKK-20', venue_name: 'ร่วมแสงศิลป์ 1', photo_time: iso(d, '09:00'), venue_start: '09:00', flags: '', status: 'closed', created_at: iso(d, '09:00') });
+    Es.insert({ eod_id: uuid(), session_id: id, employee_id: 'VN-TH-092', work_date: d, mode: 'official', submit_time: iso(d, '17:00'), filmed_hours: hrs, issues: issues || '', flags: '' }); };
+  mk('2026-12-16', 3, 'แบตหมดเร็วกว่าปกติ ต้องหยุดถ่าย\n⏳ ไม่ถึง 5 ชม.: แบตหมด — แบตกล้องหมดตอนบ่าย ไม่มีที่ชาร์จ');
+  mk('2026-12-17', 6, 'ลูกค้าเยอะ ถ่ายได้ต่อเนื่องทั้งวัน');
+  ctx.tblReset_(true);
+  const q = call({ action: 'attReview', idToken: LEAD });
+  const day = d => q.days.find(x => x.employee_id === 'VN-TH-092' && x.date === d);
+  const it = day('2026-12-16').items.find(i => i.type === 'short_day');
+  assert.ok(it && it.fix === 'short' && /รวม 3 ชม/.test(it.th), JSON.stringify(it));
+  assert.strictEqual(it.note, 'แบตหมด — แบตกล้องหมดตอนบ่าย ไม่มีที่ชาร์จ');
+  assert.ok(!(day('2026-12-17') || { items: [] }).items.some(i => i.type === 'short_day'), '6 h day: no item');
+  const dec = (decision) => call({ action: 'attDecide', idToken: LEAD, submissionId: uuid(), employeeId: 'VN-TH-092', date: '2026-12-16', item: 'short_day', decision });
+  assert.strictEqual(dec('ack').code, 'bad_request', 'short day needs excuse or count');
+  assert.ok(dec('excuse').ok);
+  ctx.tblReset_(true);
+  const q2 = call({ action: 'attReview', idToken: LEAD });
+  assert.ok(!(q2.days.find(x => x.employee_id === 'VN-TH-092' && x.date === '2026-12-16') || { items: [] }).items.some(i => i.type === 'short_day'), 'closed after excuse');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.attExcused_('VN-TH-092'))), ['2026-12-16']);
+  assert.ok(dec('count').ok); ctx.tblReset_(true);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.attExcused_('VN-TH-092'))), [], 'counted → not excused');
+});
+
 console.log('\n' + n + ' attendance tests passed');

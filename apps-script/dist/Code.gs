@@ -506,7 +506,7 @@ function auditFlush_() {
 // Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
 // Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
 var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
-var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings'];
+var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings', 'Decisions'];
 Tbl.prototype._dirty = function () {
   if (this.which === 'ATT' && ATT_VER_TABS.indexOf(this.name) >= 0) { attBump_(); return; }   // 0.9.1: per-DC bootstrap cache
   if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;
@@ -653,7 +653,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.1';
+var APP_VERSION = '0.9.2';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2060,6 +2060,7 @@ var ATT_DEFAULTS = {
   supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'],   // cameras a supervisor (SUP row) reports in EOD
   supOrg: 'Samut Sakhon', dcOrg: 'BKK',   // 'org' column of Camera hours
   projectStart: '2026-12-17',            // official counting starts (Official start)
+  dayTargetH: 5, shortDayFrom: '2026-12-23',   // 0.9.2: days under target from this date go to the review list
   practiceDates: ['2026-12-16'],         // orientation: every record that day is practice
   practiceForce: false,                  // manual switch (Benz): everything is practice while true
   practiceVenues: [{ id: 'PRAC-TDP', name: 'True Digital Park (ฝึกใช้งาน)', lat: 13.6856, lng: 100.6106, start: '09:00', radiusM: 400 }],
@@ -2286,7 +2287,14 @@ function mySessions_(empId, days) {
     .map(function (s) { return sessOut_(s, eods[s.session_id]); });
 }
 
-/** { enabled, dc, lead, cfg, venues, sessions, practiceToday } */
+/** 0.9.2: dates a lead excused as a short day (not the DC's fault) → skipped in the phone's streak count. */
+function attExcused_(empId) {
+  var last = {};
+  attTbl_('Decisions').all().filter(function (x) { return x.employee_id === empId && x.item === 'short_day'; })
+    .sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (x) { last[wd_(x.work_date)] = x.decision; });
+  return Object.keys(last).filter(function (k) { return last[k] === 'excuse'; }).sort();
+}
+/** { enabled, dc, lead, cfg, venues, sessions, excused, practiceToday } */
 function attBootstrap_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!attOn_()) return { enabled: false };
@@ -2296,13 +2304,13 @@ function attBootstrap_(b) {
   if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
   if (!mine) {
     var d = myDc_(me);
-    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [] };
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [] };
     var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
   }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: mine.dc, sessions: mine.sessions
+    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || []
   };
 }
 
@@ -2909,7 +2917,8 @@ var ATTC_ITEMS = {
   gps: { th: 'GPS ไม่มี / ไม่แม่น', blocks: '', fix: 'ack' },
   clock_skew: { th: 'เวลาเครื่องไม่ตรง', blocks: '', fix: 'ack' },
   offline_late: { th: 'ส่งช้าเกิน 15 นาที (ออฟไลน์)', blocks: '', fix: 'ack' },
-  kit_shared: { th: 'กล้องชุดเดียวกันใช้ 2 คน', blocks: '', fix: 'ack' }
+  kit_shared: { th: 'กล้องชุดเดียวกันใช้ 2 คน', blocks: '', fix: 'ack' },
+  short_day: { th: 'ถ่ายไม่ถึง 5 ชม.', blocks: '', fix: 'short' }   // 0.9.2: lead excuses (not the DC's fault) or counts it, one by one
 };
 
 /** Pure calculation (tested in Node). */
@@ -3039,6 +3048,17 @@ var ATTC = {
   },
   /** Apply approver decisions on travel; mark which items are still open. */
   finish: function (cfg, out, dec, inp) {
+    // 0.9.2 short day: all EODs in, day finished, total filmed < target → one review item with the DC's reason (supervisors excluded)
+    var S2 = inp.sessions || [], tgt = Number(cfg.dayTargetH) || 5;
+    if (out.status === 'worked' && inp.closed && !inp.noTarget && inp.date >= (cfg.shortDayFrom || '2026-12-23') && S2.length && S2.every(function (s) { return s.eod; })) {
+      var fh = S2.reduce(function (a, s) { return a + (Number(s.eod.hrs) || 0); }, 0);
+      if (fh < tgt) {
+        var why = S2.map(function (s) { var m = String(s.eod.issues || '').match(/⏳[^:]*:\s*([\s\S]*)$/); return m ? m[1].trim() : ''; }).filter(Boolean).join(' / ')
+          || S2.map(function (s) { return String(s.eod.issues || '').trim(); }).filter(Boolean).join(' / ');
+        out.items.push({ key: 'short_day', type: 'short_day', th: 'ถ่ายไม่ถึง ' + tgt + ' ชม. (รวม ' + ATTC.r2(fh) + ' ชม.)', blocks: '', fix: 'short', session: '',
+          acked: !!(dec.acks || {})['short_day'], note: why.slice(0, 400) });
+      }
+    }
     if (dec.allow && out.status !== 'leave' && out.status !== 'off') { out.travel = 'Eligible'; out.travelReason = 'อนุมัติ: ' + dec.allow.reason; }
     else if (dec.deny && out.status !== 'leave' && out.status !== 'off') { out.travel = 'Ineligible'; out.travelReason = 'ไม่อนุมัติ: ' + dec.deny.reason; }
     var decidedTravel = !!(dec.allow || dec.deny);
@@ -3097,7 +3117,7 @@ function attCalcAll_(opt) {
       id: s.session_id, venue: s.venue_name, start: ATT.normTime(s.venue_start) || sc.start,
       end: ATT.normTime(s.venue_end) || sc.end, otEnd: ATT.normTime(s.venue_ot_end) || sc.ot,
       checkinMs: ATT.parseTime(s.photo_time), flags: String(s.flags || '').split(',').filter(Boolean), manual: !!s.entered_by,
-      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e) } : null
+      eod: e ? { ms: ATT.parseTime(e.submit_time), flags: String(e.flags || '').split(',').filter(Boolean), hrs: attEodHrs_(e), issues: e.issues || '' } : null
     });
   });
   var leave = {}; attTbl_('Leave').all().forEach(function (l) { if (l.employee_id && l.date) leave[l.employee_id + '|' + wd_(l.date)] = l.type || 'leave'; });
@@ -3116,7 +3136,7 @@ function attCalcAll_(opt) {
       var k = d.employee_id + '|' + date, sess = byDay[k] || [];
       var type = ATTC.dayType(cfg, date), closed = date < today || closedToday;
       if (!sess.length && (!expected || (date === today && !closed))) continue;
-      var r = ATTC.day(cfg, { date: date, type: type, leave: !!leave[k], closed: closed, sessions: sess, decisions: decs[k] });
+      var r = ATTC.day(cfg, { date: date, type: type, leave: !!leave[k], closed: closed, sessions: sess, decisions: decs[k], noTarget: attIsSup_(d) });
       rows.push({ dc: d, date: date, type: type, r: r, log: decs[k] ? decs[k].log : [] });
     }
   });
@@ -3175,7 +3195,7 @@ function attWriteCalc_(tab, rows) {
 
 // ---------------- API ----------------
 function attPublicItem_(x, it) {
-  return { key: it.key, type: it.type, th: it.th, blocks: it.blocks, fix: it.fix, session: it.session, open: it.open };
+  return { key: it.key, type: it.type, th: it.th, blocks: it.blocks, fix: it.fix, session: it.session, open: it.open, note: it.note || '' };
 }
 /** Lead review queue. -> { approver, days: [{ employee_id, name, date, type, status, travel, travelReason, hours..., items[] }], totals } */
 function attReview_(b) {
@@ -3221,7 +3241,7 @@ function attDecide_(b) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AppError('bad_request', 'date');
   var type = item.split(':')[0];
   if (item !== 'travel' && !ATTC_ITEMS[type]) throw new AppError('bad_request', 'item');
-  var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+  var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : type === 'short_day' ? ['excuse', 'count', 'reopen'] : ['ack', 'reopen'];
   if (ok.indexOf(dec) < 0) throw new AppError('bad_request', 'decision');
   var needApprover = item === 'travel' || (type === 'over_end' && dec === 'approve');
   if (needApprover && !isApprover_(me)) throw new AppError('forbidden', 'เฉพาะ Benz / Nene อนุมัติได้');
@@ -3257,7 +3277,7 @@ function attDecideMany_(b) {
   list.forEach(function (x) {
     var emp = CORE.clean(x.employeeId, 30), date = String(x.date || '').slice(0, 10), item = CORE.clean(x.item, 80), dec = CORE.clean(x.decision, 20), type = item.split(':')[0];
     var res = { employeeId: emp, date: date, item: item, ok: false };
-    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : ['ack', 'reopen'];
+    var ok = item === 'travel' ? ['allow', 'deny', 'clear'] : type === 'over_end' ? ['approve', 'keep_cap', 'reopen'] : type === 'short_day' ? ['excuse', 'count', 'reopen'] : ['ack', 'reopen'];
     var needWhy = (item === 'travel' && dec !== 'clear') || (type === 'over_end' && dec === 'approve');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (item !== 'travel' && !ATTC_ITEMS[type]) || ok.indexOf(dec) < 0) res.message = 'bad request';
     else if (!dcs[emp]) res.message = 'DC not found';
@@ -3503,6 +3523,14 @@ function vlRetryKey_(date, kind) {
 function vlPreview() { var m = vlBuild_(); Logger.log(JSON.stringify({ groups: VL.groups(), remind: m.remind, staff: m.staff, leads: m.leads }, null, 1)); return m; }
 /** Send a one-line test to the leads group only. */
 function vlTestLeads() { return notifyRole_(/grape_lead/, '🧪 ทดสอบระบบแจ้งเตือน Grape · ทุกคืน 21:00 จะส่งรายชื่อที่ต้องตรวจมาทางแชทนี้ค่ะ'); }
+/** Run once from the editor (0.9.2): forget groups the bot is not used in (e.g. the stray "Chua Grp x VL (G)"). Keeps the staff / leads groups. */
+function vlForgetOtherGroups() {
+  var cfg = attCfg_(), keep = [cfg.vlStaffGroup, cfg.vlLeadsGroup].filter(Boolean).map(String), G = VL.groups(), out = {}, gone = [];
+  Object.keys(G).forEach(function (id) { var nm = String(G[id] && G[id].name || ''); if (keep.some(function (k) { return nm.indexOf(k) >= 0; })) out[id] = G[id]; else gone.push(nm); });
+  VL.props().setProperty('VL_GROUPS', JSON.stringify(out));
+  Logger.log('kept ' + Object.keys(out).length + ', removed: ' + gone.join(', '));
+  return gone;
+}
 /**
  * Transport.gs — Grape flat transport (0.9.0, Benz 21 Dec 2026).
  *
