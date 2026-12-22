@@ -26,6 +26,7 @@ class Sheet {
   }
   insertRowAfter(r) { this.cells.splice(r, 0, []); }
   deleteRows(r, n) { this.cells.splice(r - 1, n); }
+  insertRowsAfter(r, n) { this.inserted = (this.inserted || 0) + n; }
   setName(n) { this.name = n; return this; }
   copyTo(book) { const s = new Sheet(this.name + ' copy'); s.cells = JSON.parse(JSON.stringify(this.cells)); book.sheets.push(s); return s; }
   setFrozenRows(n) { this.frozen = n; }
