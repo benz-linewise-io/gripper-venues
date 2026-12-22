@@ -17,7 +17,7 @@
       kit: 'ชุดอุปกรณ์', confirmIn: '✅ ยืนยันเข้างาน', retake: 'ถ่ายใหม่', cancel: 'ยกเลิก', far: m => `⚠️ อยู่ห่างสถานที่ ${m} ม. (เกิน 200 ม.) · บันทึกได้ แต่จะถูกตรวจสอบ`,
       working: 'กำลังทำงานที่', since: 'ตั้งแต่', eodBtn: '🏁 เลิกงาน / ส่ง EOD', fixBtn: 'เช็คอินผิดที่? แก้ไข', fixTitle: 'แก้ไขเช็คอิน', fixHint: 'เลือกสถานที่ที่ถูกต้องแล้วถ่ายรูปใหม่ เวลาเข้างานยังเป็นเวลาเดิม',
       eodTitle: 'ส่ง EOD', hours: 'เวลาที่ถ่ายได้', hUnit: 'ชม.', mUnit: 'นาที', hPick: 'เลือกชั่วโมง', total: (h, m) => `รวม ${h} ชม. ${m} นาที`, sending: 'กำลังส่ง…', sentClose: 'ส่งแล้ว · กำลังปิดแอป…', postedSaving: 'โพสต์แล้ว ✓ กำลังบันทึกเข้าระบบ…', sentOk: 'ส่งแล้ว', pendingSaved: 'บันทึกในเครื่องแล้ว · ยังไม่มีสัญญาณ ระบบจะส่งให้เองเมื่อมีสัญญาณ กรุณาเปิดแอปค้างไว้', msgIn: 'เข้างาน', msgOut: 'เลิกงาน', msgFilmed: 'ถ่ายได้', msgSd: 'SD', msgKit: 'อุปกรณ์', msgPractice: 'ฝึกใช้งาน', msgFar: m => `ห่างสถานที่ ${m} ม.`, msgNote: 'หมายเหตุ', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
-      kitCond: 'สภาพอุปกรณ์', kitOk: 'ปกติ', kitBad: 'เสียหาย / มีปัญหา', kitNote: 'อธิบายปัญหาอุปกรณ์', issues: 'ปัญหาอื่น ๆ (ถ้ามี)', sendEod: '✅ ส่ง EOD', req: 'กรุณากรอก',
+      kitCond: 'สภาพอุปกรณ์', kitOk: 'ปกติ', kitBad: 'เสียหาย / มีปัญหา', kitNote: 'อธิบายปัญหาอุปกรณ์', issues: 'วันนี้เจอปัญหาหรืออุปสรรคอะไรระหว่างถ่ายทำบ้าง? *', min20: 'กรุณากรอกอย่างน้อย 20 ตัวอักษร', min20Ph: 'อย่างน้อย 20 ตัวอักษร', noIss: 'วันนี้ไม่มีปัญหา', nextQ: 'วันนี้ยังมีที่ให้ถ่ายต่ออีกไหม?', nextYes: 'มีที่ถ่ายต่อ', nextNo: 'ไม่มีแล้ว', pickOne: 'กรุณาเลือก', whyChips: 'สาเหตุที่ถ่ายได้ไม่ถึงเป้า (เลือกได้หลายข้อ)', whyChipErr: 'กรุณาเลือกสาเหตุอย่างน้อย 1 ข้อ', whyTxt: 'อธิบายเพิ่มเติมว่าทำไมวันนี้ถึงถ่ายได้ไม่ถึง 5 ชม. *', streakWarn: n => `⚠️ ถ่ายได้ไม่ถึงเป้า 5 ชม. ติดต่อกัน ${n} วันแล้ว`, streakBody: 'เป้าหมายการถ่ายคือ 5 ชม./วัน รบกวนระบุสาเหตุให้ชัดเจน เพื่อให้ทีมช่วยแก้ไขปัญหาได้ตรงจุด', weekNow: (w, g) => `📊 ยอดถ่ายสัปดาห์นี้: ${w} / ${g} ชม.`, chips: ['สถานที่ปิด / ไม่มีงานให้ถ่าย', 'สถานที่ไม่อนุญาตให้ถ่าย', 'อุปกรณ์มีปัญหา', 'แบตหมด', 'ใช้เวลาเดินทาง', 'รอเริ่มงาน / รองานจากสถานที่', 'อื่น ๆ'], sendEod: '✅ ส่ง EOD', req: 'กรุณากรอก',
       hoursBad: 'กรุณาเลือกชั่วโมงและนาที', stSaved: 'บันทึกในเครื่องแล้ว', stSending: 'กำลังส่ง…', stSent: 'ส่งแล้ว', stFailed: 'ส่งไม่สำเร็จ', stPending: 'รอส่ง (ไม่มีสัญญาณ)',
       pendingNote: n => `มี ${n} รายการรอส่ง · ระบบจะส่งเองเมื่อมีสัญญาณและเปิดแอปอยู่`, retry: 'ส่งอีกครั้ง', discard: 'ลบรายการนี้', discardQ: 'ลบรายการที่ยังส่งไม่สำเร็จนี้ใช่ไหม? (ข้อมูลนี้จะหายไป)',
       history: 'ประวัติของฉัน', practiceHist: 'ฝึกใช้งาน (ไม่นับ)', noHist: 'ยังไม่มีประวัติ', inAt: 'เข้า', outAt: 'ออก', hrs: 'ชม.', noEod: 'ยังไม่ส่ง EOD', byLead: 'หัวหน้าบันทึกแทน',
@@ -58,7 +58,7 @@
       kit: 'Kit', confirmIn: '✅ Confirm check-in', retake: 'Retake', cancel: 'Cancel', far: m => `⚠️ ${m} m from the venue (over 200 m) · saved, but will be reviewed`,
       working: 'Working at', since: 'since', eodBtn: '🏁 Finish / send EOD', fixBtn: 'Wrong venue? Fix it', fixTitle: 'Fix check-in', fixHint: 'Pick the right venue and take a new photo. Your start time stays the same.',
       eodTitle: 'Send EOD', hours: 'Time filmed', hUnit: 'h', mUnit: 'min', hPick: 'Pick hours', total: (h, m) => `Total ${h} h ${m} min`, sending: 'Sending…', sentClose: 'Sent · closing…', postedSaving: 'Posted ✓ saving…', sentOk: 'Sent', pendingSaved: 'Saved on the phone · no signal yet. It will send by itself when there is signal. Keep the app open.', msgIn: 'Check in', msgOut: 'Check out', msgFilmed: 'Filmed', msgSd: 'SD', msgKit: 'Kit', msgPractice: 'practice', msgFar: m => `${m} m from venue`, msgNote: 'Note', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
-      kitCond: 'Kit condition', kitOk: 'OK', kitBad: 'Damaged / problem', kitNote: 'Describe the kit problem', issues: 'Other issues (optional)', sendEod: '✅ Send EOD', req: 'Required',
+      kitCond: 'Kit condition', kitOk: 'OK', kitBad: 'Damaged / problem', kitNote: 'Describe the kit problem', issues: 'What problems or obstacles did you hit while filming today? *', min20: 'Please write at least 20 characters', min20Ph: 'At least 20 characters', noIss: 'No problems today', nextQ: 'Do you have another place to film today?', nextYes: 'Yes, another place', nextNo: 'No, done', pickOne: 'Please choose', whyChips: 'Why below target (pick any)', whyChipErr: 'Pick at least 1 reason', whyTxt: 'Explain why you filmed under 5 h today *', streakWarn: n => `⚠️ Under the 5 h target ${n} days in a row`, streakBody: 'Target is 5 h/day. Please give a clear reason so the team can fix the right problem.', weekNow: (w, g) => `📊 This week: ${w} / ${g} h`, chips: ['Venue closed / no work', 'Venue did not allow filming', 'Equipment problem', 'Battery ran out', 'Travel time', 'Waiting to start / for venue work', 'Other'], sendEod: '✅ Send EOD', req: 'Required',
       hoursBad: 'Pick hours and minutes', stSaved: 'Saved on phone', stSending: 'Sending…', stSent: 'Sent', stFailed: 'Not sent', stPending: 'Waiting to send (no signal)',
       pendingNote: n => `${n} waiting to send · sends automatically when there is signal and the app is open`, retry: 'Send again', discard: 'Delete this', discardQ: 'Delete this unsent entry? (It will be lost)',
       history: 'My history', practiceHist: 'Practice (does not count)', noHist: 'Nothing yet', inAt: 'In', outAt: 'Out', hrs: 'h', noEod: 'EOD not sent', byLead: 'entered by lead',
@@ -192,7 +192,10 @@
       `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`]);
     const tasks = (body.tasks || []).concat(body.tasksOther ? [body.tasksOther] : []);
     if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x));
-    if (body.issues) L.push(`📝 หมายเหตุ: ${body.issues}`);
+    if (body.kpi) L.push(`📊 ยอดถ่ายสัปดาห์นี้: ${body.kpi.week} / ${WEEK_H} ชม.`);
+    if (body.issueDesc != null ? body.issueDesc : body.issues) L.push(`📝 ปัญหาที่พบ: ${body.issueDesc != null ? body.issueDesc : body.issues}`);
+    if (body.shortWhy) L.push(`⏳ สาเหตุที่ถ่ายไม่ถึง 5 ชม.: ${body.shortWhy}`);
+    if (body.kpi && body.kpi.fire) L.push(`🔥 ถ่ายถึงเป้า 5 ชม. ติดต่อกัน ${body.kpi.fire} วันแล้ว!`);
     if (op.mode === 'practice') L.push('🧪 ฝึกใช้งาน (ไม่นับ)');
     const warn = [];
     if (op.kit !== 'NONE' && (flags.includes('filmed_over_span') || (!e && body.filmedHours * 3600000 > onSite + leeway))) warn.push(`ชั่วโมงถ่าย (${thHM(body.filmedHours)}) มากกว่าเวลาที่อยู่หน้างาน (${thSpan(onSite)})`);
@@ -265,6 +268,22 @@
     return list.filter(s => s.status !== 'replaced');
   }
   const openSession = () => merged().find(s => s.status === 'open');
+
+  // ---------------- 0.7.8 daily target (5 h) · streaks · week total — from the phone's own history, no server change ----------------
+  const DAY_H = 5, WEEK_H = 30, r1 = v => String(Math.round(v * 10) / 10);
+  const dShort = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString(APP().S.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  /** Days count only when an EOD exists (days off / Sundays are skipped, not breaks). hrs = this EOD (null = not picked yet). */
+  function kpi(op, hrs) {
+    const by = {}, today = op.work_date || bkkDate(Date.parse(op.photo_time));
+    merged().forEach(s => { if (s.mode === 'practice' || !s.eod || s.session_id === op.session_id) return; by[s.work_date] = (by[s.work_date] || 0) + (+s.eod.filmed_hours || 0); });
+    const before = by[today] || 0, total = before + (hrs || 0), past = Object.keys(by).filter(d => d < today).sort().reverse();
+    let shortRun = 0; for (const d of past) { if (by[d] < DAY_H) shortRun++; else break; }
+    let okRun = 0; for (const d of past) { if (by[d] >= DAY_H) okRun++; else break; }
+    const dt = new Date(today + 'T00:00:00Z'), mon = new Date(dt.getTime() - ((dt.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+    const week = Object.keys(by).filter(d => d >= mon && d <= today).reduce((a, d) => a + by[d], 0) + (hrs || 0);
+    const run = okRun + 1, fire = hrs != null && before < DAY_H && total >= DAY_H && (run === 3 || (run >= 5 && run % 5 === 0)) ? run : 0;
+    return { before, total, week, fire, shortRun, shortDays: past.slice(0, shortRun).reverse().slice(-5).map(d => [d, by[d]]) };
+  }
 
   // ---------------- GPS ----------------
   function startGps() {
@@ -560,15 +579,42 @@
     const E = { tasks: [], cond: 'ok', sd: 0 }, nk = op.kit === 'NONE', nc = nk && isInt() && !isSup();   // no camera: no hours / SD / kit questions; supervisor reports team cameras, internal staff nothing
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
+      <div id="eWeek" class="small muted hide" style="margin-top:4px"></div>
+      <div id="eShort" class="hide"><div class="badbox hide" id="eStreak"></div>
+        <label class="f">${esc(t('nextQ'))}</label><div class="seg" id="eNext"><button type="button" data-n="yes">${esc(t('nextYes'))}</button><button type="button" data-n="no">${esc(t('nextNo'))}</button></div><div class="errtxt hide" id="eNextErr">${esc(t('pickOne'))}</div>
+        <div id="eWhy" class="hide"><label class="f">${esc(t('whyChips'))}</label><div class="row" id="eChips" style="flex-wrap:wrap;gap:6px">${T.th.chips.map((c, i) => `<button type="button" class="pill" data-ch="${esc(c)}">${esc(t('chips')[i])}</button>`).join('')}</div><div class="errtxt hide" id="eChipErr">${esc(t('whyChipErr'))}</div>
+          <label class="f">${esc(t('whyTxt'))}</label><textarea class="in" id="eWhyTxt" maxlength="400" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eWhyErr">${esc(t('min20'))}</div></div></div>
       ${nk && !nc ? camBlock() : ''}
       ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
       <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
-      <label class="f">${esc(t('issues'))}</label><textarea class="in" id="eIssues" maxlength="800"></textarea>
+      <label class="f">${esc(t('issues'))}</label><button type="button" class="pill hide" id="eNoIss" style="margin-bottom:6px">${esc(t('noIss'))}</button><textarea class="in" id="eIssues" maxlength="500" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eIssErr">${esc(t('min20'))}</div>
       <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`, { tapOut: false });
     hmBind('eH'); if (nk && !nc) camBind();
+    const kOn = !nk && !isInt() && op.mode !== 'practice';   // target / streak / week: DCs with their own camera only
+    const kNow = () => kpi(op, nk ? null : hmRead('eH', true));
+    const refresh = () => {
+      const h = nk ? null : hmRead('eH', true), k = kNow(), short = kOn && h != null && k.total < DAY_H;
+      $('eWeek').classList.toggle('hide', !kOn || h == null); if (kOn && h != null) $('eWeek').textContent = t('weekNow', r1(k.week), WEEK_H);
+      $('eShort').classList.toggle('hide', !short);
+      $('eWhy').classList.toggle('hide', !short || E.next !== 'no');
+      const st = short && E.next !== 'yes' && k.shortRun >= 1;
+      $('eStreak').classList.toggle('hide', !st);
+      if (st) $('eStreak').innerHTML = `<b>${esc(t('streakWarn', k.shortRun + 1))}</b><br>${esc(k.shortDays.concat([[op.work_date || bkkDate(Date.now()), k.total]]).map(([d, v]) => dShort(d) + ' ' + v.toFixed(1)).join(' · '))} ${esc(t('hrs'))}<br>${esc(t('streakBody'))}`;
+      const canNo = !kOn || (h != null && k.total >= DAY_H);
+      $('eNoIss').classList.toggle('hide', !canNo);
+      if (!canNo && E.noIss) { E.noIss = false; $('eNoIss').classList.remove('on'); $('eIssues').disabled = false; $('eIssues').value = ''; }
+    };
+    E.chips = [];
+    if (!nk) { $('eHH').addEventListener('change', refresh); $('eHM').addEventListener('change', refresh); }
+    document.querySelectorAll('#eNext button').forEach(b => b.onclick = () => { E.next = b.dataset.n; document.querySelectorAll('#eNext button').forEach(x => x.classList.toggle('on', x === b)); $('eNext').classList.remove('err'); $('eNextErr').classList.add('hide'); refresh(); });
+    document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { const c = b.dataset.ch, i = E.chips.indexOf(c); if (i >= 0) E.chips.splice(i, 1); else E.chips.push(c); b.classList.toggle('on', i < 0); $('eChipErr').classList.add('hide'); });
+    $('eNoIss').onclick = () => { E.noIss = !E.noIss; $('eNoIss').classList.toggle('on', E.noIss); $('eIssues').disabled = E.noIss; $('eIssues').value = E.noIss ? T.th.noIss : ''; $('eIssues').classList.remove('err'); $('eIssErr').classList.add('hide'); };
+    $('eIssues').oninput = () => { $('eIssues').classList.remove('err'); $('eIssErr').classList.add('hide'); };
+    $('eWhyTxt').oninput = () => { $('eWhyTxt').classList.remove('err'); $('eWhyErr').classList.add('hide'); };
+    refresh();
     $('eNote').oninput = () => { $('eNote').classList.remove('err'); $('eNoteErr').classList.add('hide'); };
     document.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { const cur = parseInt($('eSd').value, 10) || 0; $('eSd').value = Math.max(0, Math.min(30, cur + +b.dataset.sd)); });
     document.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { const n = b.dataset.tk, i = E.tasks.indexOf(n); if (i >= 0) E.tasks.splice(i, 1); else E.tasks.push(n); b.classList.toggle('on', i < 0); });
@@ -580,10 +626,18 @@
       const note = $('eNote').value.trim(), badN = E.cond === 'damaged' && !note;
       $('eNote').classList.toggle('err', badN); $('eNoteErr').classList.toggle('hide', !badN);
       const cams = nk && !nc ? camRead() : null;
-      if (badH || badN || (nk && !nc && !cams)) return;
+      const desc = E.noIss ? T.th.noIss : $('eIssues').value.trim(), badI = !E.noIss && desc.length < 20;
+      $('eIssues').classList.toggle('err', badI); $('eIssErr').classList.toggle('hide', !badI);
+      const k = kNow(), short = kOn && !badH && k.total < DAY_H, why = $('eWhyTxt').value.trim();
+      const badNext = short && !E.next, badCh = short && E.next === 'no' && !E.chips.length, badW = short && E.next === 'no' && why.length < 20;
+      $('eNext').classList.toggle('err', badNext); $('eNextErr').classList.toggle('hide', !badNext);
+      $('eChipErr').classList.toggle('hide', !badCh); $('eWhyTxt').classList.toggle('err', badW); $('eWhyErr').classList.toggle('hide', !badW);
+      if (badH || badN || (nk && !nc && !cams) || badI || badNext || badCh || badW) { const f = document.querySelector('#attSheet .err, #attSheet .errtxt:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      const shortWhy = short && E.next === 'no' ? E.chips.join(' · ') + ' — ' + why : '';
       const g = gpsNow();
       const body = { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
-        filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: $('eIssues').value.trim() };
+        filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: desc + (shortWhy ? '\n⏳ ไม่ถึง 5 ชม.: ' + shortWhy : ''),
+        issueDesc: desc, shortWhy, kpi: kOn ? { week: r1(k.week), fire: k.fire } : null };
       if (cams) Object.assign(body, { cameras: cams, filmedHours: Math.round(cams.reduce((a, c) => a + c.filmedHours, 0) * 100) / 100, sdCards: cams.reduce((a, c) => a + c.sdCards, 0),
         kitCondition: cams.some(c => c.kitCondition === 'damaged') ? 'damaged' : 'ok', kitNote: cams.filter(c => c.kitCondition === 'damaged').map(c => c.kit + ': ' + c.kitNote).join(' · ') });
       $('eX').disabled = true;
