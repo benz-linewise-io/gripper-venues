@@ -89,10 +89,15 @@ with sync_playwright() as p:
         check('6 ชม. 30 นาที' in pg.inner_text('#eHT'), f'{tag}: total shown as hours + minutes')
         pg.click('[data-c=damaged]'); pg.click('#eGo'); pg.wait_for_timeout(150)
         check(pg.locator('#eNote.err').count() == 1, f'{tag}: damaged kit needs a note')
-        pg.fill('#eNote', 'สายกล้องหลวม'); shot(pg, f'{tag}_05_eod'); overflow(pg, f'{tag} EOD sheet')
+        pg.fill('#eNote', 'สายกล้องหลวม'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        check(pg.locator('#eIssues.err').count() == 1 and pg.is_visible('#eIssErr'), f'{tag}: problems box required')
+        pg.fill('#eIssues', 'สั้นไป'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        check(pg.locator('#eIssues.err').count() == 1, f'{tag}: problems box needs 20+ characters')
+        check(not pg.is_visible('#eShort'), f'{tag}: practice day: no short-day questions')
+        pg.fill('#eIssues', 'ลูกค้าเยอะ ถ่ายได้ต่อเนื่องเกือบทั้งวัน'); shot(pg, f'{tag}_05_eod'); overflow(pg, f'{tag} EOD sheet')
         pg.click('#eGo'); pg.wait_for_selector('#attDone', timeout=8000); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
         posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
-        check(len(posted) >= 2 and 'เลิกงาน' in posted[-1] and '6 ชม. 30 นาที' in posted[-1] and 'สายกล้องหลวม' in posted[-1], f'{tag}: EOD posted to the group')
+        check(len(posted) >= 2 and 'เลิกงาน' in posted[-1] and '6 ชม. 30 นาที' in posted[-1] and 'สายกล้องหลวม' in posted[-1] and '📝 ปัญหาที่พบ: ลูกค้าเยอะ' in posted[-1], f'{tag}: EOD posted to the group')
         last = posted[-1] if posted else ''
         check('ธ.ค.' in last or '256' in last, f'{tag}: EOD message has the date')
         check('GRA-TH' in last and 'Ref:' in last, f'{tag}: EOD message has DC ID and Ref')
@@ -127,10 +132,51 @@ with sync_playwright() as p:
         return pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
     m1 = checkin('mv1')
     check('เข้างานสาย' in m1 and 'ร้านที่' not in m1, f'2nd venue: 1st venue still judged late ({m1.splitlines()[3] if len(m1.splitlines()) > 3 else m1!r})')
-    pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '3'); pg.click('#eGo')
-    pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '3'); pg.wait_for_timeout(100)
+    check(pg.is_visible('#eShort') and not pg.is_visible('#eWhy') and not pg.is_visible('#eNoIss'), 'short day: asks "another place?", no "no problems" button')
+    check('ยอดถ่ายสัปดาห์นี้' in pg.inner_text('#eWeek') and '/ 30' in pg.inner_text('#eWeek'), 'short day: week progress shown in the form')
+    pg.fill('#eIssues', 'รอลูกค้าเปิดร้าน ช่วงเช้าคนน้อยมาก'); pg.click('#eGo'); pg.wait_for_timeout(150)
+    check(pg.is_visible('#eNextErr'), 'short day: must answer "another place?"')
+    pg.click('#eNext [data-n=yes]'); pg.wait_for_timeout(100)
+    check(not pg.is_visible('#eWhy') and not pg.is_visible('#eStreak'), 'short day + another place: no reason needed')
+    pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    p1 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+    check('📊 ยอดถ่ายสัปดาห์นี้: 3 / 30 ชม.' in p1 and '⏳' not in p1 and '🔥' not in p1, 'short day + another place: post has week total, no reason line')
     m2 = checkin('mv3')
     check('ร้านที่ 2 ของวัน' in m2 and 'เข้างานสาย' not in m2 and 'เริ่มงาน' not in m2, f'2nd venue: no late, shows ร้านที่ 2 ({[l for l in m2.splitlines() if "🕘" in l]})')
+    pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '1'); pg.wait_for_timeout(100)
+    check(pg.is_visible('#eShort'), '2nd venue: day total 4 h still short')
+    pg.click('#eNext [data-n=no]'); pg.fill('#eIssues', 'ร้านที่สองปิดเร็ว ถ่ายได้แค่ชั่วโมงเดียว'); pg.click('#eGo'); pg.wait_for_timeout(150)
+    check(pg.is_visible('#eChipErr') and pg.locator('#eWhyTxt.err').count() == 1, 'short day + done: reason chip and text required')
+    pg.click('[data-ch="สถานที่ปิด / ไม่มีงานให้ถ่าย"]'); pg.fill('#eWhyTxt', 'ร้านปิดก่อนเวลา เจ้าของร้านมีธุระด่วน'); shot(pg, 'short_01_eod')
+    pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    p2 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+    check('⏳ สาเหตุที่ถ่ายไม่ถึง 5 ชม.: สถานที่ปิด / ไม่มีงานให้ถ่าย — ร้านปิดก่อนเวลา' in p2 and 'ยอดถ่ายสัปดาห์นี้: 4 / 30' in p2, 'short day + done: reason and week total in the post: ' + p2[-200:])
+    c.close()
+
+    # ---- streaks from past days (seeded history; days off skipped) ----
+    seed = """(() => { if (sessionStorage.getItem('mock_attSess')) return; const d0 = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+      const day = n => new Date(Date.parse(d0 + 'T00:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+      const mk = (n, h) => ({ session_id: 'past' + n, employee_id: 'VN-TH-91', work_date: day(n), mode: 'official', seq: 1, venue_uuid: 'mv1', venue_name: 'x', photo_time: day(n) + 'T02:00:00Z', kit: 'GR14', flags: [], status: 'closed', eod: { submit_time: day(n) + 'T10:00:00Z', filmed_hours: h, sd_cards: 1, kit_condition: 'ok', flags: [] } });
+      sessionStorage.setItem('mock_attSess', JSON.stringify(HIST.map(([n, h]) => mk(n, h)))); })()"""
+    for name, hist, hrs in [('streakBad', '[[1, 3], [3, 4], [4, 6]]', '2'), ('streakGood', '[[1, 6], [2, 5.5], [4, 2]]', '6')]:
+        c = ctx(b, 375, 667); c.add_init_script(seed.replace('HIST', hist))
+        pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1&practice=0')
+        pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700); checkin('mv1')
+        pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', hrs); pg.wait_for_timeout(100)
+        if name == 'streakBad':
+            check(pg.is_visible('#eStreak') and 'ติดต่อกัน 3 วันแล้ว' in pg.inner_text('#eStreak'), 'streak: red box after 3 short days (day off skipped): ' + pg.inner_text('#eStreak')[:120])
+            shot(pg, 'short_02_streak')
+            pg.click('#eNext [data-n=no]'); pg.click('[data-ch="แบตหมด"]'); pg.fill('#eWhyTxt', 'แบตกล้องหมดตอนบ่าย ไม่มีที่ชาร์จ'); pg.fill('#eIssues', 'แบตหมดเร็วกว่าปกติ ต้องหยุดถ่าย')
+            pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+            p = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+            check('ติดต่อกัน' not in p and '⚠️ ถ่ายได้ไม่ถึงเป้า' not in p, 'streak: short streak is NOT posted to the group')
+        else:
+            check(not pg.is_visible('#eShort') and pg.is_visible('#eNoIss'), 'good day: no short questions, "no problems" button shown')
+            pg.click('#eNoIss'); pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+            p = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+            check('🔥 ถ่ายถึงเป้า 5 ชม. ติดต่อกัน 3 วันแล้ว!' in p and '📝 ปัญหาที่พบ: วันนี้ไม่มีปัญหา' in p, 'good streak: 🔥 line at 3 days + no-problem text: ' + p[-160:])
+        c.close()
     c.close()
 
     # ---- offline: saved on phone, sent later ----
@@ -200,7 +246,7 @@ with sync_playwright() as p:
     pg.mouse.click(180, 60); pg.wait_for_timeout(300)
     check(pg.locator('#attSheet').count() == 1, 'EOD sheet does not close on an outside tap (typed input)')
     check(not pg.is_visible('#eSd') and not pg.is_visible('#eHH') and pg.locator('.camrow').count() == 0, 'internal EOD without camera: no hours / SD / camera questions')
-    shot(pg, 'int_02_eod'); pg.click('#eGo'); pg.wait_for_timeout(2500)
+    shot(pg, 'int_02_eod'); pg.click('#eNoIss'); pg.click('#eGo'); pg.wait_for_timeout(2500)
     check(len(pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")) == n0, 'internal: nothing posted to the group')
     check(pg.is_visible('#attShoot'), 'internal: back to check-in after EOD')
     c.close()
@@ -350,7 +396,7 @@ with sync_playwright() as p:
     pg.click('#eGo'); pg.wait_for_timeout(300)
     check(pg.locator('.camrow[data-kit=GR02] [data-cnote].err').count() == 1, 'supervisor EOD: damaged camera needs a note')
     pg.fill('.camrow[data-kit=GR02] [data-cnote]', 'เลนส์มีรอย')
-    shot(pg, 'sup_02_eod'); pg.click('#eGo'); pg.wait_for_timeout(2500)
+    pg.fill('#eIssues', 'คนงานมาครบ ถ่ายได้ตามแผนทุกกล้อง'); shot(pg, 'sup_02_eod'); pg.click('#eGo'); pg.wait_for_timeout(2500)
     posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
     msg = posted[-1] if posted else ''
     check('กล้องทีม 3 ตัว' in msg and '• GR01 7 ชม. 30 นาที · SD 2' in msg and 'กล้องชำรุด: GR02' in msg, 'supervisor: EOD post lists each camera: ' + msg[:200])
