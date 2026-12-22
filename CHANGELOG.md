@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.7 — instant check-in / EOD
+- The group post goes out at once from the phone's data (~0.2 s) instead of after the server answers (~8 s). The server saves in the background; the app closes once it confirms. Server-only checks (exact distance etc.) still appear in the lead's review list (ต้องแก้). A rare server refusal after posting shows an error banner. Client only.
+
 ## 0.7.6 — supervisor posts again
 - Bank (internal + SUP) check-in and EOD now post to the LINE chat the app was opened from (ร้านตามสั่ง), with the team-camera list. Other internal staff still never post. Client only.
 
