@@ -8,7 +8,8 @@ function syncJob() {
   tblReset_(true);
   var t0 = Date.now();
   try {
-    var r = withLock_(function () { return syncMaster_(); }, 60000);
+    var tabs = readMasterAll_();   // 0.9.1: the slow read happens before taking the lock (throws on schema change -> nothing written)
+    var r = withLock_(function () { return syncMaster_(tabs); }, 20000);
     var links = resolvePendingLinks_(t0);
     health_('last_sync_ok', CORE.nowIso());
     health_('last_sync_stats', { venuesFromMaster: r.seen, added: r.added, updated: r.updated, missing: r.missing, linksResolved: links.resolved, linksFailed: links.failed, ms: Date.now() - t0 });
@@ -23,6 +24,7 @@ function syncJob() {
     health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
   } catch (e2) { }
   listEnd_();
+  try { if (attOn_()) attSyncDcs_(true); } catch (e5) { console.warn('DC sync skipped: ' + e5.message); }   // 0.9.1: moved here from the lead tab
   try { if (attOn_()) { attFillSchedule_(true); attRecompute_(); } } catch (e4) { console.warn('schedule fill skipped: ' + e4.message); }
   try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
 }
@@ -46,8 +48,8 @@ function syncNowApi_(b) {
   return { health: healthAll_() };
 }
 
-function syncMaster_() {
-  var tabs = readMasterAll_();   // throws on schema change -> nothing written
+function syncMaster_(tabs) {
+  tabs = tabs || readMasterAll_();   // throws on schema change -> nothing written
   var V = new Tbl('DB', 'Venues'), now = CORE.nowIso();
   var byId = {};
   V.all().forEach(function (v) { if (v.master_id) byId[v.master_id] = v; });

@@ -202,8 +202,11 @@ function trReimb_(cfg) {
 /** 15-min trigger. Safe to run by hand. */
 function transportJob() {
   if (!attOn_()) return 'ATT_ID not set';
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return 'busy';
+  // 0.9.1: only writes its own two tabs, so it does not take the script lock (it held it for the whole run and blocked
+  // check-ins / EODs). A cache flag stops two runs overlapping.
+  var cache = CacheService.getScriptCache();
+  if (cache.get('tr_running')) return 'busy';
+  cache.put('tr_running', '1', 300);
   try {
     var cfg = attCfg_(), sh = trSheet_(TR_LEDGER, TR_COLS), prev = trReadLedger_(sh), reimb = { rates: null, claims: {}, claimRows: [], carClaims: {} };
     try { reimb = trReimb_(cfg); } catch (e) { health_('transport_reimb_error', String(e && e.message || e)); }
@@ -224,7 +227,7 @@ function transportJob() {
     if (cl > 1) ck.getRange(2, 1, cl - 1, TR_CHECK_COLS.length).clearContent();
     if (crow.length) ck.getRange(2, 1, crow.length, TR_CHECK_COLS.length).setValues(crow);
     return rows.length + ' ledger row(s)';
-  } finally { lock.releaseLock(); }
+  } finally { cache.remove('tr_running'); }
 }
 
 /** Run once (as Benz): transportJob every 15 min. */

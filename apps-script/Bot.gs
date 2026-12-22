@@ -180,24 +180,37 @@ function vlTick_() {
   var staffG = VL.groupFor(cfg.vlStaffGroup), priv = cfg.vlLeadsVia !== 'group', leadsG = priv ? '' : VL.groupFor(cfg.vlLeadsGroup);
   var leadsOn = priv ? !!P.getProperty('LINE_MSG_TOKEN') : !!leadsG;
   if (!staffG && !leadsOn) return 0;
-  return withLock_(function () {
-    var sent = {}; try { sent = JSON.parse(P.getProperty('VL_SENT') || '{}'); } catch (e) { }
-    if (sent.date !== today) sent = { date: today };
-    var due = [];
-    if (!sent.remind && staffG) due.push('remind');
-    if (hm >= (cfg.vlPostHm || '21:00')) { if (!sent.staff && staffG) due.push('staff'); if (!sent.leads && leadsOn) due.push('leads'); }
-    if (!due.length) return 0;
-    var m = vlBuild_(today), n = 0;
-    due.forEach(function (k) {
+  // 0.9.1: the lock is held only to claim / record (milliseconds). Building the posts (reads every sheet) and sending to LINE
+  // happen outside it, so check-ins and EODs are never blocked ("Server is busy") at 20:00 / 21:00.
+  var read = function () { var s = {}; try { s = JSON.parse(P.getProperty('VL_SENT') || '{}'); } catch (e) { } return s.date === today ? s : { date: today }; };
+  var claimed = withLock_(function () {
+    var sent = read(), due = [], stale = function (v) { return /^claim:/.test(String(v || '')) && now - Number(String(v).slice(6)) > 10 * 60000; };
+    var free = function (k) { return !sent[k] || stale(sent[k]); };
+    if (free('remind') && staffG) due.push('remind');
+    if (hm >= (cfg.vlPostHm || '21:00')) { if (free('staff') && staffG) due.push('staff'); if (free('leads') && leadsOn) due.push('leads'); }
+    due.forEach(function (k) { sent[k] = 'claim:' + now; });
+    if (due.length) P.setProperty('VL_SENT', JSON.stringify(sent));
+    return due;
+  }, 10000);
+  if (!claimed.length) return 0;
+  var m = null, res = {}, n = 0;
+  try {
+    m = vlBuild_(today);
+    claimed.forEach(function (k) {
       var txt = m[k];
       if (k === 'leads' && txt && /^✅/.test(txt) && !(cfg.vlLeadsOkMsg === true || String(cfg.vlLeadsOkMsg).toUpperCase() === 'TRUE')) txt = '';
       var ok = !txt || (k === 'leads' && priv ? notifyRole_(/grape_lead/, txt) > 0 : VL.push(k === 'leads' ? leadsG : staffG, txt, vlRetryKey_(today, k)));
-      m[k] = txt;
-      if (ok) { sent[k] = m[k] ? CORE.nowIso() : 'skip'; if (m[k]) n++; }
+      res[k] = ok ? (txt ? CORE.nowIso() : 'skip') : '';
+      if (ok && txt) n++;
     });
-    P.setProperty('VL_SENT', JSON.stringify(sent));
-    return n;
-  }, 20000);
+  } finally {
+    withLock_(function () {   // record results; a failed or unbuilt post is released so the next minute retries it
+      var sent = read();
+      claimed.forEach(function (k) { if (res[k]) sent[k] = res[k]; else delete sent[k]; });
+      P.setProperty('VL_SENT', JSON.stringify(sent));
+    }, 20000);
+  }
+  return n;
 }
 /** Same uuid-shaped key for the same day + post, so a retried push is dropped by LINE. */
 function vlRetryKey_(date, kind) {
