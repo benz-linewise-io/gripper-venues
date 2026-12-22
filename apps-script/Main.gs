@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.0';
+var APP_VERSION = '0.9.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -112,10 +112,10 @@ function checkSubmissionId_(id) {
 function bootstrap_(b) {
   var me = caller_(b.idToken);
   var c = cfg_();
-  if (me.status === 'active') {
-    try { var t = new Tbl('ADMIN', 'Users'), r = t.find('line_user_id', me.sub); if (r) t.update(r, { last_seen_at: CORE.nowIso() }); } catch (e) { }
+  if (me.status === 'active') {   // 0.9.1: last_seen at most once an hour (a sheet write on every open was ~0.5–1 s)
+    try { var sc = CacheService.getScriptCache(); if (!sc.get('seen_' + me.sub)) { var t = new Tbl('ADMIN', 'Users'), r = t.find('line_user_id', me.sub); if (r) t.update(r, { last_seen_at: CORE.nowIso() }); sc.put('seen_' + me.sub, '1', 3600); } } catch (e) { }
   }
-  var h = healthAll_();
+  var h = healthCached_();
   return {
     me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [], grape_dc: me.status === 'active' && attIsDc_(me.sub) },
     config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },

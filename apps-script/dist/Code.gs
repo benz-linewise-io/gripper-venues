@@ -506,12 +506,17 @@ function auditFlush_() {
 // Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
 // Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
 var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
+var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings'];
 Tbl.prototype._dirty = function () {
+  if (this.which === 'ATT' && ATT_VER_TABS.indexOf(this.name) >= 0) { attBump_(); return; }   // 0.9.1: per-DC bootstrap cache
   if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;
   if (!_listDirty) listBump_();   // bump at the first write and again when the request ends
   _listDirty = true;
 };
 function listBump_() { try { CacheService.getScriptCache().put('lv_ver', String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+/** 0.9.1: any write to attendance Sessions / EODs / DCs / Settings changes the version, so cached bootstraps are never stale after a save. */
+function attBump_() { try { CacheService.getScriptCache().put('att_ver', String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+function attVer_() { var c = CacheService.getScriptCache(), v = c.get('att_ver'); if (!v) { attBump_(); v = c.get('att_ver') || 'x'; } return v; }
 function listEnd_() { if (_listDirty) listBump_(); _listDirty = false; }
 function listCached_() {
   var c = CacheService.getScriptCache(), ver = c.get('lv_ver');
@@ -648,7 +653,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.0';
+var APP_VERSION = '0.9.1';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -756,10 +761,10 @@ function checkSubmissionId_(id) {
 function bootstrap_(b) {
   var me = caller_(b.idToken);
   var c = cfg_();
-  if (me.status === 'active') {
-    try { var t = new Tbl('ADMIN', 'Users'), r = t.find('line_user_id', me.sub); if (r) t.update(r, { last_seen_at: CORE.nowIso() }); } catch (e) { }
+  if (me.status === 'active') {   // 0.9.1: last_seen at most once an hour (a sheet write on every open was ~0.5–1 s)
+    try { var sc = CacheService.getScriptCache(); if (!sc.get('seen_' + me.sub)) { var t = new Tbl('ADMIN', 'Users'), r = t.find('line_user_id', me.sub); if (r) t.update(r, { last_seen_at: CORE.nowIso() }); sc.put('seen_' + me.sub, '1', 3600); } } catch (e) { }
   }
-  var h = healthAll_();
+  var h = healthCached_();
   return {
     me: { line_user_id: me.sub, status: me.status, nickname: me.nickname || '', display_name: me.display_name || '', roles: me.roles, projects: me.status === 'active' ? userProjects_(me) : [], grape_dc: me.status === 'active' && attIsDc_(me.sub) },
     config: me.status === 'active' ? publicConfig_(c) : { projects: c.projects.map(function (p) { return { key: p.key, label: p.label }; }) },
@@ -1550,7 +1555,8 @@ function syncJob() {
   tblReset_(true);
   var t0 = Date.now();
   try {
-    var r = withLock_(function () { return syncMaster_(); }, 60000);
+    var tabs = readMasterAll_();   // 0.9.1: the slow read happens before taking the lock (throws on schema change -> nothing written)
+    var r = withLock_(function () { return syncMaster_(tabs); }, 20000);
     var links = resolvePendingLinks_(t0);
     health_('last_sync_ok', CORE.nowIso());
     health_('last_sync_stats', { venuesFromMaster: r.seen, added: r.added, updated: r.updated, missing: r.missing, linksResolved: links.resolved, linksFailed: links.failed, ms: Date.now() - t0 });
@@ -1565,6 +1571,7 @@ function syncJob() {
     health_('pending_users', new Tbl('ADMIN', 'Users').filter(function (u) { return String(u.status).toLowerCase() === 'requested'; }).length);
   } catch (e2) { }
   listEnd_();
+  try { if (attOn_()) attSyncDcs_(true); } catch (e5) { console.warn('DC sync skipped: ' + e5.message); }   // 0.9.1: moved here from the lead tab
   try { if (attOn_()) { attFillSchedule_(true); attRecompute_(); } } catch (e4) { console.warn('schedule fill skipped: ' + e4.message); }
   try { tmFlush_(); } catch (e3) { console.warn('timings not flushed: ' + e3.message); }
 }
@@ -1588,8 +1595,8 @@ function syncNowApi_(b) {
   return { health: healthAll_() };
 }
 
-function syncMaster_() {
-  var tabs = readMasterAll_();   // throws on schema change -> nothing written
+function syncMaster_(tabs) {
+  tabs = tabs || readMasterAll_();   // throws on schema change -> nothing written
   var V = new Tbl('DB', 'Venues'), now = CORE.nowIso();
   var byId = {};
   V.all().forEach(function (v) { if (v.master_id) byId[v.master_id] = v; });
@@ -2203,7 +2210,16 @@ function attIsDc_(sub) {
 
 // ---------------- venues ----------------
 /** Grape venues the app knows (cached list) plus practice venues. */
+/** 0.9.1: cached 5 min per venue-list version + schedule version (the Work schedule read was on every open). */
 function attVenues_() {
+  var c = CacheService.getScriptCache(), k = 'attven_' + (c.get('lv_ver') || 'x') + '_' + (c.get('att_sched_ver') || 'x') + '_' + (c.get('att_ver') || 'x'), hit = c.get(k);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { } }
+  var out = attVenuesRaw_(), txt = JSON.stringify(out);
+  if (txt.length < 95000) { try { c.put(k, txt, 300); } catch (e) { } }
+  return out;
+}
+function attSchedBump_() { try { CacheService.getScriptCache().put('att_sched_ver', String(Date.now()), 21600); } catch (e) { } }
+function attVenuesRaw_() {
   var cfg = attCfg_(), L = listCached_();
   var sm = attSchedMap_();
   var out = L.venues.filter(function (v) {
@@ -2246,6 +2262,7 @@ function attFillSchedule_(force) {
       if (ks.length) n++;
     });
   });
+  if (n) attSchedBump_();
   c.put('att_sched_fill', '1', 600);
   return n;
 }
@@ -2273,13 +2290,19 @@ function mySessions_(empId, days) {
 function attBootstrap_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!attOn_()) return { enabled: false };
-  var cfg = attCfg_(), lead = isLead_(me), d = myDc_(me);
-  var today = ATT.bkkDate(Date.now());
+  var cfg = attCfg_(), lead = isLead_(me), today = ATT.bkkDate(Date.now());
+  // 0.9.1: the DC profile + 45 days of sessions are cached per person until any attendance write (att_ver) or 10 min.
+  var c = CacheService.getScriptCache(), k = 'attb_' + me.sub + '_' + attVer_() + '_' + today, mine = null, hit = c.get(k);
+  if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
+  if (!mine) {
+    var d = myDc_(me);
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [] };
+    var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
+  }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: d ? dcOut_(d) : null,
-    sessions: d ? mySessions_(d.employee_id, 45) : []
+    dc: mine.dc, sessions: mine.sessions
   };
 }
 
@@ -2652,7 +2675,8 @@ function attLogError_(b) {
 /** { dcs, unlinked users, today board } */
 function attLeadData_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
-  try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
+  // 0.9.1: the employee-sheet sync (the slow part, opens the HR sheet) runs in syncJob (every 15 min), not while a lead waits. "Resync" still forces it.
+  if (b.resync) { try { attSyncDcs_(true); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); throw e; } }
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
   var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id && !attIsInternal_(d)) linked[d.line_user_id] = d.employee_id; });   // self-enrolled internal accounts stay linkable to a DC row
@@ -3436,24 +3460,37 @@ function vlTick_() {
   var staffG = VL.groupFor(cfg.vlStaffGroup), priv = cfg.vlLeadsVia !== 'group', leadsG = priv ? '' : VL.groupFor(cfg.vlLeadsGroup);
   var leadsOn = priv ? !!P.getProperty('LINE_MSG_TOKEN') : !!leadsG;
   if (!staffG && !leadsOn) return 0;
-  return withLock_(function () {
-    var sent = {}; try { sent = JSON.parse(P.getProperty('VL_SENT') || '{}'); } catch (e) { }
-    if (sent.date !== today) sent = { date: today };
-    var due = [];
-    if (!sent.remind && staffG) due.push('remind');
-    if (hm >= (cfg.vlPostHm || '21:00')) { if (!sent.staff && staffG) due.push('staff'); if (!sent.leads && leadsOn) due.push('leads'); }
-    if (!due.length) return 0;
-    var m = vlBuild_(today), n = 0;
-    due.forEach(function (k) {
+  // 0.9.1: the lock is held only to claim / record (milliseconds). Building the posts (reads every sheet) and sending to LINE
+  // happen outside it, so check-ins and EODs are never blocked ("Server is busy") at 20:00 / 21:00.
+  var read = function () { var s = {}; try { s = JSON.parse(P.getProperty('VL_SENT') || '{}'); } catch (e) { } return s.date === today ? s : { date: today }; };
+  var claimed = withLock_(function () {
+    var sent = read(), due = [], stale = function (v) { return /^claim:/.test(String(v || '')) && now - Number(String(v).slice(6)) > 10 * 60000; };
+    var free = function (k) { return !sent[k] || stale(sent[k]); };
+    if (free('remind') && staffG) due.push('remind');
+    if (hm >= (cfg.vlPostHm || '21:00')) { if (free('staff') && staffG) due.push('staff'); if (free('leads') && leadsOn) due.push('leads'); }
+    due.forEach(function (k) { sent[k] = 'claim:' + now; });
+    if (due.length) P.setProperty('VL_SENT', JSON.stringify(sent));
+    return due;
+  }, 10000);
+  if (!claimed.length) return 0;
+  var m = null, res = {}, n = 0;
+  try {
+    m = vlBuild_(today);
+    claimed.forEach(function (k) {
       var txt = m[k];
       if (k === 'leads' && txt && /^✅/.test(txt) && !(cfg.vlLeadsOkMsg === true || String(cfg.vlLeadsOkMsg).toUpperCase() === 'TRUE')) txt = '';
       var ok = !txt || (k === 'leads' && priv ? notifyRole_(/grape_lead/, txt) > 0 : VL.push(k === 'leads' ? leadsG : staffG, txt, vlRetryKey_(today, k)));
-      m[k] = txt;
-      if (ok) { sent[k] = m[k] ? CORE.nowIso() : 'skip'; if (m[k]) n++; }
+      res[k] = ok ? (txt ? CORE.nowIso() : 'skip') : '';
+      if (ok && txt) n++;
     });
-    P.setProperty('VL_SENT', JSON.stringify(sent));
-    return n;
-  }, 20000);
+  } finally {
+    withLock_(function () {   // record results; a failed or unbuilt post is released so the next minute retries it
+      var sent = read();
+      claimed.forEach(function (k) { if (res[k]) sent[k] = res[k]; else delete sent[k]; });
+      P.setProperty('VL_SENT', JSON.stringify(sent));
+    }, 20000);
+  }
+  return n;
 }
 /** Same uuid-shaped key for the same day + post, so a retried push is dropped by LINE. */
 function vlRetryKey_(date, kind) {
@@ -3670,8 +3707,11 @@ function trReimb_(cfg) {
 /** 15-min trigger. Safe to run by hand. */
 function transportJob() {
   if (!attOn_()) return 'ATT_ID not set';
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return 'busy';
+  // 0.9.1: only writes its own two tabs, so it does not take the script lock (it held it for the whole run and blocked
+  // check-ins / EODs). A cache flag stops two runs overlapping.
+  var cache = CacheService.getScriptCache();
+  if (cache.get('tr_running')) return 'busy';
+  cache.put('tr_running', '1', 300);
   try {
     var cfg = attCfg_(), sh = trSheet_(TR_LEDGER, TR_COLS), prev = trReadLedger_(sh), reimb = { rates: null, claims: {}, claimRows: [], carClaims: {} };
     try { reimb = trReimb_(cfg); } catch (e) { health_('transport_reimb_error', String(e && e.message || e)); }
@@ -3692,7 +3732,7 @@ function transportJob() {
     if (cl > 1) ck.getRange(2, 1, cl - 1, TR_CHECK_COLS.length).clearContent();
     if (crow.length) ck.getRange(2, 1, crow.length, TR_CHECK_COLS.length).setValues(crow);
     return rows.length + ' ledger row(s)';
-  } finally { lock.releaseLock(); }
+  } finally { cache.remove('tr_running'); }
 }
 
 /** Run once (as Benz): transportJob every 15 min. */

@@ -186,7 +186,16 @@ function attIsDc_(sub) {
 
 // ---------------- venues ----------------
 /** Grape venues the app knows (cached list) plus practice venues. */
+/** 0.9.1: cached 5 min per venue-list version + schedule version (the Work schedule read was on every open). */
 function attVenues_() {
+  var c = CacheService.getScriptCache(), k = 'attven_' + (c.get('lv_ver') || 'x') + '_' + (c.get('att_sched_ver') || 'x') + '_' + (c.get('att_ver') || 'x'), hit = c.get(k);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { } }
+  var out = attVenuesRaw_(), txt = JSON.stringify(out);
+  if (txt.length < 95000) { try { c.put(k, txt, 300); } catch (e) { } }
+  return out;
+}
+function attSchedBump_() { try { CacheService.getScriptCache().put('att_sched_ver', String(Date.now()), 21600); } catch (e) { } }
+function attVenuesRaw_() {
   var cfg = attCfg_(), L = listCached_();
   var sm = attSchedMap_();
   var out = L.venues.filter(function (v) {
@@ -229,6 +238,7 @@ function attFillSchedule_(force) {
       if (ks.length) n++;
     });
   });
+  if (n) attSchedBump_();
   c.put('att_sched_fill', '1', 600);
   return n;
 }
@@ -256,13 +266,19 @@ function mySessions_(empId, days) {
 function attBootstrap_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!attOn_()) return { enabled: false };
-  var cfg = attCfg_(), lead = isLead_(me), d = myDc_(me);
-  var today = ATT.bkkDate(Date.now());
+  var cfg = attCfg_(), lead = isLead_(me), today = ATT.bkkDate(Date.now());
+  // 0.9.1: the DC profile + 45 days of sessions are cached per person until any attendance write (att_ver) or 10 min.
+  var c = CacheService.getScriptCache(), k = 'attb_' + me.sub + '_' + attVer_() + '_' + today, mine = null, hit = c.get(k);
+  if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
+  if (!mine) {
+    var d = myDc_(me);
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [] };
+    var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
+  }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: d ? dcOut_(d) : null,
-    sessions: d ? mySessions_(d.employee_id, 45) : []
+    dc: mine.dc, sessions: mine.sessions
   };
 }
 
@@ -635,7 +651,8 @@ function attLogError_(b) {
 /** { dcs, unlinked users, today board } */
 function attLeadData_(b) {
   var me = caller_(b.idToken, { needActive: true, role: ROLES.GRAPE_LEAD });
-  try { attSyncDcs_(!!b.resync); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); if (b.resync) throw e; }
+  // 0.9.1: the employee-sheet sync (the slow part, opens the HR sheet) runs in syncJob (every 15 min), not while a lead waits. "Resync" still forces it.
+  if (b.resync) { try { attSyncDcs_(true); } catch (e) { attError_('syncDcs', me, e.code || 'server', e.message); throw e; } }
   try { attFillSchedule_(); } catch (e) { attError_('fillSchedule', me, e.code || 'server', e.message); }
   var dcs = attTbl_('DCs').all();   // TEST rows (project_id TEST) are listed too, for trying the app with a spare LINE account
   var linked = {}; dcs.forEach(function (d) { if (d.line_user_id && !attIsInternal_(d)) linked[d.line_user_id] = d.employee_id; });   // self-enrolled internal accounts stay linkable to a DC row

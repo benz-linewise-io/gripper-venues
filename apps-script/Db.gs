@@ -225,12 +225,17 @@ function auditFlush_() {
 // Any write through Tbl to those tabs bumps the version, so nobody ever sees old data after a save.
 // Edits typed straight into the DB sheet show up within 10 minutes (cache lifetime).
 var LIST_TABS = ['Venues', 'VenueTasks', 'TaskCatalog'], _listDirty = false;
+var ATT_VER_TABS = ['Sessions', 'EODs', 'DCs', 'Settings'];
 Tbl.prototype._dirty = function () {
+  if (this.which === 'ATT' && ATT_VER_TABS.indexOf(this.name) >= 0) { attBump_(); return; }   // 0.9.1: per-DC bootstrap cache
   if (this.which !== 'DB' || LIST_TABS.indexOf(this.name) < 0) return;
   if (!_listDirty) listBump_();   // bump at the first write and again when the request ends
   _listDirty = true;
 };
 function listBump_() { try { CacheService.getScriptCache().put('lv_ver', String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+/** 0.9.1: any write to attendance Sessions / EODs / DCs / Settings changes the version, so cached bootstraps are never stale after a save. */
+function attBump_() { try { CacheService.getScriptCache().put('att_ver', String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+function attVer_() { var c = CacheService.getScriptCache(), v = c.get('att_ver'); if (!v) { attBump_(); v = c.get('att_ver') || 'x'; } return v; }
 function listEnd_() { if (_listDirty) listBump_(); _listDirty = false; }
 function listCached_() {
   var c = CacheService.getScriptCache(), ver = c.get('lv_ver');
