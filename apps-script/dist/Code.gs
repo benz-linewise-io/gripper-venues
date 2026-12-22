@@ -3701,4 +3701,3 @@ function installTransportTrigger() {
   ScriptApp.newTrigger('transportJob').timeBased().everyMinutes(15).create();
   return 'transportJob every 15 min';
 }
-
