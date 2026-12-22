@@ -4,7 +4,7 @@
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.8.3';
+var APP_VERSION = '0.9.0';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
