@@ -380,17 +380,32 @@
     $('agGo').onclick = () => { closeSheet(); startCamera(); };
   }
 
+  // 0.7.11: GPS updates every few seconds. Rebuilding the <select> each time closed the iPhone picker and made it
+  // jump back and forth. Now the list is built once and only rebuilt while the picker is closed; the text below updates live.
   function drawLoc() {
     const el = $('attLoc'); if (!el || !A.data) return;
     const R = ranked(), v = chosenVenue(), g = gpsNow();
-    let gtxt = !g ? (A.gpsErr ? t('gpsOff') : '⏳ ' + t('gpsWait')) : (v && v.dist != null ? t('gpsOk', v.dist, g.acc) : t('gpsNoVenue', g.acc));
-    const opts = R.list.slice(0, 40).map(x => `<option value="${esc(x.uuid)}" ${v && v.uuid === x.uuid ? 'selected' : ''}>${esc(x.name)}${x.dist != null ? ' · ' + (x.dist >= 1000 ? (x.dist / 1000).toFixed(1) + ' km' : x.dist + ' m') : ''}${x.practice ? ' 🧪' : ''}</option>`).join('');
-    el.innerHTML = `${R.twin && !A.venuePick ? `<div class="warnbox">${esc(t('twoNear'))}</div>` : ''}
-      <select class="in" id="attVenue"><option value="">${esc(t('pickVenue'))}</option>${opts}</select>
-      <div class="small ${g ? 'muted' : (A.gpsErr ? 'errtxt' : 'muted')}" style="margin-top:4px">${esc(gtxt)}</div>
+    const gtxt = !g ? (A.gpsErr ? t('gpsOff') : '⏳ ' + t('gpsWait')) : (v && v.dist != null ? t('gpsOk', v.dist, g.acc) : t('gpsNoVenue', g.acc));
+    const items = R.list.slice(0, 40), lab = x => `${x.name}${x.dist != null ? ' · ' + (x.dist >= 1000 ? (x.dist / 1000).toFixed(1) + ' km' : x.dist + ' m') : ''}${x.practice ? ' 🧪' : ''}`;
+    let sel = $('attVenue');
+    if (!sel || !el.contains(sel)) {
+      el.innerHTML = `<div id="attTwin"></div><select class="in" id="attVenue"></select><div id="attLocInfo"></div>`;
+      sel = $('attVenue');
+      sel.onchange = e => { A.venuePick = e.target.value; sel.classList.remove('err'); drawLoc(); };
+      sel.onblur = () => setTimeout(drawLoc, 0);   // catch up on GPS changes held back while the picker was open
+    }
+    if (document.activeElement !== sel) {
+      const keys = items.map(x => x.uuid).join('|'), want = v ? v.uuid : '';
+      if (sel.dataset.keys !== keys) {
+        sel.innerHTML = `<option value="">${esc(t('pickVenue'))}</option>` + items.map(x => `<option value="${esc(x.uuid)}">${esc(lab(x))}</option>`).join('');
+        sel.dataset.keys = keys;
+      } else items.forEach((x, i) => { const o = sel.options[i + 1]; if (o && o.text !== lab(x)) o.text = lab(x); });
+      if (sel.value !== want) sel.value = want;
+    }
+    $('attTwin').innerHTML = R.twin && !A.venuePick ? `<div class="warnbox">${esc(t('twoNear'))}</div>` : '';
+    $('attLocInfo').innerHTML = `<div class="small ${g ? 'muted' : (A.gpsErr ? 'errtxt' : 'muted')}" style="margin-top:4px">${esc(gtxt)}</div>
       ${v && (v.start || v.end) ? `<div class="small muted">🕘 ${esc(t('hoursLine', v.start, v.end, v.otEnd))}</div>` : ''}
       ${v && v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}`;
-    $('attVenue').onchange = e => { A.venuePick = e.target.value; drawLoc(); };
   }
 
   function stChip(it) {
