@@ -720,14 +720,23 @@
   async function sendMem() {
     while (A.mem && A.mem.length) {
       const it = A.mem[0], r = await APP().api(it.kind === 'checkin' ? 'attCheckIn' : 'attEod', Object.assign({}, it.body, { sentTime: new Date().toISOString(), clientVersion: APP().version }));
-      if (r.ok) { A.mem.shift(); if (A.data) { A.data.sessions = (A.data.sessions || []).filter(s => s.session_id !== r.session.session_id); A.data.sessions.unshift(r.session); } APP().banner('✅ ' + t('stSent'), 'ok'); render(); continue; }
+      if (r.ok) { A.mem.shift(); if (A.data) { A.data.sessions = (A.data.sessions || []).filter(s => s.session_id !== r.session.session_id); A.data.sessions.unshift(r.session); } APP().banner('✅ ' + t('stSent'), 'ok'); renderSoft(); continue; }
       if (FINAL.includes(r.code)) { A.mem.shift(); alert(APP().errText(r)); continue; }
       await new Promise(res => setTimeout(res, 5000));
     }
   }
   function setState(id, patch) { obSet(outbox().map(x => x.id === id ? Object.assign(x, patch) : x)); }
+  /** 0.7.11: background redraws (data arrived, outbox sent) wait while someone is typing or has a picker open, and keep the scroll position. */
+  function calm(fn) {
+    const a = document.activeElement, main = $('main');
+    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && main && main.contains(a)) {
+      if (!a._calm) { a._calm = 1; a.addEventListener('blur', () => { a._calm = 0; setTimeout(() => calm(fn), 0); }, { once: true }); }
+      return;
+    }
+    const y = main ? main.scrollTop : 0; fn(); if (main && Math.abs(main.scrollTop - y) > 2) main.scrollTop = y;
+  }
   /** Redraw without losing an open sheet or the camera. */
-  function renderSoft() { if (!$('attSheet') && !$('attCam') && !$('attDone')) render(); }
+  function renderSoft() { if (!$('attSheet') && !$('attCam') && !$('attDone')) calm(() => { if (!$('attSheet') && !$('attCam') && !$('attDone') && APP().S.view === 'work') render(); }); }
   function logErr(where, code, message) { const k = where + '|' + code; A.logged = A.logged || {}; if (A.logged[k]) return; A.logged[k] = 1; try { APP().api('attLogError', { where, code: String(code || ''), message: String(message || '').slice(0, 280), clientVersion: APP().version }); } catch (e) { } }
 
   // ---------------- lead ----------------
@@ -746,7 +755,7 @@
       A.leadSeen = true;
       if (cached) {
         A.lead = cached;
-        lp.then(r => { if (!r.ok) return; A.lead = r; ls.set(leadKey(), r); if (A.tab === 'lead' && $('attBody') === box && box.isConnected) renderLead(); });
+        lp.then(r => { if (!r.ok) return; A.lead = r; ls.set(leadKey(), r); if (A.tab === 'lead' && $('attBody') === box && box.isConnected) calm(() => { if (A.tab === 'lead' && box.isConnected && !$('attSheet')) renderLead(); }); });
       } else {
         box.innerHTML = `<div class="center pad muted">${esc(APP().t('loading'))}</div>`;
         const r = await lp; if (!r.ok) { box.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
@@ -806,7 +815,7 @@
       const r = await (A.reviewP || APP().api('attReview', {}));
       if (!r.ok) { el.innerHTML = `<div class="card badbox">${esc(APP().errText(r))}</div>`; return; }
       A.review = r;
-      if (A.tab === 'lead' && $('attReview') === el) return renderLead();   // redraw the board with the fresh queue (this calls drawReview again from cache)
+      if (A.tab === 'lead' && $('attReview') === el) return (fresh ? f => f() : calm)(() => { if (A.tab === 'lead' && el.isConnected) renderLead(); });   // after a lead's own action: redraw now   // redraw the board with the fresh queue (this calls drawReview again from cache)
     }
     A.qsel = A.qsel || new Set();
     const R = A.review, days = R.days, keys = new Set(days.map(qKey));
