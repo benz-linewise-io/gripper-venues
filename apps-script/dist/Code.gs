@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.4';
+var APP_VERSION = '0.9.5';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -3787,7 +3787,7 @@ function installTransportTrigger() {
  * is on or after D+1 20:00.
  *
  * 08:30 every morning (vfPostHm): recap of the day before yesterday.
- *   Staff group  → team total only ("ช่วงทดลอง ยังไม่มีผลกับค่าจ้าง").
+ *   Staff group  → team total only.
  *   Leads        → the named list, privately (Gripper Venues Alert, like the 21:00 list).
  *   Not ready by vfStopHm (pull not done) → that day is skipped. No camera hours that day (Sunday) → nothing.
  * Phones: each DC sees their own latest verified day on the check-in screen (VF_DATA, refreshed by syncJob).
@@ -3839,12 +3839,12 @@ var VF = {
   },
   pct: function (a, b) { return b > 0 ? ' (' + Math.round(a / b * 100) + '%)' : ''; },
   groupText: function (s) {
-    return ['📹 ชั่วโมงวิดีโอที่ยืนยันแล้ว · ' + vlDay_(s.date, true), '(ช่วงทดลอง ยังไม่มีผลกับค่าจ้าง)',
+    return ['📹 ชั่วโมงวิดีโอที่ยืนยันแล้ว · ' + vlDay_(s.date, true),
       'รวมทีม ' + vlH1_(s.team.vh) + ' / EOD ' + vlH1_(s.team.eod) + ' ชม.' + VF.pct(s.team.vh, s.team.eod) + (s.team.waiting ? ' · รออัปโหลด ' + s.team.waiting + ' กล้อง' : ''),
       'ดูของตัวเองได้ในแอป หน้าลงเวลา'].join('\n');
   },
   leadsText: function (s) {
-    var L = ['📹 ชั่วโมงวิดีโอยืนยัน · ' + vlDay_(s.date, true) + ' (ทดลอง)'];
+    var L = ['📹 ชั่วโมงวิดีโอยืนยัน · ' + vlDay_(s.date, true)];
     s.people.forEach(function (p) {
       var who = p.sup ? p.name + ' (ทีม ' + p.kits.length + ' กล้อง)' : p.name + ' ' + p.kits.join(',');
       L.push('• ' + who + ': ' + (p.vh == null ? '⏳ รออัปโหลด' : vlH1_(p.vh) + ' / EOD ' + vlH1_(p.eod) + VF.pct(p.vh, p.eod)) + (p.vh != null && p.waiting ? ' · รอ ' + p.waiting + ' กล้อง' : ''));
