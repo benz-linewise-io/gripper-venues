@@ -174,7 +174,7 @@ t('0.9.3 verified hours: 08:30 recap of the day before yesterday once the pull i
   ab._set(2, 2, '2026-12-19 21:40'); ctx.CacheService.getScriptCache().remove('vf_wait'); ctx.tblReset_(true);
   NOW = Date.parse('2026-12-20T08:41:00+07:00'); assert.ok(ctx.vfTick_() >= 1);
   const g = pushes.slice(n0).find(p => p.to === STAFF_G);
-  assert.ok(g && /ศ\. 18 ธ\.ค\./.test(g.text) && g.text.includes('รวมทีม 8.7 / EOD 12.0 ชม. (73%) · รออัปโหลด 1 กล้อง') && g.text.includes('ช่วงทดลอง') && !g.text.includes('นัท'), g && g.text);
+  assert.ok(g && /ศ\. 18 ธ\.ค\./.test(g.text) && g.text.includes('รวมทีม 8.7 / EOD 12.0 ชม. (73%) · รออัปโหลด 1 กล้อง') && !g.text.includes('ทดลอง') && !g.text.includes('นัท'), g && g.text);
   NOW = Date.parse('2026-12-20T09:00:00+07:00'); assert.strictEqual(ctx.vfTick_(), 0, 'once a day');
   const L = ctx.VF.leadsText(ctx.VF.day('2026-12-18', C.all(), ctx.vfPull_(ctx.attCfg_()).secs, { 'VN-TH-091': 'นัท', 'VN-TH-092': 'ปกป้อง', 'VN-TH-093': 'ก้อง' }, {}));
   assert.ok(L.includes('• นัท GR11: 4.2 / EOD 5.0 (84%)') && L.includes('• ปกป้อง GR12: 4.5 / EOD 4.0 (113%)') && L.includes('• ก้อง GR13: ⏳ รออัปโหลด'), L);

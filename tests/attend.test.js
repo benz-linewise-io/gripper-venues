@@ -41,6 +41,7 @@ const VEN = { lat: 13.7300, lng: 100.5300 };
 const offset = (m, dLat) => ({ lat: VEN.lat + (dLat || 0) + m / 111320, lng: VEN.lng });   // m metres north
 const setSetting = (k, v) => { const T = new ctx.Tbl('ATT', 'Settings'); const r = T.find('key', k); T.update(r, { value: JSON.stringify(v) }); ctx.attCfgFlush_(); };
 const now = () => new Date().toISOString();
+const pinNow = (iso, fn) => () => { const real = Date.now; Date.now = () => Date.parse(iso); try { fn(); } finally { Date.now = real; } };
 const checkIn = (tk, extra) => call(Object.assign({ action: 'attCheckIn', idToken: tk, submissionId: uuid(), sessionId: uuid(), venueUuid: 'ven-1',
   photoTime: now(), sentTime: now(), lat: VEN.lat, lng: VEN.lng, acc: 12, kit: 'GR11', photo: JPEG }, extra || {}));
 const eod = (tk, sessionId, extra) => call(Object.assign({ action: 'attEod', idToken: tk, submissionId: uuid(), sessionId, submitTime: now(), sentTime: now(),
@@ -440,7 +441,7 @@ t('calc: hours, OT, travel rules (pure)', () => {
   assert.strictEqual(C.period('2026-12-05', 16), '2026-11-16..2026-12-15');
 });
 
-t('recompute + review queue + decisions (roles enforced, audited)', () => {
+t('recompute + review queue + decisions (roles enforced, audited)', pinNow('2026-12-15T12:00:00+07:00', () => {   // dates below are 9–14 Dec: pin the clock so the pay period still covers them
   setSetting('projectStart', '2026-12-01'); setSetting('practiceDates', []);
   const D = new ctx.Tbl('ATT', 'DCs'); D.all().forEach(d => D.update(d, { official_start: '2026-12-01', hr_status: '' }));
   // schedule: ven-1 09:00–17:00
@@ -554,7 +555,7 @@ t('recompute + review queue + decisions (roles enforced, audited)', () => {
   assert.ok(new ctx.Tbl('ATT', 'Camera hours').all().some(r => r.org === 'BKK' && /^GR/.test(r.kit)), 'DC EODs also land in Camera hours (org BKK)');
   // venues listing carries end / OT end for the app
   assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
-});
+}));
 
 t('normTime: 1899 time cells from Sheets (Bangkok LMT) read back as the real time', () => {
   assert.strictEqual(ctx.ATT.normTime('1899-12-30T09:17:56.000+07:00'), '09:00');
