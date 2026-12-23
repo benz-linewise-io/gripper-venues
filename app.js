@@ -470,7 +470,9 @@
     const list = filtered();
     const box = $('list'); if (!box) return;
     $('cnt').textContent = t('count', list.length);
+    const sy = box.scrollTop;   // background refresh every 5 min: keep the list where the user left it
     box.innerHTML = list.length ? list.slice(0, 300).map((v, i) => vcard(v, i + 1)).join('') : `<div class="card center muted">${esc(t('noResults'))}</div>`;
+    if (!fit && sy) box.scrollTop = sy;
     box.querySelectorAll('.vrow').forEach(b => b.onclick = () => openDetail(b.dataset.u === S.selected ? null : b.dataset.u, true));
     bindOpenCard();
     const hereR = (S.config && S.config.hereRadiusM) || 200;
