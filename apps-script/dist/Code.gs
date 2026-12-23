@@ -558,10 +558,15 @@ function tmSave_() {
 function tmFlush_() {
   var c = CacheService.getScriptCache(), cur = JSON.parse(c.get('tm_buf') || '[]');
   if (!cur.length) return 0;
-  c.remove('tm_buf');
   var T = new Tbl('ADMIN', 'Timings'); T._check();
-  T.sh.getRange(T.sh.getLastRow() + 1, 1, cur.length, cur[0].length).setValues(cur);
-  var last = T.sh.getLastRow(), n = Math.min(3000, last - 1);
+  // 0.9.4: the tab had filled its grid (7,091 rows) and every write after that failed, so timings were lost.
+  // Grow the grid before writing, clear the buffer only after the write, and keep the newest 5,000 rows.
+  var sh = T.sh, at = sh.getLastRow() + 1, short = at + cur.length - 1 - sh.getMaxRows();
+  if (short > 0) sh.insertRowsAfter(sh.getMaxRows(), short + 500);
+  sh.getRange(at, 1, cur.length, cur[0].length).setValues(cur);
+  c.remove('tm_buf');
+  var extra = sh.getLastRow() - 1 - 5000; if (extra > 500) sh.deleteRows(2, extra);
+  var last = sh.getLastRow(), n = Math.min(3000, last - 1);
   var rows = n > 0 ? T.sh.getRange(last - n + 1, 1, n, 6).getValues() : [], by = {};
   rows.forEach(function (r) { if (r[4] !== 'ok') return; var k = r[1] + ' ' + r[2]; (by[k] = by[k] || []).push(Number(r[3])); });
   var sum = {};
@@ -653,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.3';
+var APP_VERSION = '0.9.4';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },

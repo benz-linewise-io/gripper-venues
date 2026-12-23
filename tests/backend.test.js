@@ -470,6 +470,19 @@ t('0.3: speed log: server + phone timings flushed to ADMIN Timings with a summar
   assert.ok(!JSON.stringify(rows).includes('Uapprover1') && !JSON.stringify(rows).includes('tk-'), 'no user ids or tokens');
   assert.ok(/phone boot_map/.test(call({ action: 'bootstrap', idToken: ADMIN1 }).ok ? JSON.stringify(ctx.healthAll_().timing_summary) : ''), 'summary written');
 });
+t('0.9.4: Timings grid full → grows before writing; buffer kept if the write fails', () => {
+  const sh = env.books[env.props.ADMIN_ID].getSheetByName('Timings'), mr = sh.getMaxRows;
+  sh.getMaxRows = () => sh.getLastRow();   // grid exactly full, like the live tab at 7,091 rows
+  call({ action: 'timing', idToken: APPROVER1, _t: [{ a: 'full_grid', ms: 1500, ok: true, v: '0.7.9' }] });
+  const n0 = sh.inserted || 0; ctx.tmFlush_();
+  assert.ok((sh.inserted || 0) > n0, 'rows added to the grid');
+  assert.ok(sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().some(r => r[2] === 'full_grid'), 'written');
+  const sr = sh.getRange; sh.getRange = () => { throw new Error('boom'); };
+  call({ action: 'timing', idToken: APPROVER1, _t: [{ a: 'kept', ms: 1000, ok: true }] });
+  assert.throws(() => ctx.tmFlush_());
+  sh.getRange = sr; sh.getMaxRows = mr;
+  assert.ok(JSON.parse(ctx.CacheService.getScriptCache().get('tm_buf')).some(r => r[2] === 'kept'), 'buffer kept for the next flush');
+});
 
 t('save is lean on sheet calls', () => {
   const before = OPS.n, by0 = Object.assign({}, OPS.by);
