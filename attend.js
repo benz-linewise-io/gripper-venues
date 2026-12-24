@@ -16,7 +16,7 @@
       shoot: '📷 ถ่ายรูปหน้าร้าน เพื่อเข้างาน', shootHint: 'ถ่ายจากกล้องในแอปเท่านั้น (ไม่ใช้รูปจากอัลบั้ม)',
       kit: 'ชุดอุปกรณ์', confirmIn: '✅ ยืนยันเข้างาน', retake: 'ถ่ายใหม่', cancel: 'ยกเลิก', far: m => `⚠️ อยู่ห่างสถานที่ ${m} ม. (เกิน 200 ม.) · บันทึกได้ แต่จะถูกตรวจสอบ`,
       working: 'กำลังทำงานที่', since: 'ตั้งแต่', eodBtn: '🏁 เลิกงาน / ส่ง EOD', fixBtn: 'เช็คอินผิดที่? แก้ไข', fixTitle: 'แก้ไขเช็คอิน', fixHint: 'เลือกสถานที่ที่ถูกต้องแล้วถ่ายรูปใหม่ เวลาเข้างานยังเป็นเวลาเดิม',
-      eodTitle: 'ส่ง EOD', hours: 'เวลาที่ถ่ายได้', hUnit: 'ชม.', mUnit: 'นาที', hPick: 'เลือกชั่วโมง', total: (h, m) => `รวม ${h} ชม. ${m} นาที`, sending: 'กำลังส่ง…', sentClose: 'ส่งแล้ว · กำลังปิดแอป…', postedSaving: 'โพสต์แล้ว ✓ กำลังบันทึกเข้าระบบ…', sentOk: 'ส่งแล้ว', pendingSaved: 'บันทึกในเครื่องแล้ว · ยังไม่มีสัญญาณ ระบบจะส่งให้เองเมื่อมีสัญญาณ กรุณาเปิดแอปค้างไว้', msgIn: 'เข้างาน', msgOut: 'เลิกงาน', msgFilmed: 'ถ่ายได้', msgSd: 'SD', msgKit: 'อุปกรณ์', msgPractice: 'ฝึกใช้งาน', msgFar: m => `ห่างสถานที่ ${m} ม.`, msgNote: 'หมายเหตุ', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
+      eodTitle: 'ส่ง EOD', hours: 'เวลาที่ถ่ายได้', hUnit: 'ชม.', mUnit: 'นาที', hPick: 'เลือกชั่วโมง', total: (h, m) => `รวม ${h} ชม. ${m} นาที`, sending: 'กำลังส่ง…', sentClose: 'ส่งแล้ว · กำลังปิดแอป…', postedSaving: 'โพสต์แล้ว ✓ กำลังบันทึกเข้าระบบ…', photoUp: 'กำลังอัปโหลดรูป…', sentOk: 'ส่งแล้ว', pendingSaved: 'บันทึกในเครื่องแล้ว · ยังไม่มีสัญญาณ ระบบจะส่งให้เองเมื่อมีสัญญาณ กรุณาเปิดแอปค้างไว้', msgIn: 'เข้างาน', msgOut: 'เลิกงาน', msgFilmed: 'ถ่ายได้', msgSd: 'SD', msgKit: 'อุปกรณ์', msgPractice: 'ฝึกใช้งาน', msgFar: m => `ห่างสถานที่ ${m} ม.`, msgNote: 'หมายเหตุ', tasks: 'งานที่ทำวันนี้', tasksOther: 'งานอื่น ๆ (พิมพ์เพิ่ม)', sd: 'จำนวน SD card ที่ส่ง',
       kitCond: 'สภาพอุปกรณ์', kitOk: 'ปกติ', kitBad: 'เสียหาย / มีปัญหา', kitNote: 'อธิบายปัญหาอุปกรณ์', issues: 'วันนี้เจอปัญหาหรืออุปสรรคอะไรระหว่างถ่ายทำบ้าง? *', min20: 'กรุณากรอกอย่างน้อย 20 ตัวอักษร', min20Ph: 'อย่างน้อย 20 ตัวอักษร', noIss: 'วันนี้ไม่มีปัญหา', nextQ: 'วันนี้ยังมีที่ให้ถ่ายต่ออีกไหม?', nextYes: 'มีที่ถ่ายต่อ', nextNo: 'ไม่มีแล้ว', pickOne: 'กรุณาเลือก', whyChips: 'สาเหตุที่ถ่ายได้ไม่ถึงเป้า (เลือกได้หลายข้อ)', whyChipErr: 'กรุณาเลือกสาเหตุอย่างน้อย 1 ข้อ', whyTxt: 'อธิบายเพิ่มเติมว่าทำไมวันนี้ถึงถ่ายได้ไม่ถึง 5 ชม. *', streakWarn: n => `⚠️ ถ่ายได้ไม่ถึงเป้า 5 ชม. ติดต่อกัน ${n} วันแล้ว`, streakBody: 'เป้าหมายการถ่ายคือ 5 ชม./วัน รบกวนระบุสาเหตุให้ชัดเจน เพื่อให้ทีมช่วยแก้ไขปัญหาได้ตรงจุด', weekNow: (w, g) => `📊 ยอดถ่ายสัปดาห์นี้: ${w} / ${g} ชม.`, chips: ['สถานที่ปิด / ไม่มีงานให้ถ่าย', 'สถานที่ไม่อนุญาตให้ถ่าย', 'อุปกรณ์มีปัญหา', 'แบตหมด', 'ใช้เวลาเดินทาง', 'รอเริ่มงาน / รองานจากสถานที่', 'อื่น ๆ'], sendEod: '✅ ส่ง EOD', req: 'กรุณากรอก',
       hoursBad: 'กรุณาเลือกชั่วโมงและนาที', stSaved: 'บันทึกในเครื่องแล้ว', stSending: 'กำลังส่ง…', stSent: 'ส่งแล้ว', stFailed: 'ส่งไม่สำเร็จ', stPending: 'รอส่ง (ไม่มีสัญญาณ)',
       pendingNote: n => `มี ${n} รายการรอส่ง · ระบบจะส่งเองเมื่อมีสัญญาณและเปิดแอปอยู่`, retry: 'ส่งอีกครั้ง', discard: 'ลบรายการนี้', discardQ: 'ลบรายการที่ยังส่งไม่สำเร็จนี้ใช่ไหม? (ข้อมูลนี้จะหายไป)',
@@ -57,7 +57,7 @@
       shoot: '📷 Photo of the storefront to check in', shootHint: 'In-app camera only (no photos from the gallery)',
       kit: 'Kit', confirmIn: '✅ Confirm check-in', retake: 'Retake', cancel: 'Cancel', far: m => `⚠️ ${m} m from the venue (over 200 m) · saved, but will be reviewed`,
       working: 'Working at', since: 'since', eodBtn: '🏁 Finish / send EOD', fixBtn: 'Wrong venue? Fix it', fixTitle: 'Fix check-in', fixHint: 'Pick the right venue and take a new photo. Your start time stays the same.',
-      eodTitle: 'Send EOD', hours: 'Time filmed', hUnit: 'h', mUnit: 'min', hPick: 'Pick hours', total: (h, m) => `Total ${h} h ${m} min`, sending: 'Sending…', sentClose: 'Sent · closing…', postedSaving: 'Posted ✓ saving…', sentOk: 'Sent', pendingSaved: 'Saved on the phone · no signal yet. It will send by itself when there is signal. Keep the app open.', msgIn: 'Check in', msgOut: 'Check out', msgFilmed: 'Filmed', msgSd: 'SD', msgKit: 'Kit', msgPractice: 'practice', msgFar: m => `${m} m from venue`, msgNote: 'Note', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
+      eodTitle: 'Send EOD', hours: 'Time filmed', hUnit: 'h', mUnit: 'min', hPick: 'Pick hours', total: (h, m) => `Total ${h} h ${m} min`, sending: 'Sending…', sentClose: 'Sent · closing…', postedSaving: 'Posted ✓ saving…', photoUp: 'Uploading photo…', sentOk: 'Sent', pendingSaved: 'Saved on the phone · no signal yet. It will send by itself when there is signal. Keep the app open.', msgIn: 'Check in', msgOut: 'Check out', msgFilmed: 'Filmed', msgSd: 'SD', msgKit: 'Kit', msgPractice: 'practice', msgFar: m => `${m} m from venue`, msgNote: 'Note', tasks: 'Tasks done today', tasksOther: 'Other tasks (type)', sd: 'SD cards handed in',
       kitCond: 'Kit condition', kitOk: 'OK', kitBad: 'Damaged / problem', kitNote: 'Describe the kit problem', issues: 'What problems or obstacles did you hit while filming today? *', min20: 'Please write at least 20 characters', min20Ph: 'At least 20 characters', noIss: 'No problems today', nextQ: 'Do you have another place to film today?', nextYes: 'Yes, another place', nextNo: 'No, done', pickOne: 'Please choose', whyChips: 'Why below target (pick any)', whyChipErr: 'Pick at least 1 reason', whyTxt: 'Explain why you filmed under 5 h today *', streakWarn: n => `⚠️ Under the 5 h target ${n} days in a row`, streakBody: 'Target is 5 h/day. Please give a clear reason so the team can fix the right problem.', weekNow: (w, g) => `📊 This week: ${w} / ${g} h`, chips: ['Venue closed / no work', 'Venue did not allow filming', 'Equipment problem', 'Battery ran out', 'Travel time', 'Waiting to start / for venue work', 'Other'], sendEod: '✅ Send EOD', req: 'Required',
       hoursBad: 'Pick hours and minutes', stSaved: 'Saved on phone', stSending: 'Sending…', stSent: 'Sent', stFailed: 'Not sent', stPending: 'Waiting to send (no signal)',
       pendingNote: n => `${n} waiting to send · sends automatically when there is signal and the app is open`, retry: 'Send again', discard: 'Delete this', discardQ: 'Delete this unsent entry? (It will be lost)',
@@ -131,7 +131,8 @@
     const msgs = [{ type: 'text', text: text.slice(0, 4900) }];
     if (photoUrl) msgs.push({ type: 'image', originalContentUrl: photoUrl, previewImageUrl: photoUrl + '=w480' });
     if (!APP().canPost()) { let ty = ''; try { const c = APP().liff().getContext(); ty = c && c.type; } catch (e) { } logErr('post_skip', 'context:' + ty, 'not opened from a chat'); }
-    if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages(msgs).catch(e => photoUrl ? APP().liff().sendMessages(msgs.slice(0, 1)) : Promise.reject(e)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
+    const textOnly = e => { logErr('post_img', e && e.name, e && e.message); return APP().liff().sendMessages(msgs.slice(0, 1)); };   // 0.7.12: record when LINE refuses the picture
+    if (APP().canPost()) { try { await Promise.race([APP().liff().sendMessages(msgs).catch(e => photoUrl ? textOnly(e) : Promise.reject(e)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))]); posted = true; } catch (e) { logErr('post', e && e.name, e && e.message); } }
     if (!posted) { try { const lf = APP().liff(); if (lf.isApiAvailable && lf.isApiAvailable('shareTargetPicker')) { const r = await lf.shareTargetPicker(msgs, { isMultiple: false }); posted = !!(r && r.status === 'success'); } } catch (e) { logErr('share', e && e.name, e && e.message); } }
     return posted;
   }
@@ -522,12 +523,15 @@
       $('attRetake').disabled = true;
       const up = A.up;
       A.shot = null; A.fixing = null; A.venuePick = ''; A.up = null;
-      if (up && up.data === body.photo) {   // photo already uploading since the sheet opened: wait a little for its id
-        $('attGo').disabled = true;
-        const id = up.id || await Promise.race([up.p, new Promise(r => setTimeout(() => r(null), 6000))]);
-        if (id) body.photoId = id;
-        $('attGo').disabled = false;
+      if (up && up.data === body.photo) {   // photo already uploading since the sheet opened: wait for its id
+        // 0.7.12: the group post needs the uploaded photo's link. Uploads take ~7–10 s (longer on weak signal); the old 6 s wait
+        // gave up too early and the post went out without the picture. Wait up to 25 s and say what is happening.
+        if (!up.id) busyBtn($('attGo'), true, t('photoUp'));
+        const id = up.id || await Promise.race([up.p, new Promise(r => setTimeout(() => r(null), 25000))]);
+        busyBtn($('attGo'), false);
+        if (id) body.photoId = id; else logErr('post_nophoto', 'upload_slow', 'photo not uploaded in 25 s');
       }
+      else logErr('post_nophoto', up ? 'photo_changed' : 'no_upload', 'no pre-upload for this photo');
       submit('checkin', body, $('attGo'), $('attGoErr'), msg);
     };
     void s;

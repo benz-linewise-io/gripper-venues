@@ -154,7 +154,18 @@ with sync_playwright() as p:
     pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
     p1 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
     check('📊 ยอดถ่ายสัปดาห์นี้: 3 / 30 ชม.' in p1 and '⏳' not in p1 and '🔥' not in p1, 'short day + another place: post has week total, no reason line')
-    m2 = checkin('mv3')
+    # 0.7.12: slow photo upload (9 s) — the post must still carry the picture
+    check('[image ' in m1, '1st check-in post carries the photo')
+    pg.evaluate("sessionStorage.setItem('mock_photo_ms', '9000')")
+    pg.select_option('#attVenue', 'mv3'); pg.wait_for_timeout(200); pg.click('#attShoot')
+    if pg.locator('#agGo').count(): pg.click('#agGo')
+    pg.wait_for_selector('#attSnap', timeout=5000); pg.wait_for_timeout(600); pg.click('#attSnap'); pg.wait_for_selector('#attGo', timeout=5000)
+    pg.click('#attGo'); pg.wait_for_timeout(1500)
+    check('กำลังอัปโหลดรูป' in pg.inner_text('#attGo'), 'slow photo: button says the photo is uploading')
+    pg.wait_for_selector('#attEodBtn', timeout=20000); pg.wait_for_timeout(600)
+    m2 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+    check('[image ' in m2, 'slow photo (9 s): post still carries the photo')
+    pg.evaluate("sessionStorage.removeItem('mock_photo_ms')")
     check('ร้านที่ 2 ของวัน' in m2 and 'เข้างานสาย' not in m2 and 'เริ่มงาน' not in m2, f'2nd venue: no late, shows ร้านที่ 2 ({[l for l in m2.splitlines() if "🕘" in l]})')
     pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '1'); pg.wait_for_timeout(100)
     check(pg.is_visible('#eShort'), '2nd venue: day total 4 h still short')

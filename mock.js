@@ -99,7 +99,7 @@
       case 'attDayInfo': return { ok: true, approver: true, day: { status: 'worked', travel: sessionStorage.getItem('mock_tr') || 'Ineligible', travelReason: 'สาย 46 นาที', net: 7 }, decided: sessionStorage.getItem('mock_tr') ? 'allow' : '' };
       case 'attSetInternalCode': return String(b.code || '').length < 4 ? { ok: false, code: 'invalid', message: 'รหัสต้องยาว 4–32 ตัว' } : { ok: true, set: true };
       case 'attBootstrap': return { ok: true, enabled: true, lead: as === 'admin', today, practiceToday: attPractice, cfg: { gpsRadiusM: 200, branchPickM: 50, gpsPoorAccM: 100, kits: attKits, supKits: attKits.slice(0, 10), maxFilmedHours: 16, maxSdCards: 30, practiceForce: false }, venues: attVen, dc: dc && Object.assign({}, dc), sessions: attSess.filter(s => s.employee_id === 'VN-TH-91').map(attOut), verified: dc && !dc.sup ? [['2026-12-19', 4.2, 5], ['2026-12-20', 4.5, 5]] : [] };
-      case 'attPhoto': { const n = +(sessionStorage.getItem('mock_photo_n') || 0) + 1; sessionStorage.setItem('mock_photo_n', n); await new Promise(r => setTimeout(r, 300)); return { ok: true, photoId: 'ph-' + n }; }
+      case 'attPhoto': { const n = +(sessionStorage.getItem('mock_photo_n') || 0) + 1; sessionStorage.setItem('mock_photo_n', n); await new Promise(r => setTimeout(r, +(sessionStorage.getItem('mock_photo_ms') || 300))); return { ok: true, photoId: 'ph-' + n }; }
       case 'attCheckIn': {
         sessionStorage.setItem('mock_lastCheckin', JSON.stringify({ photoId: b.photoId || '', hasPhoto: !!b.photo }));
         if (attSess.some(s => s.employee_id === 'VN-TH-91' && s.status === 'open' && s.session_id !== b.replaceSessionId)) return { ok: false, code: 'open_session', message: 'ยังมีงานที่ยังไม่ได้ส่ง EOD' };
