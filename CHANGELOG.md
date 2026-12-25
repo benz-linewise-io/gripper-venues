@@ -1,5 +1,8 @@
 # Changelog
 
+## server 0.9.10 — footage → location by clip time
+- A camera can visit two locations in one day (GR19/GR20: Winnergem morning, NSP afternoon). Task footage now goes to the visit (check-in → EOD) its first clip falls in, like the dashboard. Before, all of that day went to the last location. Server only.
+
 ## 0.7.16 / server 0.9.9 — DCs add new platform tasks from the EOD
 - Under the task box: "เพิ่มงานใหม่จากแพลตฟอร์ม" (paste the exact platform name). Saved for everyone, put first in this location's list and picked in the empty row. Task list keeps who added it.
 - Hint under the task box: tasks created today/yesterday may not be in the location list yet → "แสดงงานทั้งหมด", else add it.

@@ -787,6 +787,11 @@ t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per ta
   const ld = call({ action: 'attLeadData', idToken: LEAD });
   assert.ok(ld.taskList.includes('packing_pencil'));
   // 0.9.8: venue tasks also from uploaded footage (pull Task videos × Camera hours kit/day → venue)
+  // a camera at two locations the same day: clip time decides (GR19 Winnergem 09:00–12:00, NSP 13:00–17:00)
+  const vis = ctx.TK.visits([{ kit: 'GR19', work_date: '2026-12-23', venue_id: 'BKK-07', session_id: 'a', eod_id: 'ea' }, { kit: 'GR19', work_date: '2026-12-23', venue_id: 'BKK-15', session_id: 'b', eod_id: 'eb' }],
+    [{ session_id: 'a', photo_time: '2026-12-23T09:00:00+07:00' }, { session_id: 'b', photo_time: '2026-12-23T13:00:00+07:00' }],
+    [{ eod_id: 'ea', submit_time: '2026-12-23T12:00:00+07:00' }, { eod_id: 'eb', submit_time: '2026-12-23T17:00:00+07:00' }])['GR19|2026-12-23'];
+  assert.deepStrictEqual([ctx.TK.pick(vis, '09:21'), ctx.TK.pick(vis, '14:05'), ctx.TK.pick(vis, '12:30'), ctx.TK.pick(vis, '08:30')], ['BKK-07', 'BKK-15', 'BKK-07', 'BKK-07']);
   const pull = env.addBook('Grape platform pull COPY'); const tv = pull.insertSheet('Task videos');
   tv.getRange(1, 1, 4, 7).setValues([['kit', 'film_date', 'task', 'first_start', 'head_sec', 'left_sec', 'right_sec'],
     ['GR14', '2026-12-25', 'box_pack', '09:00:00', 600, 590, 600], ['GR04', '2026-12-25', 'towel_folding', '09:00:00', 300, 300, 300], ['GR14', '2026-12-25', 'unknown', '10:00:00', 50, 50, 50]]);
