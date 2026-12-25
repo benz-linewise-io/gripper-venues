@@ -84,6 +84,12 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   P3.Sessions.push({ session_id: 's7', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'Choice Mart', venue_id: 'BKK-02', work_date: '2026-12-17', status: 'closed', mode: 'official', seq: 2, photo_time: '2026-12-17T13:00:00.000+07:00' });
   const TK = JSON.parse(JSON.stringify(buildData_(P3, '2026-12-19'))).plat.tasks;
   assert.deepStrictEqual(TK.map(o => [o.task, o.h, o.vid]), [['pack_spoons', 0.99, 'BKK-15'], ['box_pack', 0.48, 'BKK-02']], 'kit-day shortest camera split by task share; location = last check-in before the first clip');
+  // rooms: one supervisor check-in, each camera's own location from Camera hours
+  const P6 = JSON.parse(JSON.stringify(P)); P6['Camera hours'].forEach(c => { if (c.eod_id === 'e2') Object.assign(c, { session_id: 's2' }, c.kit === 'GR02' ? { venue_id: 'WH-02', venue_name: 'ห้อง 2' } : {}); });
+  ['GR01', 'GR02'].forEach(k => P6.TaskVideos.push({ kit: k, film_date: '2026-12-17', task: 'same_task', first_start: '09:00:00', head_sec: 3600, left_sec: 3600, right_sec: 3600 }));
+  const D6 = JSON.parse(JSON.stringify(buildData_(P6, '2026-12-19')));
+  assert.deepStrictEqual(D6.plat.tasks.filter(o => o.task === 'same_task').map(o => [o.kit, o.vid]), [['GR01', 'SKN-01'], ['GR02', 'WH-02']], 'uploaded hours follow the camera room');
+  assert.deepStrictEqual(D6.rows.filter(r => r.emp === 'VN-TH-020').map(r => [r.kit, r.vid, r.venue]), [['GR01', 'SKN-01', 'โรงงาน'], ['GR02', 'WH-02', 'ห้อง 2']], 'reported hours too');
   const P5 = JSON.parse(JSON.stringify(P3)); P5.Scenes.forEach((r, i) => r.review_status = i === 0 ? 'reviewed' : 'unreviewed');
   const RV = JSON.parse(JSON.stringify(buildData_(P5, '2026-12-19'))).plat.rev;
   assert.strictEqual(RV.done, 1, 'reviewed scenes counted'); assert.ok(RV.all >= RV.done, 'total scenes counted');

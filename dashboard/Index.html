@@ -253,6 +253,8 @@
 
   // What's new: newest first. v = deploy version; tab = where to look
   const LOG = [
+    { d: '2026-12-25', v: 'v28', it: [
+      ['🏭', 'Ruam Saeng Silp 1 and 2 hours now split by camera', 'แยกชั่วโมงร่วมแสงศิลป์ 1 และ 2 ตามกล้อง', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v27', it: [
       ['🧩', 'Reported hours per site moved into the table above; the separate Sites table is gone', 'รวมชั่วโมงที่รายงานต่อสถานที่ไว้ในตารางด้านบน และนำตาราง "สถานที่" ที่ซ้ำกันออก', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v26', it: [
@@ -640,6 +642,9 @@
       const ds = up.slice(-3), pace = ds.length ? sum(l.filter(o => ds.includes(o.d)), o => o.h) / ds.length : 0;
       const left = Math.max(0, CAP - used), n = pace > 0 ? Math.ceil(left / pace) : null, pct = Math.min(100, 100 * used / CAP);
       return `<div class="cap" title="${esc(t('capPace', f1(pace)))}"><span class="capbar"><span style="width:${pct.toFixed(0)}%"></span></span>${esc(t('capTxt', f1(used), CAP, n, f1(pace)))}</div>`; };
+    // rooms of one building tracked as separate locations: also show the building's combined hours
+    const ROOMS = ['WH-01', 'WH-02'], bld = v => { if (!ROOMS.includes(v.vid)) return ''; const l = all.filter(o => ROOMS.includes(o.vid)); if (uniq(l.map(o => o.vid)).length < 2) return '';
+      return `<div class="muted" style="font-size:12px">1 + 2: ${esc(t('capTxt', f1(sum(l, o => o.h)), CAP, null))}</div>`; };
     const TCAP = 50, taskCap = (vk, x) => { const l = all.filter(o => o.vid + '|' + o.venue === vk && o.task === x), used = sum(l, o => o.h);
       const up = uniq(l.map(o => o.d)).sort(); if (up.length > 1 && busy.has(up[up.length - 1])) up.pop();
       const ds = up.slice(-3), pace = ds.length ? sum(l.filter(o => ds.includes(o.d)), o => o.h) / ds.length : 0, n = used >= TCAP ? 0 : pace > 0 ? Math.ceil((TCAP - used) / pace) : null;
@@ -647,7 +652,7 @@
     const nameOf = (kit, d) => { const s = (S.D.sess || []).find(x => x.kit === kit && x.d === d); if (s) return s.who; const r = (S.D.rows || []).find(x => x.kit === kit && x.d === d); return S.D.holder[kit] || (r ? r.who : ''); };
     const detail = (k, x) => { const m = L.filter(o => o.vid + '|' + o.venue === k && o.task === x.x); return uniq(m.map(o => o.d)).sort().reverse().map(d => { const md = m.filter(o => o.d === d).sort((a, b) => b.h - a.h);
       return `<tr class="tkd"><td>${esc(dLabel(d))}<div class="chips2">${md.map(o => `<span class="tag">${esc(o.kit)}${nameOf(o.kit, d) ? ' · ' + esc(nameOf(o.kit, d)) : ''} <b>${f1(o.h)}</b></span>`).join('')}</div></td><td class="n"></td><td class="n hide-sm">${md.length}</td><td class="n">${f1(sum(md, o => o.h))}</td><td class="n hide-sm"></td><td class="n"></td><td class="n hide-sm"></td><td class="n hide-sm"></td><td class="n hide-sm"></td></tr>`; }).join(''); };
-    const row = v => `<tr class="tkv"><td><b>${esc(v.vid)}</b> ${esc(v.name)}${v.vid ? capTxt(v) : ''}</td><td class="n">${v.days}</td><td class="n hide-sm">${v.cams}</td><td class="n"><b>${f1(v.h)}</b></td>${repCell(v)}${pc(v.tk.flatMap(x => x.pp), v.h)}</tr>` +
+    const row = v => `<tr class="tkv"><td><b>${esc(v.vid)}</b> ${esc(v.name)}${v.vid ? capTxt(v) + bld(v) : ''}</td><td class="n">${v.days}</td><td class="n hide-sm">${v.cams}</td><td class="n"><b>${f1(v.h)}</b></td>${repCell(v)}${pc(v.tk.flatMap(x => x.pp), v.h)}</tr>` +
       v.tk.filter(x => !(taskName(x.x) === t('tkUnknown') && x.h < 0.5)).map(x => { const key = v.vid + '|' + v.name + '|' + x.x, op = S.tkOpen.has(key); return `<tr class="tkt${op ? ' open' : ''}" data-tko="${esc(key)}"><td><span class="car">${op ? '▾' : '▸'}</span> ${esc(taskName(x.x))}${x.x && x.x !== 'unknown' && !/UNABLE/.test(x.x) && v.vid ? taskCap(v.vid + '|' + v.name, x.x) : ''}</td><td class="n">${x.days}</td><td class="n hide-sm">${x.cams}</td><td class="n">${f1(x.h)}</td><td class="n hide-sm"></td>${pc(x.pp, x.h)}</tr>` + (op ? detail(v.vid + '|' + v.name, x) : ''); }).join('');
     return `<div class="card" data-k="tkTitle" id="tkCard"><h2>${esc(t('tkTitle'))}</h2>${pulledPill()}<p class="sub">${esc(t('tkSub'))}</p>
       ${vk.length ? `<div class="tw"><table class="tktab"><tr>${th('cVT', 'tipVT')}${th('cDays', 'tipDays', 'n')}${th('cCams', 'tipCams', 'n hide-sm')}${th('cUpH', 'tipUp', 'n')}${th('cRepH', 'tipRep', 'n hide-sm')}${th('colOkP', 'tipOkP', 'n')}${th('colOkH', 'tipOkH', 'n hide-sm')}${th('colWait', 'tipWait', 'n hide-sm')}${th('colReady', 'tipReady', 'n hide-sm')}</tr>${grouped(vk, 9, row, l => t('tkVenues', l.length))}</table></div>`

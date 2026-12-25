@@ -65,7 +65,7 @@ function buildData_(T, today) {
     }
     list.forEach(function (c) {
       var org = String(c.org || (isSup(d) ? cfg.supOrg : cfg.dcOrg));
-      rows.push(Object.assign({}, base, { org: org, sup: isSup(d) || org === cfg.supOrg, kit: String(c.kit), h: Number(c.filmed_hours) || 0, sd: Number(c.sd_cards) || 0, bad: c.kit_condition === 'damaged' }));
+      rows.push(Object.assign({}, base, { venue: String(c.venue_name || base.venue), vid: String(c.venue_id || base.vid), org: org, sup: isSup(d) || org === cfg.supOrg, kit: String(c.kit), h: Number(c.filmed_hours) || 0, sd: Number(c.sd_cards) || 0, bad: c.kit_condition === 'damaged' }));
     });
   });
   // cameras each org owns (to show "x of y reporting")
@@ -161,11 +161,12 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     o.rep = Math.round(o.rep * 100) / 100; o.ph = Math.round(o.ph * 100) / 100; return o; });
   // Hours per task per location (Task videos tab: kit, film_date, task, first_start, head/left/right seconds).
   // Location = the session that camera was checked in with that day (the last check-in at or before the first clip);
-  // the supervisor team's cameras use the supervisor's check-in.
+  // the supervisor team's cameras use the room picked per camera in the EOD (Camera hours), else the supervisor's check-in.
+  var camV = {}; (T['Camera hours'] || []).forEach(function (c) { if (c.venue_id) camV[c.session_id + '|' + String(c.kit).toUpperCase()] = { venue: String(c.venue_name || ''), vid: String(c.venue_id) }; });
   var sessK = {}; (T.Sessions || []).forEach(function (x) { if (x.status === 'replaced' || String(x.mode) === 'practice') return;
     var d = day_(x.work_date), dc = dcs[x.employee_id] || {}, ks = String(x.kit || '').toUpperCase();
     var keys = /^GR\d+$/.test(ks) ? [ks] : isSup(dc) ? Object.keys(sup) : [];
-    keys.forEach(function (k) { (sessK[d + '|' + k] = sessK[d + '|' + k] || []).push({ t: tin_(x.original_photo_time || x.photo_time), venue: String(x.venue_name || ''), vid: String(x.venue_id || '') }); }); });
+    keys.forEach(function (k) { (sessK[d + '|' + k] = sessK[d + '|' + k] || []).push(Object.assign({ t: tin_(x.original_photo_time || x.photo_time), venue: String(x.venue_name || ''), vid: String(x.venue_id || '') }, camV[x.session_id + '|' + k] || {})); }); });
   // A kit-day's uploaded hours (shortest of the 3 cameras' day totals) are split across its tasks by each task's
   // longest camera, so a head clip matched to the other task doesn't zero a task out.
   var tkd = {}; (T.TaskVideos || []).forEach(function (r) { var key = day_(r.film_date) + '|' + String(r.kit || '').toUpperCase(), o = tkd[key] = tkd[key] || { s: [0, 0, 0], w: 0 };
