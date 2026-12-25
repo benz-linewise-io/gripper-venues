@@ -84,6 +84,9 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   P3.Sessions.push({ session_id: 's7', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'Choice Mart', venue_id: 'BKK-02', work_date: '2026-12-17', status: 'closed', mode: 'official', seq: 2, photo_time: '2026-12-17T13:00:00.000+07:00' });
   const TK = JSON.parse(JSON.stringify(buildData_(P3, '2026-12-19'))).plat.tasks;
   assert.deepStrictEqual(TK.map(o => [o.task, o.h, o.vid]), [['pack_spoons', 0.99, 'BKK-15'], ['box_pack', 0.48, 'BKK-02']], 'kit-day shortest camera split by task share; location = last check-in before the first clip');
+  const P5 = JSON.parse(JSON.stringify(P3)); P5.Scenes.forEach((r, i) => r.review_status = i === 0 ? 'reviewed' : 'unreviewed');
+  const RV = JSON.parse(JSON.stringify(buildData_(P5, '2026-12-19'))).plat.rev;
+  assert.strictEqual(RV.done, 1, 'reviewed scenes counted'); assert.ok(RV.all >= RV.done, 'total scenes counted');
   const P4 = JSON.parse(JSON.stringify(P3));
   P4.Pipeline = [{ task: 'pack_spoons', upload_date: '2026-12-17', raw_sec: 10800, matched_sec: 7200, matching_sec: 0, match_failed_sec: 3600, ready_sec: 1800 },
     { task: 'pack_spoons', upload_date: '2026-12-18', raw_sec: 0, matched_sec: 0, matching_sec: 0, match_failed_sec: 0, ready_sec: 900 },
