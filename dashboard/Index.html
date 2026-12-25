@@ -63,6 +63,9 @@
   th:first-child .tip:hover::after, th:first-child .tip:focus::after { left: 0; right: auto; }
   .tktab td:first-child { min-width: 200px; } .tktab th .tip { white-space: normal; } .tktab th { vertical-align: bottom; } @media (max-width: 700px) { .tktab td:first-child { min-width: 0; } }
   .tkn { display: inline-block; font-size: 11.5px; font-weight: 600; border-radius: 6px; padding: 1px 7px; margin-top: 3px; background: #f3f4f6; color: #4b5563; } .tkn.soon { background: #fef3c7; color: #92400e; } .tkn.full { background: #fee2e2; color: #b91c1c; }
+  .vchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; } .vchips .lbl { font-size: 12px; color: var(--mut); margin-left: 6px; cursor: pointer; text-decoration: underline dotted; }
+  .vchips button { border: 1px solid var(--bd); background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; color: var(--tx); } .vchips button.on { background: var(--tx); color: #fff; border-color: var(--tx); }
+  @media (min-width: 701px) { .tw.stick { overflow: visible; } .tw.stick th { position: sticky; top: 0; z-index: 3; background: #fff; box-shadow: 0 1px 0 var(--bd); } }
   .failn { color: #b91c1c; font-size: 11px; white-space: nowrap; }
   .fbar input[type=date], .srch { border: 1px solid var(--bd); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; background: #fff; }
   .dates { display: inline-flex; gap: 4px; align-items: center; } .srch { flex: 1 1 180px; min-width: 150px; }
@@ -127,7 +130,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const f1 = h => (Math.round(h * 10) / 10).toFixed(1);
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
-  const S = { org: '', from: '', to: '', quick: 'all', q: '', fix: '', prac: false, tab: 'over', open: new Set(), tkOpen: new Set(), plOpen: new Set(), plShut: new Set(), fold: new Set(JSON.parse(ls.get('grape_dash_fold', '[]')).concat(ls.get('grape_dash_fold_v2', '') ? [] : ['orgTitle'])), lang: ls.get('grape_dash_lang', 'th'), D: null };
+  const S = { org: '', from: '', to: '', quick: 'all', q: '', fix: '', prac: false, tab: 'over', open: new Set(), tkOpen: new Set(), vSel: new Set(), plOpen: new Set(), plShut: new Set(), fold: new Set(JSON.parse(ls.get('grape_dash_fold', '[]')).concat(ls.get('grape_dash_fold_v2', '') ? [] : ['orgTitle'])), lang: ls.get('grape_dash_lang', 'th'), D: null };
   if (!ls.get('grape_dash_fold_v3', '')) { ls.set('grape_dash_fold_v3', '1'); ['dodTitle', 'sitesTitle'].forEach(k => S.fold.add(k)); ls.set('grape_dash_fold', JSON.stringify([...S.fold])); }
   if (!ls.get('grape_dash_fold_v2', '')) { ls.set('grape_dash_fold_v2', '1'); ls.set('grape_dash_fold', JSON.stringify([...S.fold])); }   // Teams card on the Overview starts closed
   const COLORS = ['var(--bkk)', 'var(--skn)', '#10b981', '#8b5cf6'];
@@ -239,6 +242,8 @@
     document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => send(b.dataset.res, !!b.dataset.undo));
     const pf = $('fxPassForm'); if (pf) pf.onsubmit = e => { e.preventDefault(); S.pass = $('fxPass').value.trim(); if (S.pass && S.ask) send(S.ask.k, S.ask.undo); };
     const pc = $('fxPassX'); if (pc) pc.onclick = () => { S.ask = null; S.fxMsg = ''; draw(); };
+    document.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { const k = b.dataset.vs; if (!k) S.vSel.clear(); else S.vSel.has(k) ? S.vSel.delete(k) : S.vSel.add(k); draw(); });
+    document.querySelectorAll('[data-vt]').forEach(b => b.onclick = () => { const ks = b.dataset.vt.split(','), on = ks.every(k => S.vSel.has(k)); ks.forEach(k => on ? S.vSel.delete(k) : S.vSel.add(k)); draw(); });
     document.querySelectorAll('[data-tko]').forEach(r => r.onclick = () => { const k = r.dataset.tko; S.tkOpen.has(k) ? S.tkOpen.delete(k) : S.tkOpen.add(k); draw(); });
     document.querySelectorAll('[data-plk]').forEach(r => r.onclick = () => { const k = r.dataset.plk, isOpen = r.classList.contains('open');
       if (isOpen) { S.plOpen.delete(k); S.plShut.add(k); } else { S.plOpen.add(k); S.plShut.delete(k); } draw(); });
@@ -254,6 +259,8 @@
 
   // What's new: newest first. v = deploy version; tab = where to look
   const LOG = [
+    { d: '2026-12-25', v: 'v32', it: [
+      ['🔎', 'Filter the Sites & tasks table by venue or team (pick several); column headers stay on top when scrolling', 'กรองตารางสถานที่และงานตามสถานที่หรือทีมได้ (เลือกได้หลายแห่ง) และหัวตารางค้างไว้ด้านบนเมื่อเลื่อนลง', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v31', it: [
       ['🔟', 'Each location shows its task count against the 10-task limit', 'แสดงจำนวนงานต่อสถานที่ เทียบกับลิมิต 10 งาน', 'sites', 'tkTitle'],
       ['↕️', '"Task not identified yet" now sits at the bottom of each location', 'ย้าย “ยังระบุงานไม่ได้” ไปไว้ท้ายรายการงานของแต่ละสถานที่', 'sites', 'tkTitle'] ] },
@@ -628,7 +635,7 @@
   function taskCard() {
     const P = S.D.plat; if (!P || !P.tasks || !P.tasks.length) return '';
     const L = taskRows(), PP = pipeRows();
-    const vk = uniq(L.map(o => o.vid + '|' + o.venue)).map(k => { const l = L.filter(o => o.vid + '|' + o.venue === k);
+    let vk = uniq(L.map(o => o.vid + '|' + o.venue)).map(k => { const l = L.filter(o => o.vid + '|' + o.venue === k);
       const tk = uniq(l.map(o => o.task)).map(x => { const m = l.filter(o => o.task === x), pp = PP.filter(o => o.task === x && o.vid + '|' + o.venue === k); return { x, h: sum(m, o => o.h), days: uniq(m.map(o => o.d)).length, cams: uniq(m.map(o => o.kit)).length, pp }; }).sort((a, b) => (taskName(a.x) === t('tkUnknown')) - (taskName(b.x) === t('tkUnknown')) || b.h - a.h);   // unidentified footage last
       return { vid: k.split('|')[0], name: k.split('|').slice(1).join('|') || t('tkNoVenue'), org: l[0].org, h: sum(l, o => o.h), days: uniq(l.map(o => o.d)).length, cams: uniq(l.map(o => o.kit)).length, tk }; }).sort((a, b) => b.h - a.h);
     const max = Math.max(1, ...vk.map(v => v.h));
@@ -636,6 +643,11 @@
     // a site with reported hours but nothing uploaded yet still gets a row (e.g. its first filming day)
     uniq(RP.filter(r => r.vid && r.h > 0).map(r => r.vid)).filter(id => !vk.some(v => v.vid === id)).forEach(id => { const l = RP.filter(r => r.vid === id);
       vk.push({ vid: id, name: l[0].venue, org: l[0].org, h: 0, days: uniq(l.map(r => r.d)).length, cams: uniq(l.map(r => r.kit)).length, tk: [] }); });
+    // venue filter for this table (several can be picked; none = all)
+    const vkey = v => v.vid || '∅', vAll = vk.slice(), vSel = new Set([...S.vSel].filter(k => vAll.some(v => vkey(v) === k)));
+    if (vSel.size) vk = vk.filter(v => vSel.has(vkey(v)));
+    const chips = `<div class="vchips"><button data-vs="" class="${vSel.size ? '' : 'on'}">${esc(t('all'))}</button>${S.D.orgs.map(o => { const l = vAll.filter(v => v.org === o.name); if (!l.length) return '';
+      return `<span class="lbl" data-vt="${esc(l.map(vkey).join(','))}">${esc(o.name)}</span>` + l.map(v => `<button data-vs="${esc(vkey(v))}" class="${vSel.has(vkey(v)) ? 'on' : ''}" title="${esc(v.name)}">${esc(v.vid || v.name)}${v.vid ? ' ' + esc(v.name.length > 14 ? v.name.slice(0, 13) + '…' : v.name) : ''}</button>`).join(''); }).join('')}</div>`;
     const repCell = v => { const r = v.vid ? repOf(v.vid) : 0; if (!r) return '<td class="n hide-sm">—</td>'; const p = Math.round(100 * v.h / r); return `<td class="n hide-sm">${f1(r)} <span class="muted">(${p}%)</span></td>`; };
     // matched % = matched ÷ uploaded; waiting = uploaded − matched − failed (all in real filming hours)
     const pc = (l, up) => { if (!l.length) return '<td class="n">—</td><td class="n hide-sm">—</td><td class="n hide-sm">—</td><td class="n hide-sm">—</td>';
@@ -665,7 +677,7 @@
     const row = v => `<tr class="tkv"><td><b>${esc(v.vid)}</b> ${esc(v.name)}${v.vid ? capTxt(v) + bld(v) + tkBadge(v) : ''}</td><td class="n">${v.days}</td><td class="n hide-sm">${v.cams}</td><td class="n"><b>${f1(v.h)}</b></td>${repCell(v)}${pc(v.tk.flatMap(x => x.pp), v.h)}</tr>` +
       v.tk.filter(x => !(taskName(x.x) === t('tkUnknown') && x.h < 0.5)).map(x => { const key = v.vid + '|' + v.name + '|' + x.x, op = S.tkOpen.has(key); return `<tr class="tkt${op ? ' open' : ''}" data-tko="${esc(key)}"><td><span class="car">${op ? '▾' : '▸'}</span> ${esc(taskName(x.x))}${x.x && x.x !== 'unknown' && !/UNABLE/.test(x.x) && v.vid ? taskCap(v.vid + '|' + v.name, x.x) : ''}</td><td class="n">${x.days}</td><td class="n hide-sm">${x.cams}</td><td class="n">${f1(x.h)}</td><td class="n hide-sm"></td>${pc(x.pp, x.h)}</tr>` + (op ? detail(v.vid + '|' + v.name, x) : ''); }).join('');
     return `<div class="card" data-k="tkTitle" id="tkCard"><h2>${esc(t('tkTitle'))}</h2>${pulledPill()}<p class="sub">${esc(t('tkSub'))}</p>
-      ${vk.length ? `<div class="tw"><table class="tktab"><tr>${th('cVT', 'tipVT')}${th('cDays', 'tipDays', 'n')}${th('cCams', 'tipCams', 'n hide-sm')}${th('cUpH', 'tipUp', 'n')}${th('cRepH', 'tipRep', 'n hide-sm')}${th('colOkP', 'tipOkP', 'n')}${th('colOkH', 'tipOkH', 'n hide-sm')}${th('colWait', 'tipWait', 'n hide-sm')}${th('colReady', 'tipReady', 'n hide-sm')}</tr>${grouped(vk, 9, row, l => t('tkVenues', l.length))}</table></div>`
+      ${vAll.length > 1 ? chips : ''}${vk.length ? `<div class="tw stick"><table class="tktab"><tr>${th('cVT', 'tipVT')}${th('cDays', 'tipDays', 'n')}${th('cCams', 'tipCams', 'n hide-sm')}${th('cUpH', 'tipUp', 'n')}${th('cRepH', 'tipRep', 'n hide-sm')}${th('colOkP', 'tipOkP', 'n')}${th('colOkH', 'tipOkH', 'n hide-sm')}${th('colWait', 'tipWait', 'n hide-sm')}${th('colReady', 'tipReady', 'n hide-sm')}</tr>${grouped(vk, 9, row, l => t('tkVenues', l.length))}</table></div>`
         : `<p class="muted">${esc(t('plEmpty', '—'))}</p>`}</div>`;
   }
   // Overview: top tasks by uploaded hours, tap → Sites tab
