@@ -553,6 +553,15 @@ t('recompute + review queue + decisions (roles enforced, audited)', pinNow('2026
   const ch = new ctx.Tbl('ATT', 'Camera hours').all().filter(r => r.employee_id === 'VN-TH-020');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ch.map(r => [r.kit, Number(r.filmed_hours), r.org]))), [['GR01', 7.5, 'Samut Sakhon'], ['GR02', 6, 'Samut Sakhon']]);
   assert.ok(new ctx.Tbl('ATT', 'Camera hours').all().some(r => r.org === 'BKK' && /^GR/.test(r.kit)), 'DC EODs also land in Camera hours (org BKK)');
+  // 0.9.6 rooms: one check-in, each camera in its own location; no room sent (older app) → usual room; a pick wins
+  const rm = (sid, vid, cams) => { S2.insert({ session_id: sid, employee_id: 'VN-TH-020', work_date: '2026-12-18', mode: 'official', venue_id: vid, venue_name: 'ร่วมแสงศิลป์ 1', kit: 'NONE', photo_time: '2026-12-18T08:00:00.000+07:00', status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+    const b = { submissionId: uuid(), sessionId: sid, submitTime: '2026-12-18T17:00:00.000+07:00' };
+    ctx.writeEod_(S2.find('session_id', sid), ctx.eodValues_(Object.assign({}, b, { cameras: cams.map(c => ({ kit: c[0], room: c[1], filmedHours: 3, sdCards: 1 })) }), cfg), b, cfg, Date.parse(b.submitTime), 'U', '', '');
+    return JSON.stringify(new ctx.Tbl('ATT', 'Camera hours').all().filter(r => r.session_id === sid).map(r => r.kit + ':' + r.venue_id + ':' + r.venue_name)); };
+  assert.strictEqual(rm('rm-1', 'WH-01', [['GR03'], ['GR04'], ['GR05', 'WH-01'], ['GR07', 'WH-02']]), JSON.stringify(['GR03:WH-01:ร่วมแสงศิลป์ 1', 'GR04:WH-02:ร่วมแสงศิลป์ 2', 'GR05:WH-01:ร่วมแสงศิลป์ 1', 'GR07:WH-02:ร่วมแสงศิลป์ 2']));
+  assert.strictEqual(rm('rm-2', 'WH-02', [['GR01'], ['GR06']]), JSON.stringify(['GR01:WH-01:ร่วมแสงศิลป์ 1', 'GR06:WH-02:ร่วมแสงศิลป์ 2']), 'checked in at room 2: same result');
+  assert.strictEqual(rm('rm-3', 'BKK-05', [['GR04']]), JSON.stringify(['GR04:BKK-05:ร่วมแสงศิลป์ 1']), 'a venue without rooms keeps the check-in venue');
+  assert.strictEqual(bad([{ kit: 'GR01', room: 'BKK-99', filmedHours: 2, sdCards: 1 }]), 'room');
   // venues listing carries end / OT end for the app
   assert.strictEqual(ctx.attVenues_().find(v => v.uuid === 'ven-1').end, '17:00');
 }));
