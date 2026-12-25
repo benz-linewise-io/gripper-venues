@@ -47,7 +47,7 @@
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
       linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้',
-      tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
+      tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkShowAll: '▾ แสดงงานทั้งหมด', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
       tkFill: 'ระบบกรอกข้อมูลจากครั้งก่อนให้แล้ว หากงานและระยะเวลาต่อรอบเหมือนเดิม สามารถกดส่งได้เลย หากมีการเปลี่ยนแปลง กรุณาแก้ไขก่อนส่ง', tkNeed: 'กรุณาเลือกงานอย่างน้อย 1 งาน', tkNeedSec: 'กรุณาระบุระยะเวลาต่อรอบ',
       tkNewT: 'เพิ่มงานใหม่จากแพลตฟอร์ม', tkNewPh: 'วางชื่องาน (คัดลอกจากแพลตฟอร์มทั้งชื่อ)', tkNewGo: 'เพิ่มงาน', tkNewBad: 'ชื่องานต้องคัดลอกจากแพลตฟอร์มทั้งชื่อ (อังกฤษตัวเล็ก ตัวเลข และ _ เท่านั้น)', tkNewOk: 'เพิ่มแล้ว · DC จะเห็นในรายการเมื่อเปิดแอปครั้งถัดไป', tkNewDup: 'มีงานนี้ในรายการแล้ว'
     },
@@ -90,7 +90,7 @@
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
       linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today',
-      tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
+      tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkShowAll: '▾ Show all tasks', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
       tkFill: 'Filled in from last time. If the tasks and times are the same, just send. If anything changed, fix it before sending.', tkNeed: 'Pick at least 1 task', tkNeedSec: 'Enter the time per cycle',
       tkNewT: 'Add a new task from the platform', tkNewPh: 'Paste the task name (copy the full name from the platform)', tkNewGo: 'Add task', tkNewBad: 'Copy the full task name from the platform (lowercase letters, numbers and _ only)', tkNewOk: 'Added · DCs see it next time they open the app', tkNewDup: 'Already in the list'
     }
@@ -565,9 +565,13 @@
   // Names are the exact platform names; shown prettified. One box per DC EOD, one per team camera for the supervisor.
   const tkPretty = n => { const s = String(n || '').replace(/__/g, ' — ').replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
   const tkData = () => (A.data && A.data.tasks) || { list: [], byVenue: {} };
-  function tkOpts(vid, sel) {
+  // 0.7.15: only this location's tasks (its footage + what DCs picked there); last option opens the full list for a brand-new task.
+  // A location with no history yet shows the full list.
+  function tkOpts(vid, sel, all) {
     const D = tkData(), here = (D.byVenue[vid] || []).filter(x => D.list.includes(x)), rest = D.list.filter(x => !here.includes(x)).sort((a, b) => tkPretty(a).localeCompare(tkPretty(b)));
     const o = x => `<option value="${esc(x)}"${x === sel ? ' selected' : ''}>${esc(tkPretty(x))}</option>`;
+    const full = all || !here.length || (sel && !here.includes(sel));
+    if (!full) return `<option value="">${esc(t('tkPick'))}</option>${here.map(o).join('')}${rest.length ? `<option value="__all">${esc(t('tkShowAll'))}</option>` : ''}`;
     return `<option value="">${esc(t('tkPick'))}</option>${here.length ? `<optgroup label="${esc(t('tkHere'))}">${here.map(o).join('')}</optgroup><optgroup label="${esc(t('tkAll'))}">${rest.map(o).join('')}</optgroup>` : rest.map(o).join('')}`;
   }
   function tkRowHtml(vid, r) {
@@ -591,7 +595,7 @@
     const err = () => box.querySelector('[data-terr]').classList.add('hide');
     const bindRow = row => {
       const sel = row.querySelector('[data-tsel]');
-      sel.onchange = () => { sel.classList.remove('err'); err(); };
+      sel.onchange = () => { sel.classList.remove('err'); err(); if (sel.value === '__all') { sel.innerHTML = tkOpts(box.dataset.vid, '', true); sel.value = ''; setTimeout(() => { try { sel.focus(); sel.showPicker && sel.showPicker(); } catch (e) { } }, 50); } };
       row.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { row.querySelectorAll('input').forEach(x => x.classList.remove('err')); err(); i.value = i.value.replace(/\D/g, ''); }));
       row.querySelector('[data-tdel]').onclick = () => { const rows = box.querySelectorAll('.tkrow'); if (rows.length > 1) row.remove(); else { sel.value = ''; row.querySelector('[data-tmin]').value = ''; row.querySelector('[data-tsec]').value = ''; } };
     };
