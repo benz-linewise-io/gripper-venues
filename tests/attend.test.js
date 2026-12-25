@@ -749,7 +749,10 @@ t('0.9.2 short day: review item with the DC reason, excuse/count one by one, exc
 
 t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per task / per camera', () => {
   const T = new ctx.Tbl('ATT', 'Task list');
-  assert.strictEqual(call({ action: 'attTaskAdd', idToken: DC2, submissionId: uuid(), task: 'packing_pencil' }).code, 'forbidden', 'DCs cannot add');
+  const dcAdd = call({ action: 'attTaskAdd', idToken: DC2, submissionId: uuid(), task: 'fold_boxes_by_dc' });
+  assert.ok(dcAdd.ok && dcAdd.added, 'linked DCs can add (0.9.9) ' + JSON.stringify(dcAdd));
+  assert.ok(/\(VN-TH-/.test(new ctx.Tbl('ATT', 'Task list').find('task', 'fold_boxes_by_dc').added_by), 'who added it is kept');
+  assert.strictEqual(call({ action: 'attTaskAdd', idToken: user('tk-nobody', 'Unobody', 'Nobody'), submissionId: uuid(), task: 'x_y' }).code, 'forbidden', 'not on the Grape team');
   assert.strictEqual(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'Packing pencil' }).code, 'invalid', 'must be the exact platform name');
   const a = call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'cable_packaging__adapter_kit_boxing' });
   assert.ok(a.ok && a.added && a.tasks.includes('cable_packaging__adapter_kit_boxing'), JSON.stringify(a));

@@ -116,19 +116,19 @@ function tkRows_(s, rec, v, cfg) {
 
 function tkCanEdit_(me) {
   if (isLead_(me)) return true;
-  var d = myDc_(me); return !!(d && attIsInternal_(d));
+  return !!myDc_(me);   // 0.9.9: DCs too (Nene) — only exact platform-style names are accepted
 }
-/** body: { submissionId, task } — internal staff add an exact platform task name. */
+/** body: { submissionId, task } — anyone on the team adds an exact platform task name (pasted). */
 function attTaskAdd_(b) {
   var me = caller_(b.idToken, { needActive: true });
-  if (!tkCanEdit_(me)) throw new AppError('forbidden', 'Internal staff only');
+  if (!tkCanEdit_(me)) throw new AppError('forbidden', 'Not linked to the Grape team');
   checkSubmissionId_(b.submissionId);
   var task = String(b.task || '').trim();
   if (!TK.okName(task)) throw new AppError('invalid', 'Task name', { errors: [{ field: 'task', code: 'format' }] });
   var res = withLock_(function () {
     var T = attTbl_('Task list');
     if (T.find('task', task) || tkList_().indexOf(task) >= 0) return { added: false };
-    T.insert({ task: task, added_by: me.nickname || me.sub, added_at: CORE.nowIso(), note: '' });
+    var d = myDc_(me); T.insert({ task: task, added_by: d ? dcName_(d) + ' (' + d.employee_id + ')' : (me.nickname || me.sub), added_at: CORE.nowIso(), note: '' });
     audit_(me.sub, 'attTaskAdd', 'Task list', task, null, { task: task });
     return { added: true };
   });
