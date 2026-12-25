@@ -34,6 +34,9 @@ SCHEMA.ATT = ATT_SCHEMA;
 
 var ATT_DEFAULTS = {
   supKits: ['GR01', 'GR02', 'GR03', 'GR04', 'GR05', 'GR06', 'GR07', 'GR08', 'GR09', 'GR10'],   // cameras a supervisor (SUP row) reports in EOD
+  // 0.9.6: rooms of one building that count as separate locations. The supervisor checks in once; each team camera carries its room.
+  // kits = cameras that start in that room; every other camera starts in the first room.
+  supRooms: [{ id: 'WH-01', label: '1', name: 'ร่วมแสงศิลป์ 1' }, { id: 'WH-02', label: '2', name: 'ร่วมแสงศิลป์ 2', kits: ['GR04', 'GR05', 'GR06'] }],
   supOrg: 'Samut Sakhon', dcOrg: 'BKK',   // 'org' column of Camera hours
   projectStart: '2026-12-17',            // official counting starts (Official start)
   dayTargetH: 5, shortDayFrom: '2026-12-23',   // 0.9.2: days under target from this date go to the review list
@@ -246,7 +249,7 @@ function attFillSchedule_(force) {
 
 // ---------------- API ----------------
 function attPublicCfg_(cfg) {
-  return { gpsRadiusM: cfg.gpsRadiusM, branchPickM: cfg.branchPickM, gpsPoorAccM: cfg.gpsPoorAccM, kits: cfg.kits, supKits: cfg.supKits || [], maxFilmedHours: cfg.maxFilmedHours,
+  return { gpsRadiusM: cfg.gpsRadiusM, branchPickM: cfg.branchPickM, gpsPoorAccM: cfg.gpsPoorAccM, kits: cfg.kits, supKits: cfg.supKits || [], supRooms: cfg.supRooms || [], maxFilmedHours: cfg.maxFilmedHours,
     maxSdCards: cfg.maxSdCards, lateAllowMin: cfg.lateAllowMin, filmedLeewayMin: cfg.filmedLeewayMin, projectStart: cfg.projectStart, practiceDates: cfg.practiceDates, practiceForce: cfg.practiceForce === true || String(cfg.practiceForce) === 'true' };
 }
 function sessOut_(s, eod) {
@@ -528,6 +531,12 @@ function eodValues_(b, cfg) {
   var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
   return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
 }
+/** Room (location) of a team camera: the one picked in the EOD, else the camera's usual room. null = the venue has no rooms, use the check-in venue. */
+function attCamRoom_(cfg, venueId, kit, picked) {
+  var rooms = Array.isArray(cfg.supRooms) ? cfg.supRooms : [], by = function (id) { return rooms.filter(function (r) { return r.id === id; })[0]; };
+  if (!by(String(venueId || ''))) return null;
+  return by(String(picked || '')) || rooms.filter(function (r) { return (r.kits || []).indexOf(kit) >= 0; })[0] || rooms[0];
+}
 /** Supervisor EOD: one entry per team camera used today. Totals go to the EODs row, each camera to Camera hours. */
 function eodCamValues_(b, cfg) {
   var kits = cfg.supKits || [], seen = {}, errs = [], cams = [];
@@ -538,7 +547,9 @@ function eodCamValues_(b, cfg) {
     if (hrs == null || hrs < 0 || hrs > cfg.maxFilmedHours) errs.push({ field: 'cameras', index: i, code: 'hours' });
     if (sd == null || sd < 0 || sd > cfg.maxSdCards || Math.floor(sd) !== sd) errs.push({ field: 'cameras', index: i, code: 'sd' });
     if (['ok', 'damaged'].indexOf(cond) < 0 || (cond === 'damaged' && !note)) errs.push({ field: 'cameras', index: i, code: 'condition' });
-    cams.push({ kit: kit, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note });
+    var room = CORE.clean(c && c.room, 20);
+    if (room && !(cfg.supRooms || []).some(function (r) { return r.id === room; })) errs.push({ field: 'cameras', index: i, code: 'room' });
+    cams.push({ kit: kit, room: room, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note });
   });
   if (!cams.length && !errs.length) errs.push({ field: 'cameras', code: 'required' });
   if (errs.length) throw new AppError('invalid', 'Please check the cameras in the EOD form', { errors: errs });
@@ -579,8 +590,9 @@ function attCamRows_(s, rec, v, cfg) {
   var cams = v.cams || (s.kit && s.kit !== ATT_NO_KIT ? [{ kit: s.kit, hrs: v.hrs, sd: v.sd, cond: v.cond, note: v.note }] : []);
   var T = attTbl_('Camera hours');
   cams.forEach(function (c) {
+    var room = v.cams ? attCamRoom_(cfg, s.venue_id, c.kit, c.room) : null;
     T.insert({ eod_id: rec.eod_id, session_id: s.session_id, work_date: rec.work_date, mode: rec.mode, org: sup ? (cfg.supOrg || '') : (cfg.dcOrg || ''), employee_id: s.employee_id,
-      reporter: d.nickname || d.name_th || s.employee_id, venue_id: s.venue_id || '', venue_name: s.venue_name || '', kit: c.kit, filmed_hours: c.hrs, sd_cards: c.sd,
+      reporter: d.nickname || d.name_th || s.employee_id, venue_id: room ? room.id : s.venue_id || '', venue_name: room ? room.name : s.venue_name || '', kit: c.kit, filmed_hours: c.hrs, sd_cards: c.sd,
       kit_condition: c.cond, kit_note: c.note || '', entered_by: rec.entered_by || '', created_at: rec.created_at });
   });
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.13 / server 0.9.6 — room per team camera
+- Supervisor EOD: each team camera has a room (Settings supRooms, default Ruam Saeng Silp 1 = WH-01, 2 = WH-02 with GR04–GR06). One check-in as before; Camera hours rows carry the camera's own venue. An older app version without the choice gets the default rooms.
+- Shown only when the check-in venue is one of the rooms. Attendance, travel and group posts unchanged.
+
 ## 0.7.7 — instant check-in / EOD
 - The group post goes out at once from the phone's data (~0.2 s) instead of after the server answers (~8 s). The server saves in the background; the app closes once it confirms. Server-only checks (exact distance etc.) still appear in the lead's review list (ต้องแก้). A rare server refusal after posting shows an error banner. Client only.
 

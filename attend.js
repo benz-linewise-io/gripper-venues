@@ -46,7 +46,7 @@
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
-      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้'
+      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้'
     },
     en: {
       tab: 'Clock in', title: 'Clock in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -86,7 +86,7 @@
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
-      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', noConsentYet: '📝 Consent form not recorded yet', today2: 'Today'
+      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -548,21 +548,28 @@
   // ---------------- EOD ----------------
   // ---------------- supervisor EOD: hours per team camera (Settings → supKits) ----------------
   const camId = k => 'c' + String(k).replace(/[^A-Za-z0-9]/g, '');
-  function camBlock() {
-    const kits = (A.data.cfg && A.data.cfg.supKits) || [];
-    return `<label class="f">${esc(t('camTeam'))}</label><div class="small muted">${esc(t('camHint'))}</div>
+  // 0.7.13: rooms of one building that count as separate locations (Settings → supRooms). Shown only when checked in at one of them.
+  const roomsAt = vid => { const rs = (A.data.cfg && A.data.cfg.supRooms) || []; return rs.length > 1 && rs.some(r => r.id === vid) ? rs : []; };
+  const roomOf = (rs, kit) => rs.find(r => (r.kits || []).includes(kit)) || rs[0];
+  const kitRange = ks => { const n = ks.map(k => +String(k).replace(/\D/g, '')); return ks.length > 2 && n.every((x, i) => !i || x === n[i - 1] + 1) ? ks[0] + '–' + String(ks[ks.length - 1]).slice(-2) : ks.join(', '); };
+  function camBlock(vid) {
+    const kits = (A.data.cfg && A.data.cfg.supKits) || [], rooms = roomsAt(vid);
+    return `<label class="f">${esc(t('camTeam'))}</label><div class="small muted">${esc(t('camHint'))}</div>${rooms.filter(r => (r.kits || []).length).map(r => `<div class="small muted">${esc(t('roomHint', kitRange(r.kits), r.label))}</div>`).join('')}
       <div id="eCams">${kits.map(k => { const id = camId(k); return `<div class="camrow" data-kit="${esc(k)}"><label class="camhd"><input type="checkbox" data-cuse> <b>${esc(k)}</b><span class="small muted" id="${id}S"></span></label>
         <div class="cambody hide">${hmPicker(id, null)}
+          ${rooms.length ? `<div class="row" style="gap:8px;margin-top:6px"><span class="small">${esc(t('room'))}</span><div class="seg sm" data-croom style="min-width:110px">${rooms.map(r => `<button type="button" data-r="${esc(r.id)}" data-l="${esc(r.label)}" class="${roomOf(rooms, k).id === r.id ? 'on' : ''}">${esc(r.label)}</button>`).join('')}</div></div>` : ''}
           <div class="row" style="gap:8px;align-items:center;margin-top:6px"><span class="small">SD</span><div class="stepper sm"><button type="button" data-csd="-1">−</button><input class="in" data-csdv inputmode="numeric" value="1"><button type="button" data-csd="1">+</button></div>
           <div class="seg sm" data-ccond><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
           <input class="in hide" data-cnote maxlength="200" placeholder="${esc(t('kitNote'))}" style="margin-top:6px"></div></div>`; }).join('')}</div>
-      <div class="row" style="justify-content:space-between;margin-top:6px"><button type="button" class="linkbtn" id="camCopy">${esc(t('camCopy'))}</button><span class="small" id="camTot"></span></div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><button type="button" class="linkbtn" id="camCopy">${esc(t('camCopy'))}</button><span class="small" id="camTot"></span></div><div class="small" id="camRooms" style="text-align:right"></div>
       <div class="errtxt hide" id="camErr">${esc(t('camNone'))}</div>`;
   }
   function camTotal() {
     let n = 0, h = 0;
     document.querySelectorAll('.camrow').forEach(r => { if (!r.querySelector('[data-cuse]').checked) return; n++; const v = hmRead(camId(r.dataset.kit), true); h += v || 0; });
     $('camTot').textContent = n ? t('camTot', n, fmtHM(Math.round(h * 100) / 100)) : '';
+    const by = {}; document.querySelectorAll('.camrow').forEach(r => { const b = r.querySelector('[data-croom] .on'); if (b && r.querySelector('[data-cuse]').checked) by[b.dataset.l] = (by[b.dataset.l] || 0) + 1; });
+    $('camRooms').textContent = Object.keys(by).sort().map(l => t('roomTot', l, by[l])).join(' · ');
   }
   function camBind() {
     document.querySelectorAll('.camrow').forEach(r => {
@@ -572,6 +579,7 @@
       $(id + 'H').addEventListener('change', upd); $(id + 'M').addEventListener('change', upd);
       note.oninput = () => note.classList.remove('err');
       use.onchange = () => { body.classList.toggle('hide', !use.checked); r.classList.toggle('on', use.checked); $('camErr').classList.add('hide'); upd(); };
+      r.querySelectorAll('[data-croom] button').forEach(b => b.onclick = () => { r.querySelectorAll('[data-croom] button').forEach(x => x.classList.toggle('on', x === b)); camTotal(); });
       r.querySelectorAll('[data-csd]').forEach(b => b.onclick = () => { const i = r.querySelector('[data-csdv]'); i.value = Math.max(0, Math.min(30, (parseInt(i.value, 10) || 0) + +b.dataset.csd)); });
       r.querySelectorAll('[data-ccond] button').forEach(b => b.onclick = () => { r.querySelectorAll('[data-ccond] button').forEach(x => x.classList.toggle('on', x === b)); note.classList.toggle('hide', b.dataset.c !== 'damaged'); });
     });
@@ -582,7 +590,7 @@
       rows.slice(1).forEach(r => { const id = camId(r.dataset.kit); $(id + 'H').value = H; $(id + 'M').value = M; r.querySelector('[data-csdv]').value = sd; $(id + 'H').dispatchEvent(new Event('change')); });
     };
   }
-  /** -> [{ kit, filmedHours, sdCards, kitCondition, kitNote }] or null (shows what is missing). */
+  /** -> [{ kit, room?, filmedHours, sdCards, kitCondition, kitNote }] or null (shows what is missing). */
   function camRead() {
     const out = []; let bad = false;
     document.querySelectorAll('.camrow').forEach(r => {
@@ -590,7 +598,8 @@
       const id = camId(r.dataset.kit), h = hmRead(id), cond = r.querySelector('[data-ccond] .on').dataset.c, note = r.querySelector('[data-cnote]'), nv = note.value.trim();
       note.classList.toggle('err', cond === 'damaged' && !nv);
       if (h == null || (cond === 'damaged' && !nv)) bad = true;
-      out.push({ kit: r.dataset.kit, filmedHours: h, sdCards: parseInt(r.querySelector('[data-csdv]').value, 10) || 0, kitCondition: cond, kitNote: cond === 'damaged' ? nv : '' });
+      const rm = r.querySelector('[data-croom] .on');
+      out.push({ kit: r.dataset.kit, ...(rm ? { room: rm.dataset.r } : {}), filmedHours: h, sdCards: parseInt(r.querySelector('[data-csdv]').value, 10) || 0, kitCondition: cond, kitNote: cond === 'damaged' ? nv : '' });
     });
     $('camErr').classList.toggle('hide', !!out.length);
     if (!out.length || bad) { const f = document.querySelector('.camrow .err, #camErr:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return null; }
@@ -607,7 +616,7 @@
         <label class="f">${esc(t('nextQ'))}</label><div class="seg" id="eNext"><button type="button" data-n="yes">${esc(t('nextYes'))}</button><button type="button" data-n="no">${esc(t('nextNo'))}</button></div><div class="errtxt hide" id="eNextErr">${esc(t('pickOne'))}</div>
         <div id="eWhy" class="hide"><label class="f">${esc(t('whyChips'))}</label><div class="row" id="eChips" style="flex-wrap:wrap;gap:6px">${T.th.chips.map((c, i) => `<button type="button" class="pill" data-ch="${esc(c)}">${esc(t('chips')[i])}</button>`).join('')}</div><div class="errtxt hide" id="eChipErr">${esc(t('whyChipErr'))}</div>
           <label class="f">${esc(t('whyTxt'))}</label><textarea class="in" id="eWhyTxt" maxlength="400" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eWhyErr">${esc(t('min20'))}</div></div></div>
-      ${nk && !nc ? camBlock() : ''}
+      ${nk && !nc ? camBlock(v.id) : ''}
       ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
