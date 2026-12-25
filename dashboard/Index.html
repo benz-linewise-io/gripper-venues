@@ -245,6 +245,9 @@
 
   // What's new: newest first. v = deploy version; tab = where to look
   const LOG = [
+    { d: '2026-12-25', v: 'v23', it: [
+      ['🔔', 'Heads-up when there is an update; tap to see what changed', 'แจ้งเตือนเมื่อมีอัปเดตใหม่ และแตะเพื่อไปดูจุดที่เปลี่ยน', ''],
+      ['📖', 'The guide follows the tab order', 'ปรับคู่มือ "วิธีใช้" ให้ตรงกับลำดับแท็บ', ''] ] },
     { d: '2026-12-25', v: 'v22', it: [
       ['🎥', 'Shows hours actually filmed (the platform adds up 3 cameras, so it is 3×)', 'แสดงชั่วโมงถ่ายจริง (แพลตฟอร์มนับรวม 3 กล้อง จึงเป็น 3 เท่า)', 'over', 'ppl'],
       ['🆕', 'New "What\'s new" menu', 'เพิ่มเมนู “มีอะไรใหม่”', ''] ] },
@@ -274,29 +277,31 @@
   const itemRow = ([ic, en, th, tab, k]) => `<div class="it"><span class="ic">${ic}</span><span class="tx">${esc(S.lang === 'th' ? th : en)}</span>${tab ? `<button class="go" data-tab="${tab}" data-k="${k || ''}">${esc(t(tabL[tab]))} →</button>` : ''}</div>`;
   // heads-up for people who haven't opened the dashboard since the last patch
   function headsUp() {
-    const seen = ls.get('grape_dash_seen', ''), top = LOG[0].d;
-    if (ls.get('grape_dash_help', '') !== '1') { ls.set('grape_dash_seen', top); verBadge(); return; }   // brand-new visitor gets the guide instead
-    if (seen >= top) return;
-    const gs = LOG.filter(g => g.d > seen), th = S.lang === 'th';
+    if (ls.get('grape_dash_help', '') !== '1') { markSeen(); return; }   // brand-new visitor gets the guide instead
+    const n = unseenN(); if (!n) return;
+    const gs = LOG.slice(0, n), th = S.lang === 'th';
     const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
     m.innerHTML = `<div class="box hu"><h3>${th ? 'มีอัปเดตใหม่! 🎉' : 'Hey! We just made changes 🎉'}</h3><div class="muted" style="font-size:13px">${th ? 'แดชบอร์ดมีการเปลี่ยนแปลง ลองดูว่ามีอะไรใหม่บ้าง' : "Take a quick look at what's new."}</div>${gs.map(g => `<div class="hd2">${esc(dShort(g.d))}${g.v ? ` · ${esc(g.v)}` : ''}</div>${g.it.map(itemRow).join('')}`).join('')}<button class="ok">${th ? 'เข้าใจแล้ว' : 'Got it'}</button></div>`;
-    const close = () => { m.remove(); document.removeEventListener('keydown', k_); ls.set('grape_dash_seen', top); verBadge(); }, k_ = e => { if (e.key === 'Escape') close(); };
+    const close = () => { m.remove(); document.removeEventListener('keydown', k_); markSeen(); }, k_ = e => { if (e.key === 'Escape') close(); };
     m.onclick = e => { if (e.target === m) close(); }; m.querySelector('.ok').onclick = close; document.addEventListener('keydown', k_);
     m.querySelectorAll('.go').forEach(b => b.onclick = () => { close(); goTo(b.dataset.tab, b.dataset.k); });
     document.body.appendChild(m);
   }
+  const SEEN = 'grape_dash_seen_v';
+  const unseenN = () => { const i = LOG.findIndex(g => g.v && g.v === ls.get(SEEN, '')); return i < 0 ? LOG.length : i; };   // groups newer than the last one seen
+  const markSeen = () => { ls.set(SEEN, LOG[0].v); verBadge(); };
   const tabL = { over: 'tOver', cams: 'tCams', teams: 'tTeams', sites: 'tSites' };
   const dShort = d => new Date(d + 'T12:00:00Z').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
   function verBadge() {
-    const seen = ls.get('grape_dash_seen', ''), top = LOG[0];
-    $('ver').innerHTML = `${esc(top.v)} · ${esc(dShort(top.d))}${seen < top.d ? '<i class="dot"></i>' : ''}`;
+    const top = LOG[0];
+    $('ver').innerHTML = `${esc(top.v)} · ${esc(dShort(top.d))}${unseenN() ? '<i class="dot"></i>' : ''}`;
     $('ver').title = S.lang === 'th' ? 'มีอะไรใหม่' : "What's new";
   }
   function showNew() {
     const old = document.querySelector('.wn'); if (old) { old.remove(); return; }
-    const seen = ls.get('grape_dash_seen', '');
+    const nNew = unseenN();
     const m = document.createElement('div'); m.className = 'wn'; m.setAttribute('role', 'dialog');
-    m.innerHTML = `<div class="hd"><span>${S.lang === 'th' ? 'มีอะไรใหม่' : "What's new"}</span><button aria-label="close">×</button></div>` + LOG.map((g, gi) => `<div class="day"><button class="dh" data-g="${gi}"><span><b>${esc(dShort(g.d))}</b>${g.v ? ` <span class="n">${esc(g.v)}</span>` : ''}${g.d > seen ? `<span class="new">${S.lang === 'th' ? 'ใหม่' : 'New'}</span>` : ''}</span><span class="n">${g.it.length} ${gi === 0 ? '▾' : '▸'}</span></button><div class="its" ${gi === 0 ? '' : 'hidden'}>${g.it.map(itemRow).join('')}</div></div>`).join('');
+    m.innerHTML = `<div class="hd"><span>${S.lang === 'th' ? 'มีอะไรใหม่' : "What's new"}</span><button aria-label="close">×</button></div>` + LOG.map((g, gi) => `<div class="day"><button class="dh" data-g="${gi}"><span><b>${esc(dShort(g.d))}</b>${g.v ? ` <span class="n">${esc(g.v)}</span>` : ''}${gi < nNew ? `<span class="new">${S.lang === 'th' ? 'ใหม่' : 'New'}</span>` : ''}</span><span class="n">${g.it.length} ${gi === 0 ? '▾' : '▸'}</span></button><div class="its" ${gi === 0 ? '' : 'hidden'}>${g.it.map(itemRow).join('')}</div></div>`).join('');
     const close = () => { m.remove(); document.removeEventListener('mousedown', out); };
     const out = e => { if (!m.contains(e.target) && e.target.closest('#ver') == null) close(); };
     m.querySelector('.hd button').onclick = close;
@@ -304,7 +309,7 @@
     m.querySelectorAll('.go').forEach(b => b.onclick = () => { close(); goTo(b.dataset.tab, b.dataset.k); });
     const r = $('ver').getBoundingClientRect(); m.style.top = Math.max(8, r.bottom + 6) + 'px';
     document.body.appendChild(m); setTimeout(() => document.addEventListener('mousedown', out), 0);
-    ls.set('grape_dash_seen', LOG[0].d); verBadge();
+    markSeen();
   }
   function showHelp() {
     const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
