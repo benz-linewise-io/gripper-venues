@@ -187,7 +187,7 @@ function platform_(T, cfg, dcs, name, isSup, isTest, gone) {
     return { d: day_(r.upload_date), task: task, vid: b[0], venue: b[1], org: b[2], raw: H(r.raw_sec), ok: H(r.matched_sec), ing: H(r.matching_sec), fail: H(r.match_failed_sec), ready: H(r.ready_sec) };
   }).filter(function (x) { return x.task && !/thtest/i.test(x.task) && (x.raw > 0 || x.ready > 0); });   // ready can land on a day with no uploads
   // client review of scenes on the platform (ready to train ≠ accepted)
-  var rev = { all: 0, done: 0 }; (T.Scenes || []).forEach(function (r) { var k = String(r.kit || ''); if (!k || /test/i.test(k) || day_(r.film_date) < since) return; rev.all++; var st = String(r.review_status || '').toLowerCase(); if (st && st !== 'unreviewed') rev.done++; });
+  var rev = { all: 0, done: 0 }; (T.Scenes || []).forEach(function (r) { var k = String(r.kit || ''); if (!k || /test/i.test(k)) return; rev.all++;   // all dates, same as ready to train var st = String(r.review_status || '').toLowerCase(); if (st && st !== 'unreviewed') rev.done++; });
   var about = {}; (T.About || []).forEach(function (r) { about[r.k] = r.v; });
   return { rev: rev, pipe: pipe, pipeAt: String(about['Task pipeline last pulled'] || ''), pulledAt: String(about['Videos last pulled'] || about['Last pulled'] || ''), hasVideos: !!(T.Videos && T.Videos.length), tasks: tasks, since: since, list: list.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.kit < b.kit ? -1 : 1; }) };
 }
