@@ -154,7 +154,7 @@ with sync_playwright() as p:
     # ---- 2nd venue of the day: no "late", shows ร้านที่ 2 (official day; clock after both venues' start) ----
     c = ctx(b, 375, 667)
     c.add_init_script("(() => { const T = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) + 'T13:30:00+07:00').getTime(), n0 = Date.now.bind(Date), off = T - n0(); Date.now = () => n0() + off; })()")
-    c.add_init_script("if (!sessionStorage.getItem('mock_tkMine')) sessionStorage.setItem('mock_tkMine', JSON.stringify([['2026-12-24', 'BKK-20', 'GR14', 'packing_pencil', 45, ''], ['2026-12-24', 'BKK-20', 'GR14', 'pack_towels_into_bags', 80, '']]))")
+    c.add_init_script("if (!sessionStorage.getItem('mock_tkMine')) sessionStorage.setItem('mock_tkMine', JSON.stringify([['2026-12-24', 'BKK-20', 'GR14', 'pack_towels_into_bags', 80, ''], ['2026-12-24', 'BKK-20', 'GR14', 'packing_pencil', 45, '']]))")
     pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1&practice=0')
     pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
     def checkin(venue):

@@ -573,7 +573,7 @@
     const list = tkData().list, rows = ((A.data && A.data.myTasks) || []).filter(r => r[1] === vid && (!kit || r[2] === kit) && list.includes(r[3]));
     if (!rows.length) return [];
     const d = rows[0][0];
-    return rows.filter(r => r[0] === d).map(r => ({ task: r[3], sec: r[4] })).reverse();
+    return rows.filter(r => r[0] === d).map(r => ({ task: r[3], sec: r[4] }));   // same order as entered
   }
   const tkHtml = (key, vid, kit) => { const fill = tkLast(vid, kit);
     return `<div class="tkbox" data-tkbox="${esc(key)}" data-vid="${esc(vid || '')}"><label class="f">${esc(t('tkLbl'))}</label>${fill.length ? `<div class="infobox small">ℹ️ ${esc(t('tkFill'))}</div>` : ''}
