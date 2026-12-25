@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.15 / server 0.9.8 — task list per location
+- EOD dropdown shows only that location's tasks: its uploaded footage (pull "Task videos" × Camera hours, the dashboard's join) plus tasks DCs picked there, most filmed first. Last option "▾ แสดงงานทั้งหมด" opens the full list for a brand-new task. A location with no history shows the full list.
+- Platform placeholders ("unknown") and test tasks (thtest…) are never offered.
+
 ## 0.7.14 / server 0.9.7 — task + time per cycle in the EOD
 - EOD asks for at least one task (exact client platform names, shown readable; this location's tasks first) and its time per cycle (min + sec). "+ เพิ่มงาน" for more. No free text (Nene). Filled in from the last EOD at the same location.
 - Supervisor: a task box under each team camera; "copy" also copies the tasks.

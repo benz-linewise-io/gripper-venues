@@ -783,6 +783,16 @@ t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per ta
   assert.strictEqual(ctx.tkMine_('VN-TH-092').length, 2);
   const ld = call({ action: 'attLeadData', idToken: LEAD });
   assert.ok(ld.taskList.includes('packing_pencil'));
+  // 0.9.8: venue tasks also from uploaded footage (pull Task videos × Camera hours kit/day → venue)
+  const pull = env.addBook('Grape platform pull COPY'); const tv = pull.insertSheet('Task videos');
+  tv.getRange(1, 1, 4, 7).setValues([['kit', 'film_date', 'task', 'first_start', 'head_sec', 'left_sec', 'right_sec'],
+    ['GR14', '2026-12-25', 'box_pack', '09:00:00', 600, 590, 600], ['GR04', '2026-12-25', 'towel_folding', '09:00:00', 300, 300, 300], ['GR14', '2026-12-25', 'unknown', '10:00:00', 50, 50, 50]]);
+  new ctx.Tbl('ATT', 'Settings').insert({ key: 'pullId', value: JSON.stringify(pull.getId()), notes: '' }); ctx.attCfgFlush_();
+  env.CacheService.getScriptCache().remove('tk_foot'); env.CacheService.getScriptCache().remove('tk_list'); ctx.attBump_();
+  const pub2 = ctx.tkPublic_();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(pub2.byVenue['BKK-20'])), ['box_pack', 'packing_pencil'], 'footage first (10 min), then DC picks; unknown skipped');
+  assert.ok(pub2.byVenue['WH-02'].includes('towel_folding') && !pub2.byVenue['BKK-20'].includes('towel_folding'), 'no overlap between locations');
+  assert.ok(pub2.list.includes('box_pack') && !pub2.list.includes('unknown'));
 });
 
 console.log('\n' + n + ' attendance tests passed');
