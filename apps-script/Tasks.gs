@@ -40,7 +40,9 @@ var TK = {
     return (before.length ? before[before.length - 1] : list[0]).vid;
   },
   real: function (s) { return TK.okName(s) && s !== 'unknown' && !/^thtest/.test(s); },   // platform placeholders / test tasks never offered
-  okName: function (s) { return /^[a-z0-9]+(_[a-z0-9]+|__[a-z0-9]+)*$/.test(String(s || '')) && String(s).length <= 120; },
+  okName: function (s) { s = String(s || ''); return s.length >= 3 && s.length <= 120 && /^[a-z0-9\u0E00-\u0E7F]+(_{1,2}[a-z0-9\u0E00-\u0E7F]+)*$/.test(s); },
+  /** 0.9.11: typed task codes → one form. "Cable packaging — adapter kit boxing" → cable_packaging__adapter_kit_boxing. Same as the app. */
+  norm: function (v) { return String(v || '').trim().replace(/\s+[—–-]\s+/g, '__').toLowerCase().replace(/[^a-z0-9\u0E00-\u0E7F_]+/g, '_').replace(/_{3,}/g, '__').replace(/^_+|_+$/g, '').slice(0, 120); },
   /** body cycles → [{ task, sec, typed }] ; unknown names are kept as typed text (an offline phone may have an older list). */
   clean: function (arr, list) {
     var known = {}; (list || []).forEach(function (t) { known[t] = 1; });
@@ -144,7 +146,7 @@ function attTaskAdd_(b) {
   var me = caller_(b.idToken, { needActive: true });
   if (!tkCanEdit_(me)) throw new AppError('forbidden', 'Not linked to the Grape team');
   checkSubmissionId_(b.submissionId);
-  var task = String(b.task || '').trim();
+  var task = TK.norm(b.task);
   if (!TK.okName(task)) throw new AppError('invalid', 'Task name', { errors: [{ field: 'task', code: 'format' }] });
   var res = withLock_(function () {
     var T = attTbl_('Task list');

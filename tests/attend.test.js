@@ -753,7 +753,9 @@ t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per ta
   assert.ok(dcAdd.ok && dcAdd.added, 'linked DCs can add (0.9.9) ' + JSON.stringify(dcAdd));
   assert.ok(/\(VN-TH-/.test(new ctx.Tbl('ATT', 'Task list').find('task', 'fold_boxes_by_dc').added_by), 'who added it is kept');
   assert.strictEqual(call({ action: 'attTaskAdd', idToken: user('tk-nobody', 'Unobody', 'Nobody'), submissionId: uuid(), task: 'x_y' }).code, 'forbidden', 'not on the Grape team');
-  assert.strictEqual(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'Packing pencil' }).code, 'invalid', 'must be the exact platform name');
+  assert.strictEqual(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: '!!' }).code, 'invalid', 'too short / nothing usable');
+  assert.deepStrictEqual(['Packing pencil', '  Cable packaging — adapter kit boxing ', 'PACK-towels into bags!', 'พับกล่อง ใหญ่'].map(ctx.TK.norm),
+    ['packing_pencil', 'cable_packaging__adapter_kit_boxing', 'pack_towels_into_bags', 'พับกล่อง_ใหญ่'], 'typed codes normalised like the platform names');
   const a = call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'cable_packaging__adapter_kit_boxing' });
   assert.ok(a.ok && a.added && a.tasks.includes('cable_packaging__adapter_kit_boxing'), JSON.stringify(a));
   assert.ok(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'packing_pencil' }).ok);

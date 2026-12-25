@@ -47,9 +47,9 @@
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
       linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้',
-      tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkShowAll: '▾ แสดงงานทั้งหมด', tkHint: 'งานที่เพิ่งสร้างวันนี้หรือเมื่อวาน อาจยังไม่อยู่ในรายการของสถานที่นี้ ให้เลือก "แสดงงานทั้งหมด" ที่ท้ายรายการ ถ้ายังไม่เจอ กด "เพิ่มงานใหม่จากแพลตฟอร์ม"', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
+      tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkShowAll: '▾ แสดงงานทั้งหมด', tkHint: 'งานที่เพิ่งสร้างวันนี้หรือเมื่อวาน อาจยังไม่อยู่ในรายการของสถานที่นี้ ให้เลือก "แสดงงานทั้งหมด" ที่ท้ายรายการ ถ้ายังไม่เจอ กด "เพิ่มงานใหม่" แล้วพิมพ์รหัสงาน', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
       tkFill: 'ระบบกรอกข้อมูลจากครั้งก่อนให้แล้ว หากงานและระยะเวลาต่อรอบเหมือนเดิม สามารถกดส่งได้เลย หากมีการเปลี่ยนแปลง กรุณาแก้ไขก่อนส่ง', tkNeed: 'กรุณาเลือกงานอย่างน้อย 1 งาน', tkNeedSec: 'กรุณาระบุระยะเวลาต่อรอบ',
-      tkNewT: 'เพิ่มงานใหม่จากแพลตฟอร์ม', tkNewPh: 'วางชื่องาน (คัดลอกจากแพลตฟอร์มทั้งชื่อ)', tkNewGo: 'เพิ่มงาน', tkNewBad: 'ชื่องานต้องคัดลอกจากแพลตฟอร์มทั้งชื่อ (อังกฤษตัวเล็ก ตัวเลข และ _ เท่านั้น)', tkNewOk: 'เพิ่มแล้ว · DC จะเห็นในรายการเมื่อเปิดแอปครั้งถัดไป', tkNewDup: 'มีงานนี้ในรายการแล้ว'
+      tkNewT: 'เพิ่มงานใหม่', tkNewPh: 'พิมพ์รหัสงานตามที่พิมพ์ไว้ (ตัวอย่าง: packing_pencil)', tkNewGo: 'เพิ่มงาน', tkNewBad: 'กรุณาพิมพ์รหัสงานอย่างน้อย 3 ตัวอักษร', tkWill: v => `จะบันทึกเป็น: ${v}`, tkNewOk: 'เพิ่มแล้ว · DC จะเห็นในรายการเมื่อเปิดแอปครั้งถัดไป', tkNewDup: 'มีงานนี้ในรายการแล้ว'
     },
     en: {
       tab: 'Clock in', title: 'Clock in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -90,9 +90,9 @@
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
       linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today',
-      tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkShowAll: '▾ Show all tasks', tkHint: 'Tasks created today or yesterday may not be in this location\'s list yet. Pick "Show all tasks" at the end of the list. Still not there? Tap "Add a new task from the platform".', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
+      tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkShowAll: '▾ Show all tasks', tkHint: 'Tasks created today or yesterday may not be in this location\'s list yet. Pick "Show all tasks" at the end of the list. Still not there? Tap "Add a new task" and type the task code.', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
       tkFill: 'Filled in from last time. If the tasks and times are the same, just send. If anything changed, fix it before sending.', tkNeed: 'Pick at least 1 task', tkNeedSec: 'Enter the time per cycle',
-      tkNewT: 'Add a new task from the platform', tkNewPh: 'Paste the task name (copy the full name from the platform)', tkNewGo: 'Add task', tkNewBad: 'Copy the full task name from the platform (lowercase letters, numbers and _ only)', tkNewOk: 'Added · DCs see it next time they open the app', tkNewDup: 'Already in the list'
+      tkNewT: 'Add a new task', tkNewPh: 'Type the task code as printed (e.g. packing_pencil)', tkNewGo: 'Add task', tkNewBad: 'Type at least 3 characters of the task code', tkWill: v => `Saved as: ${v}`, tkNewOk: 'Added · DCs see it next time they open the app', tkNewDup: 'Already in the list'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -592,9 +592,11 @@
       <div data-trows>${(fill.length ? fill : [null]).map(r => tkRowHtml(vid, r)).join('')}</div>
       <div class="small muted${(tkData().byVenue[vid] || []).length ? '' : ' hide'}" data-thint style="margin-top:4px">💡 ${esc(t('tkHint'))}</div>
       <div class="row" style="gap:14px;margin-top:6px"><button type="button" class="linkbtn" data-tadd>${esc(t('tkAdd'))}</button><button type="button" class="linkbtn" data-tnew>${esc(t('tkNewT'))}</button></div>
-      <div class="hide" data-tnewbox style="margin-top:6px"><div class="small muted">${esc(t('tkNewPh'))}</div><div class="row" style="gap:6px;margin-top:4px"><input class="in" data-tnewin maxlength="120" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="btn primary att-sm" data-tnewgo>${esc(t('tkNewGo'))}</button></div><div class="small hide" data-tnewmsg style="margin-top:4px"></div></div>
+      <div class="hide" data-tnewbox style="margin-top:6px"><div class="small muted">${esc(t('tkNewPh'))}</div><div class="row" style="gap:6px;margin-top:4px"><input class="in" data-tnewin maxlength="120" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="packing_pencil" style="flex:1;min-width:0"><button type="button" class="btn primary att-sm" data-tnewgo>${esc(t('tkNewGo'))}</button></div><div class="small hide" data-tnewmsg style="margin-top:4px"></div></div>
       <div class="errtxt hide" data-terr></div></div>`; };
-  const TK_RE = /^[a-z0-9]+(_[a-z0-9]+|__[a-z0-9]+)*$/;
+  // 0.7.17: DCs type the task code as printed (no platform access). Same normalising as the server: "Cable packaging — adapter kit boxing" → cable_packaging__adapter_kit_boxing
+  const tkNorm = v => String(v || '').trim().replace(/\s+[—–-]\s+/g, '__').toLowerCase().replace(/[^a-z0-9\u0E00-\u0E7F_]+/g, '_').replace(/_{3,}/g, '__').replace(/^_+|_+$/g, '').slice(0, 120);
+  const tkOk = v => v.length >= 3 && /^[a-z0-9\u0E00-\u0E7F]+(_{1,2}[a-z0-9\u0E00-\u0E7F]+)*$/.test(v);
   /** A new platform task name added from the EOD: into the list, first in this location's list, picked in the first empty row. */
   function tkAdded(box, name, list) {
     const D = tkData(); if (A.data) { A.data.tasks = D; D.list = list; const vid = box.dataset.vid; D.byVenue[vid] = [name].concat((D.byVenue[vid] || []).filter(x => x !== name)); ls.set(dataKey(), A.data); }
@@ -616,10 +618,10 @@
     const nb = box.querySelector('[data-tnewbox]'), ni = box.querySelector('[data-tnewin]'), nm = box.querySelector('[data-tnewmsg]'), ng = box.querySelector('[data-tnewgo]');
     const say = (txt, bad) => { nm.textContent = txt; nm.className = 'small ' + (bad ? 'errtxt' : 'muted'); };
     box.querySelector('[data-tnew]').onclick = () => { nb.classList.toggle('hide'); if (!nb.classList.contains('hide')) ni.focus(); };
-    ni.oninput = () => { ni.classList.remove('err'); nm.classList.add('hide'); };
+    ni.oninput = () => { ni.classList.remove('err'); const v = tkNorm(ni.value); if (v && v !== ni.value.trim()) say(t('tkWill', v), false); else nm.classList.add('hide'); };
     ng.onclick = async () => {
-      const v = ni.value.trim();
-      if (!TK_RE.test(v)) { ni.classList.add('err'); say(t('tkNewBad'), true); return; }
+      const v = tkNorm(ni.value);
+      if (!tkOk(v)) { ni.classList.add('err'); say(t('tkNewBad'), true); return; }
       busyBtn(ng, true);
       const r = await APP().api('attTaskAdd', { submissionId: APP().uuid(), task: v });
       busyBtn(ng, false);
@@ -650,10 +652,10 @@
     if (!el) return;
     el.innerHTML = `<div class="small muted">${esc(t('tkNewPh'))}</div><div class="row" style="gap:6px;margin-top:6px"><input class="in" id="tkNew" maxlength="120" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn primary att-sm" id="tkNewGo">${esc(t('tkNewGo'))}</button></div><div class="small hide" id="tkNewMsg" style="margin-top:4px"></div>`;
     const inp = $('tkNew'), msg = $('tkNewMsg'), say = (txt, bad) => { msg.textContent = txt; msg.className = 'small ' + (bad ? 'errtxt' : 'muted'); };
-    inp.oninput = () => { inp.classList.remove('err'); msg.classList.add('hide'); };
+    inp.oninput = () => { inp.classList.remove('err'); const v = tkNorm(inp.value); if (v && v !== inp.value.trim()) say(t('tkWill', v), false); else msg.classList.add('hide'); };
     $('tkNewGo').onclick = async () => {
-      const v = inp.value.trim();
-      if (!TK_RE.test(v)) { inp.classList.add('err'); say(t('tkNewBad'), true); return; }
+      const v = tkNorm(inp.value);
+      if (!tkOk(v)) { inp.classList.add('err'); say(t('tkNewBad'), true); return; }
       busyBtn($('tkNewGo'), true);
       const r = await APP().api('attTaskAdd', { submissionId: APP().uuid(), task: v });
       busyBtn($('tkNewGo'), false);
