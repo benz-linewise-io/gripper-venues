@@ -18,7 +18,7 @@ let NOW = Date.parse('2026-12-18T21:05:00+07:00');
 class FDate extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } static [Symbol.hasInstance](x) { return x instanceof Date; } }
 const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date: FDate, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
 ctx.Buffer = Buffer;
-for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs'])
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs', 'Tasks.gs'])
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 

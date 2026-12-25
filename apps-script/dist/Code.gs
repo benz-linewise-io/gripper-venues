@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.6';
+var APP_VERSION = '0.9.7';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -697,7 +697,8 @@ var ACTIONS = {
   attDayEods: function (b) { return attDayEods_(b); },
   attFixEod: function (b) { return attFixEod_(b); },
   attDecide: function (b) { return attDecide_(b); },
-  attDecideMany: function (b) { return attDecideMany_(b); }
+  attDecideMany: function (b) { return attDecideMany_(b); },
+  attTaskAdd: function (b) { return attTaskAdd_(b); }
 };
 var MAX_BODY = { uploadPhoto: 1500000, attCheckIn: 1500000, attPhoto: 1500000 };
 
@@ -2313,13 +2314,13 @@ function attBootstrap_(b) {
   if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
   if (!mine) {
     var d = myDc_(me);
-    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [] };
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [], myTasks: d ? tkMine_(d.employee_id) : [] };
     var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
   }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [],
+    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [], tasks: tkPublic_(), myTasks: mine.myTasks || [],
     verified: mine.dc && !mine.dc.sup && typeof vfMine_ === 'function' ? vfMine_(mine.dc.employee_id) : []   // 0.9.3: [[date, verifiedH, eodH]]
   };
 }
@@ -2558,8 +2559,11 @@ function eodValues_(b, cfg) {
   var note = CORE.cleanText(b.kitNote, 500);
   if (cond === 'damaged' && !note) errs.push({ field: 'kitNote', code: 'required' });
   if (errs.length) throw new AppError('invalid', 'Please check the EOD form', { errors: errs });
-  var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
-  return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+  var cy = Array.isArray(b.cycles) && b.cycles.length ? TK.clean(b.cycles, tkList_()) : { rows: [], errs: [] };   // 0.9.7 task + cycle time (older phones send none)
+  if (cy.errs.length) throw new AppError('invalid', 'Please check the tasks in the EOD form', { errors: cy.errs });
+  var tasks = cy.rows.length ? cy.rows.filter(function (c) { return c.task; }).map(function (c) { return c.task; }) : (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
+  var other = cy.rows.length ? cy.rows.filter(function (c) { return c.typed; }).map(function (c) { return c.typed; }).join(' · ') : CORE.cleanText(b.tasksOther, 500);
+  return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: other, cycles: cy.rows, issues: CORE.cleanText(b.issues, 1000) };
 }
 /** Room (location) of a team camera: the one picked in the EOD, else the camera's usual room. null = the venue has no rooms, use the check-in venue. */
 function attCamRoom_(cfg, venueId, kit, picked) {
@@ -2569,7 +2573,7 @@ function attCamRoom_(cfg, venueId, kit, picked) {
 }
 /** Supervisor EOD: one entry per team camera used today. Totals go to the EODs row, each camera to Camera hours. */
 function eodCamValues_(b, cfg) {
-  var kits = cfg.supKits || [], seen = {}, errs = [], cams = [];
+  var kits = cfg.supKits || [], seen = {}, errs = [], cams = [], tl = b.cameras.some(function (c) { return c && Array.isArray(c.cycles) && c.cycles.length; }) ? tkList_() : [];
   b.cameras.slice(0, 40).forEach(function (c, i) {
     var kit = CORE.clean(c && c.kit, 10).toUpperCase(), hrs = numOrNull_(c && c.filmedHours), sd = numOrNull_(c && c.sdCards), cond = String((c && c.kitCondition) || 'ok'), note = CORE.cleanText(c && c.kitNote, 300);
     if (kits.indexOf(kit) < 0 || seen[kit]) { errs.push({ field: 'cameras', index: i, code: 'kit' }); return; }
@@ -2579,14 +2583,17 @@ function eodCamValues_(b, cfg) {
     if (['ok', 'damaged'].indexOf(cond) < 0 || (cond === 'damaged' && !note)) errs.push({ field: 'cameras', index: i, code: 'condition' });
     var room = CORE.clean(c && c.room, 20);
     if (room && !(cfg.supRooms || []).some(function (r) { return r.id === room; })) errs.push({ field: 'cameras', index: i, code: 'room' });
-    cams.push({ kit: kit, room: room, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note });
+    var cy = TK.clean(c && c.cycles, tl); cy.errs.forEach(function (e) { errs.push({ field: 'cameras', index: i, code: 'cycles' }); });
+    cams.push({ kit: kit, room: room, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note, cycles: cy.rows });
   });
   if (!cams.length && !errs.length) errs.push({ field: 'cameras', code: 'required' });
   if (errs.length) throw new AppError('invalid', 'Please check the cameras in the EOD form', { errors: errs });
   var bad = cams.filter(function (c) { return c.cond === 'damaged'; });
-  var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
+  var all = [].concat.apply([], cams.map(function (c) { return c.cycles; }));
+  var tasks = all.filter(function (c) { return c.task; }).map(function (c) { return c.task; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
+  if (!all.length) tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
   return { cams: cams, hrs: Math.round(cams.reduce(function (a, c) { return a + c.hrs; }, 0) * 100) / 100, sd: cams.reduce(function (a, c) { return a + c.sd; }, 0),
-    cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+    cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: all.length ? all.filter(function (c) { return c.typed; }).map(function (c) { return c.typed; }).join(' · ') : CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
 }
 function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var owner = attTbl_('DCs').find('employee_id', s.employee_id) || {};
@@ -2612,6 +2619,7 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   attTbl_('EODs').insert(rec);
   attTbl_('Sessions').update(s, { status: 'closed', eod_id: eodId });
   try { attCamRows_(s, rec, v, cfg); } catch (e) { attError_('cameraHours', { sub: actor, employee_id: s.employee_id }, e.code || 'server', e.message); }
+  try { tkRows_(s, rec, v, cfg); } catch (e) { attError_('taskCycles', { sub: actor, employee_id: s.employee_id }, e.code || 'server', e.message); }
   return { ok: true, session: sessOut_(s, rec) };
 }
 
@@ -2721,7 +2729,7 @@ function attLeadData_(b) {
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
   var names = {}; allUsers.forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
   var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
-  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_(), approver: isApprover_(me) };
+  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_(), approver: isApprover_(me), taskList: tkList_() };
 }
 
 /** body: { submissionId, employeeId, lineUserId?, kit?, consent?, unlink? } — link a LINE account to a DC (activates it), set kit / consent. */
@@ -3932,3 +3940,112 @@ function vfMine_(empId) { try { return (JSON.parse(PropertiesService.getScriptPr
 function vfPreview() { var cfg = attCfg_(), pull = vfPull_(cfg), D = ATTC.addDays(ATT.bkkDate(Date.now()), -2), ns = vfNames_();
   var s = VF.day(D, attTbl_('Camera hours').all(), pull ? pull.secs : {}, ns.names, ns.sup);
   Logger.log('ready=' + (pull && VF.ready(D, pull.pulled)) + ' pulled=' + (pull && pull.pulled) + '\n\n' + VF.groupText(s) + '\n\n' + VF.leadsText(s)); return s; }
+/**
+ * Tasks.gs — task + cycle time in the EOD (0.9.7, Benz 25 Dec 2026).
+ *
+ * Client rule (Zane): at most 1,000 cycles per task per location → hour limit = 1,000 × cycle time. The dashboard does that maths.
+ * This file only collects the data:
+ *   Task list   — platform task names added by internal staff in the app (exact names pasted from the platform).
+ *   Task cycles — one row per task per EOD (supervisor: per team camera). cycle_sec = what the DC entered.
+ *                 DCs pick from the list only (no free text, Nene 25 Dec). typed is filled only when an offline phone sends a name
+ *                 that is no longer known; mapped_by / mapped_at are spare columns.
+ * Task names shown in the app = Task list + the pull sheet's "Tasks" tab (if the pull writes one) + its "Task pipeline" tab.
+ * Overrides of the cycle time are done in the dashboard (its own tab), never here.
+ */
+
+ATT_SCHEMA['Task list'] = ['task', 'added_by', 'added_at', 'note'];
+ATT_SCHEMA['Task cycles'] = ['cycle_id', 'eod_id', 'session_id', 'work_date', 'mode', 'employee_id', 'reporter', 'venue_id', 'venue_name', 'kit', 'task', 'cycle_sec', 'typed', 'mapped_by', 'mapped_at', 'created_at'];
+['Task list', 'Task cycles'].forEach(function (k) { if (SCHEMA_AUTOCREATE.indexOf(k) < 0) SCHEMA_AUTOCREATE.push(k); });
+ATT_VER_TABS.push('Task cycles');   // a DC's last tasks are part of the cached bootstrap
+
+var TK = {
+  MAX_SEC: 7200,
+  okName: function (s) { return /^[a-z0-9]+(_[a-z0-9]+|__[a-z0-9]+)*$/.test(String(s || '')) && String(s).length <= 120; },
+  /** body cycles → [{ task, sec, typed }] ; unknown names are kept as typed text (an offline phone may have an older list). */
+  clean: function (arr, list) {
+    var known = {}; (list || []).forEach(function (t) { known[t] = 1; });
+    var out = [], errs = [];
+    (Array.isArray(arr) ? arr : []).slice(0, 10).forEach(function (c, i) {
+      var task = String(c && c.task || '').trim().slice(0, 120), typed = '', sec = Number(c && c.sec);
+      if (!task) { errs.push({ field: 'cycles', index: i, code: 'task' }); return; }
+      if (!known[task]) { typed = task; task = ''; }   // picked from an older list on an offline phone: kept, not lost
+      if (!isFinite(sec) || sec < 1 || sec > TK.MAX_SEC) { errs.push({ field: 'cycles', index: i, code: 'sec' }); return; }
+      out.push({ task: task, sec: Math.round(sec), typed: task ? '' : typed });
+    });
+    return { rows: out, errs: errs };
+  }
+};
+
+/** Sorted platform task names. Cached 5 min; adding a task clears it. */
+function tkList_() {
+  var c = CacheService.getScriptCache(), hit = c.get('tk_list');
+  if (hit) { try { return JSON.parse(hit); } catch (e) { } }
+  var set = {};
+  attTbl_('Task list').all().forEach(function (r) { if (TK.okName(r.task)) set[r.task] = 1; });
+  var cfg = attCfg_();
+  if (cfg.pullId) {
+    try {
+      var book = SpreadsheetApp.openById(cfg.pullId);
+      ['Tasks', 'Task pipeline'].forEach(function (n) {
+        var sh = book.getSheetByName(n); if (!sh || sh.getLastRow() < 2) return;
+        var v = sh.getDataRange().getValues(), h = v[0].map(function (x) { return String(x).trim().toLowerCase(); }), ix = Math.max(0, h.indexOf('task'));
+        v.slice(1).forEach(function (r) { var t = String(r[ix] || '').trim(); if (TK.okName(t)) set[t] = 1; });
+      });
+    } catch (e) { attError_('tkList', null, 'pull', e.message); }
+  }
+  var out = Object.keys(set).sort();
+  try { c.put('tk_list', JSON.stringify(out), 300); } catch (e) { }
+  return out;
+}
+/** { list, byVenue: { venue_id: [tasks used there, most used first] } } for the phone. */
+function tkPublic_() {
+  var c = CacheService.getScriptCache(), k = 'tk_pub_' + attVer_(), hit = c.get(k);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { } }
+  var n = {}, since = ATT.bkkDate(Date.now() - 60 * 864e5);
+  attTbl_('Task cycles').all().forEach(function (r) { if (!r.task || wd_(r.work_date) < since) return; var o = n[r.venue_id] = n[r.venue_id] || {}; o[r.task] = (o[r.task] || 0) + 1; });
+  var by = {}; Object.keys(n).forEach(function (v) { by[v] = Object.keys(n[v]).sort(function (a, b) { return n[v][b] - n[v][a]; }).slice(0, 20); });
+  var out = { list: tkList_(), byVenue: by };
+  try { c.put(k, JSON.stringify(out), 300); } catch (e) { }
+  return out;
+}
+/** This person's last 80 task rows → [[date, venue_id, kit, task, sec, typed]] newest first (smart fill on the phone). */
+function tkMine_(empId) {
+  return attTbl_('Task cycles').filter(function (r) { return r.employee_id === empId; })
+    .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); }).slice(0, 80)
+    .map(function (r) { return [wd_(r.work_date), r.venue_id, r.kit, r.task, Number(r.cycle_sec) || 0, r.typed || '']; });
+}
+
+/** Called from writeEod_: one row per task (per camera for the supervisor). */
+function tkRows_(s, rec, v, cfg) {
+  var groups = v.cams ? v.cams.map(function (c) { var rm = attCamRoom_(cfg, s.venue_id, c.kit, c.room); return { kit: c.kit, vid: rm ? rm.id : s.venue_id, vname: rm ? rm.name : s.venue_name, rows: c.cycles || [] }; })
+    : [{ kit: s.kit === ATT_NO_KIT ? '' : s.kit, vid: s.venue_id, vname: s.venue_name, rows: v.cycles || [] }];
+  var d = attTbl_('DCs').find('employee_id', s.employee_id) || {}, T = attTbl_('Task cycles');
+  groups.forEach(function (g) {
+    g.rows.forEach(function (c) {
+      T.insert({ cycle_id: CORE.uuid(), eod_id: rec.eod_id, session_id: s.session_id, work_date: rec.work_date, mode: rec.mode, employee_id: s.employee_id, reporter: dcName_(d),
+        venue_id: g.vid || '', venue_name: g.vname || '', kit: g.kit || '', task: c.task, cycle_sec: c.sec, typed: c.typed, mapped_by: '', mapped_at: '', created_at: rec.created_at });
+    });
+  });
+}
+
+function tkCanEdit_(me) {
+  if (isLead_(me)) return true;
+  var d = myDc_(me); return !!(d && attIsInternal_(d));
+}
+/** body: { submissionId, task } — internal staff add an exact platform task name. */
+function attTaskAdd_(b) {
+  var me = caller_(b.idToken, { needActive: true });
+  if (!tkCanEdit_(me)) throw new AppError('forbidden', 'Internal staff only');
+  checkSubmissionId_(b.submissionId);
+  var task = String(b.task || '').trim();
+  if (!TK.okName(task)) throw new AppError('invalid', 'Task name', { errors: [{ field: 'task', code: 'format' }] });
+  var res = withLock_(function () {
+    var T = attTbl_('Task list');
+    if (T.find('task', task) || tkList_().indexOf(task) >= 0) return { added: false };
+    T.insert({ task: task, added_by: me.nickname || me.sub, added_at: CORE.nowIso(), note: '' });
+    audit_(me.sub, 'attTaskAdd', 'Task list', task, null, { task: task });
+    return { added: true };
+  });
+  CacheService.getScriptCache().remove('tk_list'); attBump_();
+  return { added: res.added, tasks: tkList_() };
+}

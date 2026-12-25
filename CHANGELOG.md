@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.14 / server 0.9.7 — task + time per cycle in the EOD
+- EOD asks for at least one task (exact client platform names, shown readable; this location's tasks first) and its time per cycle (min + sec). "+ เพิ่มงาน" for more. No free text (Nene). Filled in from the last EOD at the same location.
+- Supervisor: a task box under each team camera; "copy" also copies the tasks.
+- Internal staff add new platform task names (paste the exact name) in the lead tab, or the work tab for internal staff who are not leads.
+- Saved to ATT "Task cycles" (one row per task per EOD / per camera, room-aware). Task names = ATT "Task list" + the pull sheet's "Tasks" and "Task pipeline" tabs. The 1,000-cycle limit and overrides live in the dashboard.
+- Older app versions without tasks are still accepted by the server.
+
 ## 0.7.13 / server 0.9.6 — room per team camera
 - Supervisor EOD: each team camera has a room (Settings supRooms, default Ruam Saeng Silp 1 = WH-01, 2 = WH-02 with GR04–GR06). One check-in as before; Camera hours rows carry the camera's own venue. An older app version without the choice gets the default rooms.
 - Shown only when the check-in venue is one of the rooms. Attendance, travel and group posts unchanged.

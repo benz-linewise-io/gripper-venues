@@ -46,7 +46,10 @@
       bAck: n => `รับทราบ (${n})`, bAllow: n => `✅ ให้ค่าเดินทาง (${n})`, bDeny: n => `✖ ไม่ให้ (${n})`, bOt: n => `อนุมัติ OT (${n})`, bCap: n => `ตัดที่เวลาเลิก (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
-      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้'
+      linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้',
+      tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
+      tkFill: 'ระบบกรอกข้อมูลจากครั้งก่อนให้แล้ว หากงานและระยะเวลาต่อรอบเหมือนเดิม สามารถกดส่งได้เลย หากมีการเปลี่ยนแปลง กรุณาแก้ไขก่อนส่ง', tkNeed: 'กรุณาเลือกงานอย่างน้อย 1 งาน', tkNeedSec: 'กรุณาระบุระยะเวลาต่อรอบ',
+      tkNewT: 'เพิ่มงานใหม่จากแพลตฟอร์ม', tkNewPh: 'วางชื่องาน (คัดลอกจากแพลตฟอร์มทั้งชื่อ)', tkNewGo: 'เพิ่มงาน', tkNewBad: 'ชื่องานต้องคัดลอกจากแพลตฟอร์มทั้งชื่อ (อังกฤษตัวเล็ก ตัวเลข และ _ เท่านั้น)', tkNewOk: 'เพิ่มแล้ว · DC จะเห็นในรายการเมื่อเปิดแอปครั้งถัดไป', tkNewDup: 'มีงานนี้ในรายการแล้ว'
     },
     en: {
       tab: 'Clock in', title: 'Clock in / out', practiceBanner: '🧪 Practice mode · today does not count as real work. Try as many times as you like.',
@@ -86,7 +89,10 @@
       bAck: n => `Acknowledge (${n})`, bAllow: n => `✅ Give travel (${n})`, bDeny: n => `✖ No travel (${n})`, bOt: n => `Approve OT (${n})`, bCap: n => `Cut at end (${n})`,
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
-      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today'
+      linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today',
+      tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
+      tkFill: 'Filled in from last time. If the tasks and times are the same, just send. If anything changed, fix it before sending.', tkNeed: 'Pick at least 1 task', tkNeedSec: 'Enter the time per cycle',
+      tkNewT: 'Add a new task from the platform', tkNewPh: 'Paste the task name (copy the full name from the platform)', tkNewGo: 'Add task', tkNewBad: 'Copy the full task name from the platform (lowercase letters, numbers and _ only)', tkNewOk: 'Added · DCs see it next time they open the app', tkNewDup: 'Already in the list'
     }
   };
   const t = (k, ...a) => { const L = (APP() && APP().S.lang) || 'th'; const v = (T[L] || T.th)[k]; return typeof v === 'function' ? v(...a) : (v == null ? k : v); };
@@ -180,19 +186,27 @@
     L.push(`Ref: ${String((srv && srv.session_id) || body.sessionId).slice(0, 8)}`);
     return L.join('\n');
   }
-  function msgEod(body, op, srv) {
+  // 0.7.14: task lines with time per cycle; compared with the last EOD at the same location (and camera): 🔄 changed, 🆕 new there
+  const thCy = sec => { const m = Math.floor(sec / 60), x = sec % 60; return m && x ? `${m} นาที ${x} วินาที` : m ? `${m} นาที` : `${x} วินาที`; };
+  function cyLines(cy, prev, ind) {
+    return (cy || []).map(c => { const p = (prev || []).find(x => x.task === c.task);
+      const rm = !prev || !prev.length ? '' : !p ? ' 🆕 งานใหม่ที่นี่' : p.sec !== c.sec ? ` 🔄 เดิม ${thCy(p.sec)}` : '';
+      return `${ind}${tkPretty(c.task)} · ${thCy(c.sec)}/รอบ${rm}`; });
+  }
+  function msgEod(body, op, srv, prev) {
+    prev = prev || {};
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || { name: op.venue_name };
     const e = srv && srv.eod, flags = (e && e.flags) || [], radius = v.radiusM || A.data.cfg.gpsRadiusM || 200;
     const onSite = Date.parse(body.submitTime) - Date.parse(op.photo_time), leeway = ((A.data.cfg.filmedLeewayMin == null) ? 15 : A.data.cfg.filmedLeewayMin) * 60000;
     const L = [`🏁 เลิกงาน · ${thDate(op.photo_time)}`, dcLine(), venueLine(v),
       `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} (อยู่หน้างาน ${thSpan(onSite)})`,
     ].concat(op.kit === 'NONE' ? (body.cameras && body.cameras.length
-      ? [`🎥 กล้องทีม ${body.cameras.length} ตัว · รวม ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`].concat(body.cameras.map(c => `• ${c.kit} ${thHM(c.filmedHours)} · SD ${c.sdCards}${c.kitCondition === 'damaged' ? ' · ชำรุด – ' + c.kitNote : ''}`))
+      ? [`🎥 กล้องทีม ${body.cameras.length} ตัว · รวม ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`].concat(...body.cameras.map(c => [`• ${c.kit} ${thHM(c.filmedHours)} · SD ${c.sdCards}${c.kitCondition === 'damaged' ? ' · ชำรุด – ' + c.kitNote : ''}`].concat(cyLines(c.cycles, prev[c.kit], '   ↳ '))))
       : ['📷 ไม่มีกล้อง (หัวหน้างาน)']) : [
       `🎥 ถ่ายได้ ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`,
       `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`]);
-    const tasks = (body.tasks || []).concat(body.tasksOther ? [body.tasksOther] : []);
-    if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x));
+    if (body.cycles && body.cycles.length) L.push('✅ งานที่ทำ', ...cyLines(body.cycles, prev.me, '• '));
+    else { const tasks = (body.tasks || []).map(tkPretty).concat(body.tasksOther ? [body.tasksOther] : []); if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x)); }
     if (body.kpi) L.push(`📊 ยอดถ่ายสัปดาห์นี้: ${body.kpi.week} / ${WEEK_H} ชม.`);
     if (body.issueDesc != null ? body.issueDesc : body.issues) L.push(`📝 ปัญหาที่พบ: ${body.issueDesc != null ? body.issueDesc : body.issues}`);
     if (body.shortWhy) L.push(`⏳ สาเหตุที่ถ่ายไม่ถึง 5 ชม.: ${body.shortWhy}`);
@@ -363,8 +377,9 @@
         <button class="btn primary big att-big" id="attShoot" ${d.dc.consent ? '' : 'disabled'}>${esc(t('shoot'))}</button><div class="small muted center" style="margin-top:6px">${esc(t('shootHint'))}</div></div>`;
     }
     html += historyHtml();
+    if (d.dc.internal && !d.lead) html += `<details class="card"><summary class="small"><b>${esc(t('tkNewT'))}</b></summary><div id="attTkAdd" style="margin-top:6px"></div></details>`;   // leads have it in the lead tab
     box.innerHTML = html;
-    bindOb();
+    bindOb(); drawTaskAdd($('attTkAdd'));
     if (op) { $('attEodBtn').onclick = () => openEod(op); $('attFix').onclick = () => { A.fixing = op; A.venuePick = ''; openFix(); }; }
     else { drawLoc(); $('attShoot').onclick = () => confirmAgain(); }
   }
@@ -546,6 +561,79 @@
   }
 
   // ---------------- EOD ----------------
+  // ---------------- 0.7.14 task + time per cycle (client rule: 1,000 cycles per task per location) ----------------
+  // Names are the exact platform names; shown prettified. One box per DC EOD, one per team camera for the supervisor.
+  const tkPretty = n => { const s = String(n || '').replace(/__/g, ' — ').replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const tkData = () => (A.data && A.data.tasks) || { list: [], byVenue: {} };
+  function tkOpts(vid, sel) {
+    const D = tkData(), here = (D.byVenue[vid] || []).filter(x => D.list.includes(x)), rest = D.list.filter(x => !here.includes(x)).sort((a, b) => tkPretty(a).localeCompare(tkPretty(b)));
+    const o = x => `<option value="${esc(x)}"${x === sel ? ' selected' : ''}>${esc(tkPretty(x))}</option>`;
+    return `<option value="">${esc(t('tkPick'))}</option>${here.length ? `<optgroup label="${esc(t('tkHere'))}">${here.map(o).join('')}</optgroup><optgroup label="${esc(t('tkAll'))}">${rest.map(o).join('')}</optgroup>` : rest.map(o).join('')}`;
+  }
+  function tkRowHtml(vid, r) {
+    r = r || {}; const sel = r.task || '', m = r.sec ? Math.floor(r.sec / 60) : '', sc = r.sec ? r.sec % 60 : '';
+    return `<div class="tkrow" style="margin-top:6px"><div class="row" style="gap:6px;align-items:center"><select class="in" data-tsel style="flex:1;min-width:0">${tkOpts(vid, sel)}</select><button type="button" class="linkbtn" data-tdel aria-label="remove" style="padding:0 6px">✕</button></div>
+
+      <div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:nowrap"><span class="small">${esc(t('tkSec'))}</span><input class="in" data-tmin inputmode="numeric" maxlength="3" style="width:64px" value="${m}"><span class="small">${esc(t('tkMin'))}</span><input class="in" data-tsec inputmode="numeric" maxlength="2" style="width:56px" value="${sc}"><span class="small">${esc(t('tkS'))}</span></div></div>`;
+  }
+  /** Last tasks of this person at this location (and camera, for the supervisor) → smart fill. */
+  function tkLast(vid, kit) {
+    const list = tkData().list, rows = ((A.data && A.data.myTasks) || []).filter(r => r[1] === vid && (!kit || r[2] === kit) && list.includes(r[3]));
+    if (!rows.length) return [];
+    const d = rows[0][0];
+    return rows.filter(r => r[0] === d).map(r => ({ task: r[3], sec: r[4] }));   // same order as entered
+  }
+  const tkHtml = (key, vid, kit) => { const fill = tkLast(vid, kit);
+    return `<div class="tkbox" data-tkbox="${esc(key)}" data-vid="${esc(vid || '')}"><label class="f">${esc(t('tkLbl'))}</label>${fill.length ? `<div class="infobox small">ℹ️ ${esc(t('tkFill'))}</div>` : ''}
+      <div data-trows>${(fill.length ? fill : [null]).map(r => tkRowHtml(vid, r)).join('')}</div>
+      <button type="button" class="linkbtn" data-tadd style="margin-top:6px">${esc(t('tkAdd'))}</button><div class="errtxt hide" data-terr></div></div>`; };
+  function tkBind(box) {
+    const err = () => box.querySelector('[data-terr]').classList.add('hide');
+    const bindRow = row => {
+      const sel = row.querySelector('[data-tsel]');
+      sel.onchange = () => { sel.classList.remove('err'); err(); };
+      row.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { row.querySelectorAll('input').forEach(x => x.classList.remove('err')); err(); i.value = i.value.replace(/\D/g, ''); }));
+      row.querySelector('[data-tdel]').onclick = () => { const rows = box.querySelectorAll('.tkrow'); if (rows.length > 1) row.remove(); else { sel.value = ''; row.querySelector('[data-tmin]').value = ''; row.querySelector('[data-tsec]').value = ''; } };
+    };
+    box.querySelectorAll('.tkrow').forEach(bindRow);
+    box.querySelector('[data-tadd]').onclick = () => { if (box.querySelectorAll('.tkrow').length >= 10) return; const w = document.createElement('div'); w.innerHTML = tkRowHtml(box.dataset.vid, null); const row = w.firstElementChild; box.querySelector('[data-trows]').appendChild(row); bindRow(row); };
+  }
+  /** -> [{ task, sec }] or null (marks what is missing). Empty rows are skipped; at least one row needed. */
+  function tkRead(box) {
+    const out = []; let bad = '';
+    box.querySelectorAll('.tkrow').forEach(row => {
+      const sel = row.querySelector('[data-tsel]'), mi = row.querySelector('[data-tmin]'), si = row.querySelector('[data-tsec]');
+      const v = sel.value, m = parseInt(mi.value, 10) || 0, sc = parseInt(si.value, 10) || 0, sec = m * 60 + sc;
+      const blank = !v && !mi.value && !si.value; if (blank) return;
+      if (!v) { sel.classList.add('err'); bad = bad || 'tkNeed'; return; }
+      if (sec < 1 || sc > 59 || sec > 7200) { mi.classList.add('err'); si.classList.add('err'); bad = bad || 'tkNeedSec'; return; }
+      out.push({ task: v, sec });
+    });
+    if (!out.length && !bad) { bad = 'tkNeed'; const s0 = box.querySelector('[data-tsel]'); if (s0) s0.classList.add('err'); }
+    const e = box.querySelector('[data-terr]'); e.textContent = bad ? t(bad) : ''; e.classList.toggle('hide', !bad);
+    return bad ? null : out;
+  }
+  const tkCopy = (from, to) => { to.querySelector('[data-trows]').innerHTML = [...from.querySelectorAll('.tkrow')].map(r => { const sel = r.querySelector('[data-tsel]').value; const m = parseInt(r.querySelector('[data-tmin]').value, 10) || 0, sc = parseInt(r.querySelector('[data-tsec]').value, 10) || 0;
+    return tkRowHtml(to.dataset.vid, { task: sel, sec: m * 60 + sc }); }).join(''); tkBind(to); };
+  /** Internal staff / leads: add an exact platform task name (pasted). */
+  function drawTaskAdd(el) {
+    if (!el) return;
+    el.innerHTML = `<div class="small muted">${esc(t('tkNewPh'))}</div><div class="row" style="gap:6px;margin-top:6px"><input class="in" id="tkNew" maxlength="120" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn primary att-sm" id="tkNewGo">${esc(t('tkNewGo'))}</button></div><div class="small hide" id="tkNewMsg" style="margin-top:4px"></div>`;
+    const inp = $('tkNew'), msg = $('tkNewMsg'), say = (txt, bad) => { msg.textContent = txt; msg.className = 'small ' + (bad ? 'errtxt' : 'muted'); };
+    inp.oninput = () => { inp.classList.remove('err'); msg.classList.add('hide'); };
+    $('tkNewGo').onclick = async () => {
+      const v = inp.value.trim();
+      if (!/^[a-z0-9]+(_[a-z0-9]+|__[a-z0-9]+)*$/.test(v)) { inp.classList.add('err'); say(t('tkNewBad'), true); return; }
+      busyBtn($('tkNewGo'), true);
+      const r = await APP().api('attTaskAdd', { submissionId: APP().uuid(), task: v });
+      busyBtn($('tkNewGo'), false);
+      if (!r.ok) { say(APP().errText(r), true); return; }
+      if (A.data && A.data.tasks) { A.data.tasks.list = r.tasks; ls.set(dataKey(), A.data); }
+      if (A.lead) A.lead.taskList = r.tasks;
+      inp.value = ''; say(r.added ? '✅ ' + t('tkNewOk') : t('tkNewDup'), false);
+    };
+  }
+
   // ---------------- supervisor EOD: hours per team camera (Settings → supKits) ----------------
   const camId = k => 'c' + String(k).replace(/[^A-Za-z0-9]/g, '');
   // 0.7.13: rooms of one building that count as separate locations (Settings → supRooms). Shown only when checked in at one of them.
@@ -560,7 +648,7 @@
           ${rooms.length ? `<div class="row" style="gap:8px;margin-top:6px"><span class="small">${esc(t('room'))}</span><div class="seg sm" data-croom style="min-width:110px">${rooms.map(r => `<button type="button" data-r="${esc(r.id)}" data-l="${esc(r.label)}" class="${roomOf(rooms, k).id === r.id ? 'on' : ''}">${esc(r.label)}</button>`).join('')}</div></div>` : ''}
           <div class="row" style="gap:8px;align-items:center;margin-top:6px"><span class="small">SD</span><div class="stepper sm"><button type="button" data-csd="-1">−</button><input class="in" data-csdv inputmode="numeric" value="1"><button type="button" data-csd="1">+</button></div>
           <div class="seg sm" data-ccond><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
-          <input class="in hide" data-cnote maxlength="200" placeholder="${esc(t('kitNote'))}" style="margin-top:6px"></div></div>`; }).join('')}</div>
+          <input class="in hide" data-cnote maxlength="200" placeholder="${esc(t('kitNote'))}" style="margin-top:6px">${tkHtml(k, (rooms.length ? roomOf(rooms, k).id : vid), k)}</div></div>`; }).join('')}</div>
       <div class="row" style="justify-content:space-between;margin-top:6px"><button type="button" class="linkbtn" id="camCopy">${esc(t('camCopy'))}</button><span class="small" id="camTot"></span></div><div class="small" id="camRooms" style="text-align:right"></div>
       <div class="errtxt hide" id="camErr">${esc(t('camNone'))}</div>`;
   }
@@ -579,7 +667,8 @@
       $(id + 'H').addEventListener('change', upd); $(id + 'M').addEventListener('change', upd);
       note.oninput = () => note.classList.remove('err');
       use.onchange = () => { body.classList.toggle('hide', !use.checked); r.classList.toggle('on', use.checked); $('camErr').classList.add('hide'); upd(); };
-      r.querySelectorAll('[data-croom] button').forEach(b => b.onclick = () => { r.querySelectorAll('[data-croom] button').forEach(x => x.classList.toggle('on', x === b)); camTotal(); });
+      r.querySelectorAll('[data-croom] button').forEach(b => b.onclick = () => { r.querySelectorAll('[data-croom] button').forEach(x => x.classList.toggle('on', x === b)); camTotal(); const tb = r.querySelector('.tkbox'); tb.dataset.vid = b.dataset.r; tb.querySelectorAll('[data-tsel]').forEach(s => { const v = s.value; s.innerHTML = tkOpts(b.dataset.r, v); }); });
+      tkBind(r.querySelector('.tkbox'));
       r.querySelectorAll('[data-csd]').forEach(b => b.onclick = () => { const i = r.querySelector('[data-csdv]'); i.value = Math.max(0, Math.min(30, (parseInt(i.value, 10) || 0) + +b.dataset.csd)); });
       r.querySelectorAll('[data-ccond] button').forEach(b => b.onclick = () => { r.querySelectorAll('[data-ccond] button').forEach(x => x.classList.toggle('on', x === b)); note.classList.toggle('hide', b.dataset.c !== 'damaged'); });
     });
@@ -587,7 +676,7 @@
     $('camCopy').onclick = () => {
       const rows = [...document.querySelectorAll('.camrow')].filter(r => r.querySelector('[data-cuse]').checked); if (rows.length < 2) return;
       const src = camId(rows[0].dataset.kit), H = $(src + 'H').value, M = $(src + 'M').value, sd = rows[0].querySelector('[data-csdv]').value;
-      rows.slice(1).forEach(r => { const id = camId(r.dataset.kit); $(id + 'H').value = H; $(id + 'M').value = M; r.querySelector('[data-csdv]').value = sd; $(id + 'H').dispatchEvent(new Event('change')); });
+      rows.slice(1).forEach(r => { const id = camId(r.dataset.kit); $(id + 'H').value = H; $(id + 'M').value = M; r.querySelector('[data-csdv]').value = sd; $(id + 'H').dispatchEvent(new Event('change')); tkCopy(rows[0].querySelector('.tkbox'), r.querySelector('.tkbox')); });
     };
   }
   /** -> [{ kit, room?, filmedHours, sdCards, kitCondition, kitNote }] or null (shows what is missing). */
@@ -597,18 +686,20 @@
       if (!r.querySelector('[data-cuse]').checked) return;
       const id = camId(r.dataset.kit), h = hmRead(id), cond = r.querySelector('[data-ccond] .on').dataset.c, note = r.querySelector('[data-cnote]'), nv = note.value.trim();
       note.classList.toggle('err', cond === 'damaged' && !nv);
-      if (h == null || (cond === 'damaged' && !nv)) bad = true;
+      const cy = tkRead(r.querySelector('.tkbox'));
+      if (h == null || (cond === 'damaged' && !nv) || !cy) bad = true;
       const rm = r.querySelector('[data-croom] .on');
-      out.push({ kit: r.dataset.kit, ...(rm ? { room: rm.dataset.r } : {}), filmedHours: h, sdCards: parseInt(r.querySelector('[data-csdv]').value, 10) || 0, kitCondition: cond, kitNote: cond === 'damaged' ? nv : '' });
+      out.push({ kit: r.dataset.kit, ...(rm ? { room: rm.dataset.r } : {}), cycles: cy || [], filmedHours: h, sdCards: parseInt(r.querySelector('[data-csdv]').value, 10) || 0, kitCondition: cond, kitNote: cond === 'damaged' ? nv : '' });
     });
     $('camErr').classList.toggle('hide', !!out.length);
-    if (!out.length || bad) { const f = document.querySelector('.camrow .err, #camErr:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return null; }
+    if (!out.length || bad) { const f = document.querySelector('.camrow .err, .camrow .errtxt:not(.hide), #camErr:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return null; }
     return out;
   }
   function openEod(op) {
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || {};
-    const tasks = (APP().S.tasks || []).filter(tk => tk.venue_uuid === op.venue_uuid && (!tk.project || tk.project === 'grape')).map(tk => tk.name).filter((n, i, a) => n && a.indexOf(n) === i);
-    const E = { tasks: [], cond: 'ok', sd: 0 }, nk = op.kit === 'NONE', nc = nk && isInt() && !isSup();   // no camera: no hours / SD / kit questions; supervisor reports team cameras, internal staff nothing
+    const vid = v.id || op.venue_id || '';
+    const prev = { me: tkLast(vid, '') }; ((A.data.cfg && A.data.cfg.supKits) || []).forEach(k => { const rs = roomsAt(v.id); prev[k] = tkLast(rs.length ? roomOf(rs, k).id : v.id, k); });
+    const E = { cond: 'ok', sd: 0 }, nk = op.kit === 'NONE', nc = nk && isInt() && !isSup();   // no camera: no hours / SD / kit questions; supervisor reports team cameras, internal staff nothing
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
       <div id="eWeek" class="small muted hide" style="margin-top:4px"></div>
@@ -617,14 +708,13 @@
         <div id="eWhy" class="hide"><label class="f">${esc(t('whyChips'))}</label><div class="row" id="eChips" style="flex-wrap:wrap;gap:6px">${T.th.chips.map((c, i) => `<button type="button" class="pill" data-ch="${esc(c)}">${esc(t('chips')[i])}</button>`).join('')}</div><div class="errtxt hide" id="eChipErr">${esc(t('whyChipErr'))}</div>
           <label class="f">${esc(t('whyTxt'))}</label><textarea class="in" id="eWhyTxt" maxlength="400" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eWhyErr">${esc(t('min20'))}</div></div></div>
       ${nk && !nc ? camBlock(v.id) : ''}
-      ${tasks.length ? `<label class="f">${esc(t('tasks'))}</label><div class="row" id="eTasks">${tasks.map(n => `<button type="button" class="pill" data-tk="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
-      <label class="f">${esc(t('tasksOther'))}</label><input class="in" id="eOther" maxlength="200">
+      ${nk ? '' : `<div id="eTk">${tkHtml('me', vid, '')}</div>`}
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
       <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><button type="button" class="pill hide" id="eNoIss" style="margin-bottom:6px">${esc(t('noIss'))}</button><textarea class="in" id="eIssues" maxlength="500" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eIssErr">${esc(t('min20'))}</div>
       <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`, { tapOut: false });
-    hmBind('eH'); if (nk && !nc) camBind();
+    hmBind('eH'); if (nk && !nc) camBind(); if (!nk) tkBind($('eTk').firstElementChild);
     const kOn = !nk && !isInt() && op.mode !== 'practice';   // target / streak / week: DCs with their own camera only
     const kNow = () => kpi(op, nk ? null : hmRead('eH', true));
     const refresh = () => {
@@ -649,7 +739,6 @@
     refresh();
     $('eNote').oninput = () => { $('eNote').classList.remove('err'); $('eNoteErr').classList.add('hide'); };
     document.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { const cur = parseInt($('eSd').value, 10) || 0; $('eSd').value = Math.max(0, Math.min(30, cur + +b.dataset.sd)); });
-    document.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { const n = b.dataset.tk, i = E.tasks.indexOf(n); if (i >= 0) E.tasks.splice(i, 1); else E.tasks.push(n); b.classList.toggle('on', i < 0); });
     document.querySelectorAll('#eCond button').forEach(b => b.onclick = () => { E.cond = b.dataset.c; document.querySelectorAll('#eCond button').forEach(x => x.classList.toggle('on', x === b)); $('eNoteBox').classList.toggle('hide', E.cond !== 'damaged'); });
     $('eX').onclick = closeSheet;
     $('eGo').onclick = () => {
@@ -657,23 +746,23 @@
       const hrs = nk ? 0 : hmRead('eH'), badH = hrs == null;
       const note = $('eNote').value.trim(), badN = E.cond === 'damaged' && !note;
       $('eNote').classList.toggle('err', badN); $('eNoteErr').classList.toggle('hide', !badN);
-      const cams = nk && !nc ? camRead() : null;
+      const cams = nk && !nc ? camRead() : null, cy = nk ? [] : tkRead($('eTk').firstElementChild);
       const desc = E.noIss ? T.th.noIss : $('eIssues').value.trim(), badI = !E.noIss && desc.length < 20;
       $('eIssues').classList.toggle('err', badI); $('eIssErr').classList.toggle('hide', !badI);
       const k = kNow(), short = kOn && !badH && k.total < DAY_H, why = $('eWhyTxt').value.trim();
       const badNext = short && !E.next, badCh = short && E.next === 'no' && !E.chips.length, badW = short && E.next === 'no' && why.length < 20;
       $('eNext').classList.toggle('err', badNext); $('eNextErr').classList.toggle('hide', !badNext);
       $('eChipErr').classList.toggle('hide', !badCh); $('eWhyTxt').classList.toggle('err', badW); $('eWhyErr').classList.toggle('hide', !badW);
-      if (badH || badN || (nk && !nc && !cams) || badI || badNext || badCh || badW) { const f = document.querySelector('#attSheet .err, #attSheet .errtxt:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      if (badH || badN || (nk && !nc && !cams) || !cy || badI || badNext || badCh || badW) { const f = document.querySelector('#attSheet .err, #attSheet .errtxt:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       const shortWhy = short && E.next === 'no' ? E.chips.join(' · ') + ' — ' + why : '';
       const g = gpsNow();
       const body = { submissionId: APP().uuid(), sessionId: op.session_id, submitTime: new Date().toISOString(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null,
-        filmedHours: hrs, tasks: E.tasks, tasksOther: $('eOther').value.trim(), sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: desc + (shortWhy ? '\n⏳ ไม่ถึง 5 ชม.: ' + shortWhy : ''),
+        filmedHours: hrs, cycles: cy, tasks: cy.map(c => c.task), tasksOther: '', sdCards: parseInt($('eSd').value, 10) || 0, kitCondition: E.cond, kitNote: note, issues: desc + (shortWhy ? '\n⏳ ไม่ถึง 5 ชม.: ' + shortWhy : ''),
         issueDesc: desc, shortWhy, kpi: kOn ? { week: r1(k.week), fire: k.fire } : null };
       if (cams) Object.assign(body, { cameras: cams, filmedHours: Math.round(cams.reduce((a, c) => a + c.filmedHours, 0) * 100) / 100, sdCards: cams.reduce((a, c) => a + c.sdCards, 0),
         kitCondition: cams.some(c => c.kitCondition === 'damaged') ? 'damaged' : 'ok', kitNote: cams.filter(c => c.kitCondition === 'damaged').map(c => c.kit + ': ' + c.kitNote).join(' · ') });
       $('eX').disabled = true;
-      submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv));
+      submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv, prev));
     };
   }
 
@@ -789,6 +878,7 @@
     const tog = nDone ? `<button type="button" class="linkbtn toggle-done" id="attHideDone">${esc(hide ? t('showDone', nDone) : t('hideDone', nDone))}</button>` : '';
     const nIn = linkedDcs.filter(d => (L.board[d.employee_id] || []).some(s => s.status === 'open')).length;
     box.innerHTML = `<div id="attReview"></div>
+      ${U.secHead('ltkadd', esc(t('tkNewT')))}${U.secBody('ltkadd', '<div class="card" id="attTkAdd"></div>')}
       ${U.secHead('lboard', `${esc(t('board'))} · ${esc(dLabel(L.today))}`, `${nIn}/${linkedDcs.length}`)}${U.secBody('lboard', `<div class="card">${board || `<div class="muted small">${esc(t('none'))}</div>`}${tog ? `<div style="margin-top:6px">${tog}</div>` : ''}</div>`)}
       ${U.secHead('lmanual', esc(t('manual')))}${U.secBody('lmanual', '<div class="card" id="attManual"></div>')}
       ${U.secHead('lfixe', esc(t('fixTitleE')))}${U.secBody('lfixe', '<div class="card" id="attFixE"></div>')}
@@ -797,7 +887,7 @@
         <label class="f" for="attCodeNew">${esc(t('codeNew'))}</label><input class="in" id="attCodeNew" type="password" autocomplete="new-password" maxlength="32">
         <div class="small muted" style="margin-top:4px">${esc(t('codeHint'))}</div><button class="btn primary" id="attCodeGo" style="margin-top:8px;width:100%">${esc(t('codeSave'))}</button><div class="badbox hide" id="attCodeErr"></div></div>`) : ''}<div id="attLeadMsg"></div>`;
     const hd = $('attHideDone'); if (hd) hd.onclick = () => { U.ls.set('gv_hideDone', !hide); renderLead(); };
-    drawManual(); drawTravelOverride(); drawFixEod();
+    drawManual(); drawTravelOverride(); drawFixEod(); drawTaskAdd($('attTkAdd'));
     const cg = $('attCodeGo'); if (cg) cg.onclick = async () => {
       const code = $('attCodeNew').value.trim(), er = $('attCodeErr');
       if (code.length < 4) { $('attCodeNew').classList.add('err'); return; }

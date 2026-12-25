@@ -27,7 +27,7 @@ env.props.EMP_ID = emp.id;
 
 const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
 ctx.Buffer = Buffer;
-for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs']) {
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs', 'Tasks.gs']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
 }
 const call = body => { const s = JSON.stringify(body); return JSON.parse(ctx.doPost({ postData: { contents: s, length: s.length } }).s); };
@@ -745,6 +745,44 @@ t('0.9.2 short day: review item with the DC reason, excuse/count one by one, exc
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.attExcused_('VN-TH-092'))), ['2026-12-16']);
   assert.ok(dec('count').ok); ctx.tblReset_(true);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.attExcused_('VN-TH-092'))), [], 'counted → not excused');
+});
+
+t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per task / per camera', () => {
+  const T = new ctx.Tbl('ATT', 'Task list');
+  assert.strictEqual(call({ action: 'attTaskAdd', idToken: DC2, submissionId: uuid(), task: 'packing_pencil' }).code, 'forbidden', 'DCs cannot add');
+  assert.strictEqual(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'Packing pencil' }).code, 'invalid', 'must be the exact platform name');
+  const a = call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'cable_packaging__adapter_kit_boxing' });
+  assert.ok(a.ok && a.added && a.tasks.includes('cable_packaging__adapter_kit_boxing'), JSON.stringify(a));
+  assert.ok(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'packing_pencil' }).ok);
+  assert.strictEqual(call({ action: 'attTaskAdd', idToken: LEAD, submissionId: uuid(), task: 'packing_pencil' }).added, false, 'no duplicates');
+  const cfg = ctx.attCfg_(), list = ctx.tkList_();
+  const bad = cy => { try { ctx.eodValues_({ filmedHours: 5, sdCards: 1, kitCondition: 'ok', cycles: cy }, cfg); return 'no error'; } catch (e) { return (e.extra && e.extra.errors || []).map(x => x.code).join(','); } };
+  assert.strictEqual(bad([{ task: 'packing_pencil', sec: 0 }]), 'sec');
+  assert.strictEqual(bad([{ task: '', sec: 30 }]), 'task', 'a task must be picked (no free text)');
+  const v = ctx.eodValues_({ filmedHours: 5, sdCards: 1, kitCondition: 'ok', cycles: [{ task: 'packing_pencil', sec: 45 }, { task: 'not_on_list_yet', sec: 90 }] }, cfg);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(v.cycles)), [{ task: 'packing_pencil', sec: 45, typed: '' }, { task: '', sec: 90, typed: 'not_on_list_yet' }], 'unknown name (stale phone list) kept');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(v.tasks)), ['packing_pencil']);
+  const noCy = ctx.eodValues_({ filmedHours: 5, sdCards: 1, kitCondition: 'ok' }, cfg);
+  assert.strictEqual(noCy.cycles.length, 0, 'older phones without tasks still accepted');
+  // write: DC row + supervisor per camera (room)
+  const S2 = new ctx.Tbl('ATT', 'Sessions');
+  S2.insert({ session_id: 'tk-s1', employee_id: 'VN-TH-092', work_date: '2026-12-25', mode: 'official', venue_id: 'BKK-20', venue_name: 'ร้าน A', kit: 'GR14', photo_time: '2026-12-25T08:00:00.000+07:00', status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  const b = { submissionId: uuid(), sessionId: 'tk-s1', submitTime: '2026-12-25T15:00:00.000+07:00' };
+  ctx.writeEod_(S2.find('session_id', 'tk-s1'), v, b, cfg, Date.parse(b.submitTime), 'U', '', '');
+  S2.insert({ session_id: 'tk-s2', employee_id: 'VN-TH-020', work_date: '2026-12-25', mode: 'official', venue_id: 'WH-01', venue_name: 'ร่วมแสงศิลป์ 1', kit: 'NONE', photo_time: '2026-12-25T08:00:00.000+07:00', status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  const b2 = { submissionId: uuid(), sessionId: 'tk-s2', submitTime: '2026-12-25T17:00:00.000+07:00' };
+  const v2 = ctx.eodValues_(Object.assign({}, b2, { cameras: [{ kit: 'GR01', filmedHours: 3, sdCards: 1, cycles: [{ task: 'packing_pencil', sec: 50 }] }, { kit: 'GR04', filmedHours: 3, sdCards: 1, cycles: [{ task: 'cable_packaging__adapter_kit_boxing', sec: 120 }] }] }), cfg);
+  ctx.writeEod_(S2.find('session_id', 'tk-s2'), v2, b2, cfg, Date.parse(b2.submitTime), 'U', '', '');
+  const rows = new ctx.Tbl('ATT', 'Task cycles').all();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rows.map(r => [r.employee_id, r.venue_id, r.kit, r.task, Number(r.cycle_sec), r.typed]))), [
+    ['VN-TH-092', 'BKK-20', 'GR14', 'packing_pencil', 45, ''], ['VN-TH-092', 'BKK-20', 'GR14', '', 90, 'not_on_list_yet'],
+    ['VN-TH-020', 'WH-01', 'GR01', 'packing_pencil', 50, ''], ['VN-TH-020', 'WH-02', 'GR04', 'cable_packaging__adapter_kit_boxing', 120, '']]);
+  // phone data: list + venue order + own last rows
+  const pub = ctx.tkPublic_();
+  assert.ok(pub.list.includes('packing_pencil') && pub.byVenue['BKK-20'][0] === 'packing_pencil');
+  assert.strictEqual(ctx.tkMine_('VN-TH-092').length, 2);
+  const ld = call({ action: 'attLeadData', idToken: LEAD });
+  assert.ok(ld.taskList.includes('packing_pencil'));
 });
 
 console.log('\n' + n + ' attendance tests passed');
