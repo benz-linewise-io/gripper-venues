@@ -52,7 +52,7 @@
   .light.g { border-left: 5px solid #16a34a; } .light.a { border-left: 5px solid #f59e0b; } .light.r { border-left: 5px solid #dc2626; }
   .fix li { margin: 4px 0; } .fix { margin: 0; padding-left: 18px; } .tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-right: 6px; background: #eef2f7; color: #374151; }
   .tag.r { background: #fde8e8; color: #b42318; } .tag.a { background: #fff4e0; color: #92400e; } .tag.g { background: #e7f6ec; color: #166534; }
-  .cell i.mv { color: #92400e; font-weight: 600; } .cell.no { background: #fde8e8; color: #b42318; } .cell.now { background: #f3f4f6; color: #6b7280; } .grid td.c .hn { font-weight: 600; color: #374151; font-size: 12px; }
+  .cell i.mv { color: #92400e; font-weight: 600; } .cell i.upl, .tot i.upl { color: #1e3a8a; font-size: 10.5px; font-style: normal; display: block; font-weight: 500; } .tot i.upl { color: #4b5563; } .cell.no { background: #fde8e8; color: #b42318; } .cell.now { background: #f3f4f6; color: #6b7280; } .grid td.c .hn { font-weight: 600; color: #374151; font-size: 12px; }
   .who { font-size: 11.5px; padding: 4px 4px; border-radius: 6px; background: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 84px; margin: 0 auto; }
   .who.mv { background: #fff4e0; color: #92400e; font-weight: 600; } .who.no { background: #fde8e8; color: #b42318; }
   .up { color: #16a34a; } .down { color: #dc2626; }
@@ -149,7 +149,7 @@
       idleTitle: 'Cameras that didn\'t film', idleSub: d => `Last finished day (${d}): cameras with a holder but no hours reported, and cameras nobody holds.`, idleNone: 'Every assigned camera filmed.', una: 'No one assigned',
       orgTitle: 'Teams', orgSub: 'BKK: each DC reports their own camera · Samut Sakhon: the supervisor reports for the team',
       cOrg: 'Team', cCams: 'Cameras', cHours: 'Hours', cRep: 'Reporting, last day', cLast: 'Last report', cBy: 'Reported by', noRep: 'No reports yet', of: 'of',
-      gridTitle: 'Cameras: hours and who used them', gFilming: 'filming', cUpH2: 'Uploaded', cAcc: 'Uploaded vs reported', gNoEod: 'No EOD', capTxt: (u, c, n) => `${u}/${c} h` + (n == null ? '' : n === 0 ? ' · full' : ` · ~${n} days left`), capPace: p => `Pace: ${p} h per filming day (last 3 fully uploaded days)`, gBy: w => `reported by ${w}`, gridSub: n => `Name = camera holder · orange = someone else used it · red = no EOD${n ? ' · last 21 days' : ''}`, cam: 'Camera', tot: 'Total', allRow: 'All',
+      gridTitle: 'Cameras: hours and who used them', gFilming: 'filming', cUpH2: 'Uploaded', cAcc: 'Uploaded vs reported', gNoEod: 'No EOD', capTxt: (u, c, n) => `${u}/${c} h` + (n == null ? '' : n === 0 ? ' · full' : ` · ~${n} days left`), capPace: p => `Pace: ${p} h per filming day (last 3 fully uploaded days)`, gBy: w => `reported by ${w}`, gridSub: n => `Big number = reported · ↑ uploaded · ⛓ paired (3 cameras linked into one clip), by filming day · name = camera holder · orange = someone else used it · red = no EOD${n ? ' · last 21 days' : ''}`, cam: 'Camera', tot: 'Total', allRow: 'All',
       boardTitle: 'Who had each camera', boardSub: 'Who checked in with each camera each day. Orange = not the person the camera is registered to. Red = checked in but no EOD.', 
       movesTitle: 'Camera moves', movesSub: 'Check-ins where someone used a camera that is registered to someone else (or no one).', movesNone: 'No camera moves.', cDate: 'Date', cWho: 'Who', cUsed: 'Used', cOwn: 'Registered to', cVenue: 'Venue',
       chartTitle: 'Daily footage by organization', chartSub: 'Hours per report day, stacked by organization.',
@@ -172,7 +172,7 @@
       idleTitle: 'กล้องที่ไม่มีชั่วโมงรายงาน', idleSub: d => `วันที่ถ่ายเสร็จล่าสุด (${d}): กล้องที่ไม่มีชั่วโมงรายงาน และกล้องที่ยังไม่มีผู้รับผิดชอบ`, idleNone: 'กล้องที่ได้รับมอบหมายมีชั่วโมงรายงานครบทุกตัว', una: 'กล้องที่ยังไม่มีผู้รับผิดชอบ',
       orgTitle: 'ทีม', orgSub: 'BKK: พนักงานรายงานกล้องที่ได้รับมอบหมายเอง · Samut Sakhon: หัวหน้างานรายงานแทนทีม',
       cOrg: 'ทีม', cCams: 'กล้อง', cHours: 'ชั่วโมงที่รายงาน', cCum: 'ชั่วโมงสะสม', cLastH: 'ชั่วโมงวันล่าสุด', cLast: 'รายงานล่าสุด', cBy: 'รายงานโดย', noRep: 'ยังไม่มีข้อมูลรายงาน', of: 'จาก', people: n => `${n} คน`, places: n => `${n} สถานที่`,
-      gridTitle: 'กล้อง: ชั่วโมงและผู้ใช้งาน', gFilming: 'กำลังถ่าย', cUpH2: 'อัปโหลดจริง', cAcc: 'ตรงกับที่รายงาน', gNoEod: 'ไม่ส่ง EOD', capTxt: (u, c, n) => `${u}/${c} ชม.` + (n == null ? '' : n === 0 ? ' · ครบแล้ว' : ` · อีก ~${n} วัน`), capPace: p => `อัตรา ${p} ชม./วันถ่าย (3 วันล่าสุดที่อัปโหลดครบ)`, gBy: w => `รายงานโดย ${w}`, gridSub: n => `ชื่อ = ผู้รับผิดชอบกล้อง · ส้ม = มีคนอื่นใช้ · แดง = ไม่ส่ง EOD${n ? ' · 21 วันล่าสุด' : ''}`, cam: 'กล้อง', tot: 'รวม', allRow: 'รวม',
+      gridTitle: 'กล้อง: ชั่วโมงและผู้ใช้งาน', gFilming: 'กำลังถ่าย', cUpH2: 'อัปโหลดจริง', cAcc: 'ตรงกับที่รายงาน', gNoEod: 'ไม่ส่ง EOD', capTxt: (u, c, n) => `${u}/${c} ชม.` + (n == null ? '' : n === 0 ? ' · ครบแล้ว' : ` · อีก ~${n} วัน`), capPace: p => `อัตรา ${p} ชม./วันถ่าย (3 วันล่าสุดที่อัปโหลดครบ)`, gBy: w => `รายงานโดย ${w}`, gridSub: n => `ตัวเลขใหญ่ = ชั่วโมงที่รายงาน · ↑ ชั่วโมงที่อัปโหลด · ⛓ ชั่วโมงที่จับคู่ 3 กล้องแล้ว (ตามวันที่ถ่าย) · ชื่อ = ผู้รับผิดชอบกล้อง · ส้ม = มีคนอื่นใช้ · แดง = ไม่ส่ง EOD${n ? ' · 21 วันล่าสุด' : ''}`, cam: 'กล้อง', tot: 'รวม', allRow: 'รวม',
       boardTitle: 'ผู้ใช้งานกล้องรายวัน', boardSub: 'ผู้ใช้งานกล้องในแต่ละวัน · สีส้ม = ใช้กล้องไม่ตรงกับที่ได้รับมอบหมาย · สีแดง = ยังไม่ส่ง EOD',
       movesTitle: 'การใช้งานกล้องไม่ตรงผู้รับผิดชอบ', movesSub: 'รายการใช้งานกล้องที่ได้รับมอบหมายให้ผู้อื่น หรือยังไม่มีผู้รับผิดชอบ', movesNone: 'ไม่พบรายการใช้งานกล้องผิดจากที่ได้รับมอบหมาย', cDate: 'วันที่', cWho: 'ผู้ใช้งาน', cUsed: 'กล้องที่ใช้', cOwn: 'ผู้รับผิดชอบกล้อง', cVenue: 'สถานที่',
       chartTitle: 'ชั่วโมงรายงานรายวันแยกตามทีม', chartSub: 'ชั่วโมงที่รายงานต่อวัน · แยกสีตามทีม',
@@ -272,6 +272,8 @@
 
   // What's new: newest first. v = deploy version; tab = where to look
   const LOG = [
+    { d: '2026-12-25', v: 'v34', it: [
+      ['📷', 'Camera grid: uploaded (↑) and paired (⛓) hours under each day\'s reported hours', 'ตารางกล้อง: เพิ่มชั่วโมงที่อัปโหลด (↑) และชั่วโมงที่จับคู่ 3 กล้องแล้ว (⛓) ใต้ชั่วโมงที่รายงานของแต่ละวัน', 'cams', 'gridTitle'] ] },
     { d: '2026-12-25', v: 'v33', it: [
       ['🔁', 'Task limit = 1,000 cycles × time per cycle (from EOD; Nene/Benz can adjust with ✎). 50 h if not reported', 'ปรับลิมิตต่องานเป็น 1,000 รอบ × ระยะเวลาต่อรอบ โดยใช้ข้อมูลจาก EOD และสามารถแก้ไขได้ผ่าน ✎ (หากยังไม่มีข้อมูล ใช้ 50 ชม.)', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v32', it: [
@@ -493,18 +495,22 @@
     const ci = {}; ss.forEach(s => { (ci[s.kit + '|' + s.d] = ci[s.kit + '|' + s.d] || []).push(s); });
     const max = Math.max(1, ...Object.values(at).map(c => c.h)), shade = h => `rgba(59,130,246,${(0.14 + 0.5 * Math.min(1, h / max)).toFixed(2)})`;
     const holder = kit => D.holder[kit] || '';
-    const cell = (kit, org, d) => { const c = at[kit + '|' + d], l = ci[kit + '|' + d] || [], hold = holder(kit), sup = org === (D.orgs[1] || {}).name;
+    // platform: uploaded (shortest of 3 cameras) and paired (3 cameras linked into one clip), per camera per filming day
+    const PL = {}; ((D.plat && D.plat.list) || []).forEach(o => { PL[o.kit + '|' + o.d] = o; });
+    const upTxt = l => { const u = sum(l, o => o.up || 0), p = sum(l, o => o.ph || 0); return l.length && (u || p) ? `<i class="upl">↑${f1(u)} · ⛓${f1(p)}</i>` : ''; };
+    const cell = (kit, org, d) => { const c = at[kit + '|' + d], l = ci[kit + '|' + d] || [], hold = holder(kit), sup = org === (D.orgs[1] || {}).name, pu = upTxt(PL[kit + '|' + d] ? [PL[kit + '|' + d]] : []);
       const others = uniq(l.map(x => x.who).concat(c && !sup ? c.who : [])).filter(w => w && w !== hold);
-      if (c) return `<td><div class="cell" style="background:${shade(c.h)}"><b>${f1(c.h)}</b>${others.length ? `<i class="mv">${esc(others.join(', '))}</i>` : ''}</div></td>`;
+      if (c) return `<td><div class="cell" style="background:${shade(c.h)}"><b>${f1(c.h)}</b>${pu}${others.length ? `<i class="mv">${esc(others.join(', '))}</i>` : ''}</div></td>`;
       if (l.length) return d === D.today ? `<td><div class="cell now"><i>${esc(t('gFilming'))}</i>${others.length ? `<i class="mv">${esc(others.join(', '))}</i>` : ''}</div></td>`
-        : `<td><div class="cell no"><b>${esc(t('gNoEod'))}</b><i>${esc(uniq(l.map(x => x.who)).join(', '))}</i></div></td>`;
-      return '<td class="empty">·</td>'; };
-    const supName = (D.orgs[1] || {}).name;
+        : `<td><div class="cell no"><b>${esc(t('gNoEod'))}</b><i>${esc(uniq(l.map(x => x.who)).join(', '))}</i>${pu}</div></td>`;
+      return pu ? `<td><div class="cell">${pu}</div></td>` : '<td class="empty">·</td>'; };
+    const plOf = f => days.flatMap(d => Object.keys(PL).filter(k => k.endsWith('|' + d)).map(k => PL[k])).filter(f);
+    const supName = (D.orgs[1] || {}).name, kitSet = new Set(kits.map(k => k.split('|')[1]));
     const line = k => { const [org, kit] = k.split('|'), hold = org === supName ? '' : holder(kit), tot = sum(R.filter(r => r.kit === kit), r => r.h);
-      return `<tr><td class="c">${esc(kit)} <span class="hn${hold ? '' : ' muted'}">${esc(org === supName ? '' : hold || '—')}</span></td>${days.map(d => cell(kit, org, d)).join('')}<td class="tot n">${f1(tot)}</td></tr>`; };
+      return `<tr><td class="c">${esc(kit)} <span class="hn${hold ? '' : ' muted'}">${esc(org === supName ? '' : hold || '—')}</span></td>${days.map(d => cell(kit, org, d)).join('')}<td class="tot n">${f1(tot)}${upTxt(plOf(o => o.kit === kit))}</td></tr>`; };
     const body = uniq(kits.map(k => k.split('|')[0])).map((org, i) => { const ks = kits.filter(k => k.split('|')[0] === org);
       return `<tr class="grp"><td colspan="${days.length + 2}"><span class="dot" style="background:${COLORS[i % 4]}"></span>${esc(org)}${org === supName ? ` <span class="muted">· ${esc(t('gBy', uniq(R.filter(r => r.org === org).map(r => r.who)).join(', ') || '—'))}</span>` : ''}</td></tr>` + ks.map(line).join(''); }).join('');
-    const foot = `<tr><td class="c">${esc(t('allRow'))}</td>${days.map(d => `<td class="tot">${f1(sum(R.filter(r => r.d === d), r => r.h))}</td>`).join('')}<td class="tot n">${f1(sum(R, r => r.h))}</td></tr>`;
+    const foot = `<tr><td class="c">${esc(t('allRow'))}</td>${days.map(d => `<td class="tot">${f1(sum(R.filter(r => r.d === d), r => r.h))}${upTxt(plOf(o => o.d === d && kitSet.has(o.kit)))}</td>`).join('')}<td class="tot n">${f1(sum(R, r => r.h))}${upTxt(plOf(o => kitSet.has(o.kit)))}</td></tr>`;
     return `<div class="card" data-k="gridTitle"><h2>${esc(t('gridTitle'))}</h2><p class="sub">${esc(t('gridSub', dAll.length > 21))}</p>
       <div class="gridwrap"><table class="grid"><tr><th class="c">${esc(t('cam'))}</th>${days.map(d => `<th>${esc(dLabel(d))}</th>`).join('')}<th class="n">${esc(t('tot'))}</th></tr>${body}${foot}</table></div></div>`;
   }
