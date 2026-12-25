@@ -46,6 +46,15 @@ def open_(c, q):
 
 def shot(pg, name): pg.screenshot(path=os.path.join(OUT, name + '.png'))
 
+def tasks_fill(pg):
+    """Pick the first task and 1 min for every visible empty task row (EOD now needs >= 1 task)."""
+    pg.evaluate("""() => document.querySelectorAll('.tkbox').forEach(bx => { if (!bx.offsetParent) return;
+      const r = bx.querySelector('.tkrow'); if (!r) return; const s = r.querySelector('[data-tsel]');
+      if (!s.value) { s.value = s.options[1].value; s.dispatchEvent(new Event('change')); }
+      const m = r.querySelector('[data-tmin]'), x = r.querySelector('[data-tsec]'); if (!m.value && !x.value) m.value = '1'; })""")
+
+def eod_go(pg): tasks_fill(pg); pg.click('#eGo')
+
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
     for (W, H, tag) in [(375, 667, 'se'), (390, 844, 'i14'), (360, 740, 'and')]:
@@ -94,22 +103,33 @@ with sync_playwright() as p:
         check(pg.locator('.att-open .stchip.bad').count() == 0, f'{tag}: sent without error')
         shot(pg, f'{tag}_04_working'); overflow(pg, f'{tag} working screen')
         pg.click('#attEodBtn'); pg.wait_for_selector('#eGo')
+        check(pg.locator('#attSheet .tkbox select option').count() >= 5 and pg.locator('#attSheet .tkbox optgroup').count() == 2, f'{tag}: task list with this location first')
+        check('ไม่พบงาน' not in pg.inner_text('#attSheet .tkbox'), f'{tag}: no free-text task option')
         pg.click('#eGo'); pg.wait_for_timeout(150)
+        check(pg.is_visible('#attSheet [data-terr]') and 'กรุณาเลือกงานอย่างน้อย 1 งาน' in pg.inner_text('#attSheet [data-terr]'), f'{tag}: at least one task required')
+        pg.select_option('#attSheet [data-tsel]', 'pack_towels_into_bags'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        check('กรุณาระบุระยะเวลาต่อรอบ' in pg.inner_text('#attSheet [data-terr]'), f'{tag}: time per cycle required')
+        pg.fill('#attSheet [data-tsec]', '45'); pg.click('#attSheet [data-tadd]')
+        check(pg.locator('#attSheet .tkrow').count() == 2, f'{tag}: + add task adds a row')
+        eod_go(pg); pg.wait_for_timeout(150)
         check(pg.locator('#eHH.err').count() == 1, f'{tag}: EOD hours required (hour picker)')
         pg.select_option('#eHH', '6'); pg.select_option('#eHM', '30'); pg.wait_for_timeout(100)
         check('6 ชม. 30 นาที' in pg.inner_text('#eHT'), f'{tag}: total shown as hours + minutes')
-        pg.click('[data-c=damaged]'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        pg.click('[data-c=damaged]'); eod_go(pg); pg.wait_for_timeout(150)
         check(pg.locator('#eNote.err').count() == 1, f'{tag}: damaged kit needs a note')
-        pg.fill('#eNote', 'สายกล้องหลวม'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        pg.fill('#eNote', 'สายกล้องหลวม'); eod_go(pg); pg.wait_for_timeout(150)
         check(pg.locator('#eIssues.err').count() == 1 and pg.is_visible('#eIssErr'), f'{tag}: problems box required')
-        pg.fill('#eIssues', 'สั้นไป'); pg.click('#eGo'); pg.wait_for_timeout(150)
+        pg.fill('#eIssues', 'สั้นไป'); eod_go(pg); pg.wait_for_timeout(150)
         check(pg.locator('#eIssues.err').count() == 1, f'{tag}: problems box needs 20+ characters')
         check(not pg.is_visible('#eShort'), f'{tag}: practice day: no short-day questions')
         pg.fill('#eIssues', 'ลูกค้าเยอะ ถ่ายได้ต่อเนื่องเกือบทั้งวัน'); shot(pg, f'{tag}_05_eod'); overflow(pg, f'{tag} EOD sheet')
-        pg.click('#eGo'); pg.wait_for_selector('#attDone', timeout=8000); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+        eod_go(pg); pg.wait_for_selector('#attDone', timeout=8000); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
         posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
         check(len(posted) >= 2 and 'เลิกงาน' in posted[-1] and '6 ชม. 30 นาที' in posted[-1] and 'สายกล้องหลวม' in posted[-1] and '📝 ปัญหาที่พบ: ลูกค้าเยอะ' in posted[-1], f'{tag}: EOD posted to the group')
         last = posted[-1] if posted else ''
+        cy = pg.evaluate("(JSON.parse(sessionStorage.getItem('mock_lastEod') || '{}').cycles) || []")
+        check(len(cy) == 1 and cy[0] == {'task': 'pack_towels_into_bags', 'sec': 45}, f'{tag}: cycles sent {cy}')
+        check('Pack towels into bags' in last, f'{tag}: post shows the task name readable')
         check('ธ.ค.' in last or '256' in last, f'{tag}: EOD message has the date')
         check('GRA-TH' in last and 'Ref:' in last, f'{tag}: EOD message has DC ID and Ref')
         check('⚠️ ต้องตรวจ' in last and 'มากกว่าเวลาที่อยู่หน้างาน' in last, f'{tag}: EOD message warns filmed hours > time on site')
@@ -134,6 +154,7 @@ with sync_playwright() as p:
     # ---- 2nd venue of the day: no "late", shows ร้านที่ 2 (official day; clock after both venues' start) ----
     c = ctx(b, 375, 667)
     c.add_init_script("(() => { const T = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) + 'T13:30:00+07:00').getTime(), n0 = Date.now.bind(Date), off = T - n0(); Date.now = () => n0() + off; })()")
+    c.add_init_script("if (!sessionStorage.getItem('mock_tkMine')) sessionStorage.setItem('mock_tkMine', JSON.stringify([['2026-12-24', 'BKK-20', 'GR14', 'packing_pencil', 45, ''], ['2026-12-24', 'BKK-20', 'GR14', 'pack_towels_into_bags', 80, '']]))")
     pg, _ = open_(c, 'mock=1&as=dc&p=grape&tour=0&client=1&practice=0')
     pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
     def checkin(venue):
@@ -145,13 +166,14 @@ with sync_playwright() as p:
     m1 = checkin('mv1')
     check('เข้างานสาย' in m1 and 'ร้านที่' not in m1, f'2nd venue: 1st venue still judged late ({m1.splitlines()[3] if len(m1.splitlines()) > 3 else m1!r})')
     pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '3'); pg.wait_for_timeout(100)
+    check(pg.locator('#attSheet .tkbox .infobox').count() == 1 and pg.locator('#attSheet .tkrow').count() == 2 and pg.eval_on_selector('#attSheet [data-tsel]', 'e => e.value') == 'pack_towels_into_bags' and pg.eval_on_selector('#attSheet [data-tmin]', 'e => e.value') == '1' and pg.eval_on_selector('#attSheet [data-tsec]', 'e => e.value') == '20', 'smart fill: same location → last tasks and times filled in')
     check(pg.is_visible('#eShort') and not pg.is_visible('#eWhy') and not pg.is_visible('#eNoIss'), 'short day: asks "another place?", no "no problems" button')
     check('ยอดถ่ายสัปดาห์นี้' in pg.inner_text('#eWeek') and '/ 30' in pg.inner_text('#eWeek'), 'short day: week progress shown in the form')
-    pg.fill('#eIssues', 'รอลูกค้าเปิดร้าน ช่วงเช้าคนน้อยมาก'); pg.click('#eGo'); pg.wait_for_timeout(150)
+    pg.fill('#eIssues', 'รอลูกค้าเปิดร้าน ช่วงเช้าคนน้อยมาก'); eod_go(pg); pg.wait_for_timeout(150)
     check(pg.is_visible('#eNextErr'), 'short day: must answer "another place?"')
     pg.click('#eNext [data-n=yes]'); pg.wait_for_timeout(100)
     check(not pg.is_visible('#eWhy') and not pg.is_visible('#eStreak'), 'short day + another place: no reason needed')
-    pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    eod_go(pg); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
     p1 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
     check('📊 ยอดถ่ายสัปดาห์นี้: 3 / 30 ชม.' in p1 and '⏳' not in p1 and '🔥' not in p1, 'short day + another place: post has week total, no reason line')
     # 0.7.12: slow photo upload (9 s) — the post must still carry the picture
@@ -168,11 +190,12 @@ with sync_playwright() as p:
     pg.evaluate("sessionStorage.removeItem('mock_photo_ms')")
     check('ร้านที่ 2 ของวัน' in m2 and 'เข้างานสาย' not in m2 and 'เริ่มงาน' not in m2, f'2nd venue: no late, shows ร้านที่ 2 ({[l for l in m2.splitlines() if "🕘" in l]})')
     pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '1'); pg.wait_for_timeout(100)
+    check(pg.locator('#attSheet .tkbox .infobox').count() == 0, 'smart fill: other location → nothing filled')
     check(pg.is_visible('#eShort'), '2nd venue: day total 4 h still short')
-    pg.click('#eNext [data-n=no]'); pg.fill('#eIssues', 'ร้านที่สองปิดเร็ว ถ่ายได้แค่ชั่วโมงเดียว'); pg.click('#eGo'); pg.wait_for_timeout(150)
+    pg.click('#eNext [data-n=no]'); pg.fill('#eIssues', 'ร้านที่สองปิดเร็ว ถ่ายได้แค่ชั่วโมงเดียว'); eod_go(pg); pg.wait_for_timeout(150)
     check(pg.is_visible('#eChipErr') and pg.locator('#eWhyTxt.err').count() == 1, 'short day + done: reason chip and text required')
     pg.click('[data-ch="สถานที่ปิด / ไม่มีงานให้ถ่าย"]'); pg.fill('#eWhyTxt', 'ร้านปิดก่อนเวลา เจ้าของร้านมีธุระด่วน'); shot(pg, 'short_01_eod')
-    pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+    eod_go(pg); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
     p2 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
     check('⏳ สาเหตุที่ถ่ายไม่ถึง 5 ชม.: สถานที่ปิด / ไม่มีงานให้ถ่าย — ร้านปิดก่อนเวลา' in p2 and 'ยอดถ่ายสัปดาห์นี้: 4 / 30' in p2, 'short day + done: reason and week total in the post: ' + p2[-200:])
     c.close()
@@ -191,12 +214,12 @@ with sync_playwright() as p:
             check(pg.is_visible('#eStreak') and 'ติดต่อกัน 3 วันแล้ว' in pg.inner_text('#eStreak'), 'streak: red box after 3 short days (day off skipped): ' + pg.inner_text('#eStreak')[:120])
             shot(pg, 'short_02_streak')
             pg.click('#eNext [data-n=no]'); pg.click('[data-ch="แบตหมด"]'); pg.fill('#eWhyTxt', 'แบตกล้องหมดตอนบ่าย ไม่มีที่ชาร์จ'); pg.fill('#eIssues', 'แบตหมดเร็วกว่าปกติ ต้องหยุดถ่าย')
-            pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+            eod_go(pg); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
             p = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
             check('ติดต่อกัน' not in p and '⚠️ ถ่ายได้ไม่ถึงเป้า' not in p, 'streak: short streak is NOT posted to the group')
         else:
             check(not pg.is_visible('#eShort') and pg.is_visible('#eNoIss'), 'good day: no short questions, "no problems" button shown')
-            pg.click('#eNoIss'); pg.click('#eGo'); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
+            pg.click('#eNoIss'); eod_go(pg); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
             p = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
             check('🔥 ถ่ายถึงเป้า 5 ชม. ติดต่อกัน 3 วันแล้ว!' in p and '📝 ปัญหาที่พบ: วันนี้ไม่มีปัญหา' in p, 'good streak: 🔥 line at 3 days + no-problem text: ' + p[-160:])
         c.close()
@@ -269,7 +292,7 @@ with sync_playwright() as p:
     pg.mouse.click(180, 60); pg.wait_for_timeout(300)
     check(pg.locator('#attSheet').count() == 1, 'EOD sheet does not close on an outside tap (typed input)')
     check(not pg.is_visible('#eSd') and not pg.is_visible('#eHH') and pg.locator('.camrow').count() == 0, 'internal EOD without camera: no hours / SD / camera questions')
-    shot(pg, 'int_02_eod'); pg.click('#eNoIss'); pg.click('#eGo'); pg.wait_for_timeout(2500)
+    shot(pg, 'int_02_eod'); pg.click('#eNoIss'); eod_go(pg); pg.wait_for_timeout(2500)
     check(len(pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")) == n0, 'internal: nothing posted to the group')
     check(pg.is_visible('#attShoot'), 'internal: back to check-in after EOD')
     c.close()
@@ -292,6 +315,13 @@ with sync_playwright() as p:
     check(row92().locator('.stchip.bad').count() == 0, 'lead board: "ต้องตรวจ" clears after รับทราบ / decisions')
     check(pg.title() == 'Vision Lab Field App', 'page title renamed')
     check(pg.locator('#attCodeGo').count() == 1, 'admin: team code card in the lead tab')
+    check(pg.locator('#attTkAdd').count() == 1, 'lead tab: add platform task card')
+    pg.evaluate("document.querySelector('#attTkAdd').closest('.secbody, [data-sec]') && 0")
+    if not pg.is_visible('#tkNew'): pg.click("text=เพิ่มงานใหม่จากแพลตฟอร์ม")
+    pg.fill('#tkNew', 'Packing pens'); pg.click('#tkNewGo'); pg.wait_for_timeout(150)
+    check('คัดลอกจากแพลตฟอร์มทั้งชื่อ' in pg.inner_text('#tkNewMsg'), 'add task: must be the exact platform name')
+    pg.fill('#tkNew', 'packing_pens_into_packages'); pg.click('#tkNewGo'); pg.wait_for_timeout(400)
+    check('เพิ่มแล้ว' in pg.inner_text('#tkNewMsg'), 'add task: saved')
     check(pg.locator('#attTrOv').count() == 1, 'approver: travel override card')
     pg.evaluate("document.querySelector('#fxDc').scrollIntoView({block: 'center'})")
     if not pg.is_visible('#fxDc'): pg.evaluate("document.querySelector('#attFixE').closest('details, .secbody, [data-sec]')?.setAttribute('open', '')")
@@ -417,11 +447,14 @@ with sync_playwright() as p:
     check(posted and 'ไม่มีกล้อง (หัวหน้างาน)' in posted[-1], 'supervisor: group post says no camera')
     pg.click('#attEodBtn'); pg.wait_for_selector('#eGo', timeout=5000)
     check(not pg.is_visible('#eSd') and not pg.is_visible('#eCond') and pg.locator('.camrow').count() == 10, 'supervisor EOD: no own-camera questions, 10 team cameras listed')
-    pg.click('#eGo'); pg.wait_for_timeout(300)
+    eod_go(pg); pg.wait_for_timeout(300)
     check(pg.is_visible('#camErr'), 'supervisor EOD: at least one camera required')
     for k in ['GR01', 'GR02', 'GR03']: pg.locator(f'.camrow[data-kit={k}] [data-cuse]').check()
     pg.select_option('#cGR01H', '7'); pg.select_option('#cGR01M', '30'); pg.locator('.camrow[data-kit=GR01] [data-csd="1"]').click()
+    pg.select_option('.camrow[data-kit=GR01] [data-tsel]', 'packing_pencil'); pg.fill('.camrow[data-kit=GR01] [data-tmin]', '2')
+    check(pg.locator('.camrow .tkbox').count() == 10, 'supervisor EOD: a task box under each camera')
     pg.click('#camCopy'); pg.wait_for_timeout(200)
+    check(pg.eval_on_selector('.camrow[data-kit=GR03] [data-tsel]', 'e => e.value') == 'packing_pencil' and pg.input_value('.camrow[data-kit=GR03] [data-tmin]') == '2', 'supervisor EOD: copy also copies the tasks')
     check(pg.input_value('#cGR03H') == '7' and pg.input_value('#cGR03M') == '30', 'supervisor EOD: copy hours to other ticked cameras')
     check('3 ตัว' in pg.inner_text('#camTot') and '22 ชม. 30 นาที' in pg.inner_text('#camTot'), 'supervisor EOD: running total ' + pg.inner_text('#camTot'))
     check('GR04–06 ตั้งไว้ที่ห้อง 2' in pg.inner_text('#attSheet') and pg.inner_text('#camRooms') == 'ห้อง 1: 3 กล้อง', 'supervisor EOD: room hint and count ' + pg.inner_text('#camRooms'))
@@ -432,13 +465,15 @@ with sync_playwright() as p:
     check(pg.inner_text('#camRooms') == 'ห้อง 1: 4 กล้อง', 'supervisor EOD: room can be changed')
     pg.locator('.camrow[data-kit=GR04] [data-cuse]').uncheck()
     pg.locator('.camrow[data-kit=GR02] [data-ccond] [data-c=damaged]').click()
-    pg.click('#eGo'); pg.wait_for_timeout(300)
+    eod_go(pg); pg.wait_for_timeout(300)
     check(pg.locator('.camrow[data-kit=GR02] [data-cnote].err').count() == 1, 'supervisor EOD: damaged camera needs a note')
     pg.fill('.camrow[data-kit=GR02] [data-cnote]', 'เลนส์มีรอย')
-    pg.fill('#eIssues', 'คนงานมาครบ ถ่ายได้ตามแผนทุกกล้อง'); shot(pg, 'sup_02_eod'); pg.click('#eGo'); pg.wait_for_timeout(2500)
+    pg.fill('#eIssues', 'คนงานมาครบ ถ่ายได้ตามแผนทุกกล้อง'); shot(pg, 'sup_02_eod'); eod_go(pg); pg.wait_for_timeout(2500)
     posted = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")
     msg = posted[-1] if posted else ''
     check('กล้องทีม 3 ตัว' in msg and '• GR01 7 ชม. 30 นาที · SD 2' in msg and 'กล้องชำรุด: GR02' in msg, 'supervisor: EOD post lists each camera: ' + msg[:200])
+    cams = pg.evaluate("(JSON.parse(sessionStorage.getItem('mock_lastEod') || '{}').cameras) || []")
+    check(len(cams) == 3 and all(len(c['cycles']) >= 1 for c in cams) and cams[0]['cycles'][0] == {'task': 'packing_pencil', 'sec': 120}, f'supervisor: cycles sent per camera {[c["cycles"] for c in cams]}')
     c.close()
 
     # ---- Guava link: no attendance tab for plain staff ----

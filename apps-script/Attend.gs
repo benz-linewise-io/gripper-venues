@@ -283,13 +283,13 @@ function attBootstrap_(b) {
   if (hit) { try { mine = JSON.parse(hit); } catch (e) { } }
   if (!mine) {
     var d = myDc_(me);
-    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [] };
+    mine = { dc: d ? dcOut_(d) : null, sessions: d ? mySessions_(d.employee_id, 45) : [], excused: d ? attExcused_(d.employee_id) : [], myTasks: d ? tkMine_(d.employee_id) : [] };
     var txt = JSON.stringify(mine); if (txt.length < 95000) { try { c.put(k, txt, 600); } catch (e) { } }
   }
   return {
     enabled: true, lead: lead, cfg: attPublicCfg_(cfg), venues: attVenues_(), today: today,
     practiceToday: ATT.isPractice(cfg, today, ''),
-    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [],
+    dc: mine.dc, sessions: mine.sessions, excused: mine.excused || [], tasks: tkPublic_(), myTasks: mine.myTasks || [],
     verified: mine.dc && !mine.dc.sup && typeof vfMine_ === 'function' ? vfMine_(mine.dc.employee_id) : []   // 0.9.3: [[date, verifiedH, eodH]]
   };
 }
@@ -528,8 +528,11 @@ function eodValues_(b, cfg) {
   var note = CORE.cleanText(b.kitNote, 500);
   if (cond === 'damaged' && !note) errs.push({ field: 'kitNote', code: 'required' });
   if (errs.length) throw new AppError('invalid', 'Please check the EOD form', { errors: errs });
-  var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
-  return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+  var cy = Array.isArray(b.cycles) && b.cycles.length ? TK.clean(b.cycles, tkList_()) : { rows: [], errs: [] };   // 0.9.7 task + cycle time (older phones send none)
+  if (cy.errs.length) throw new AppError('invalid', 'Please check the tasks in the EOD form', { errors: cy.errs });
+  var tasks = cy.rows.length ? cy.rows.filter(function (c) { return c.task; }).map(function (c) { return c.task; }) : (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
+  var other = cy.rows.length ? cy.rows.filter(function (c) { return c.typed; }).map(function (c) { return c.typed; }).join(' · ') : CORE.cleanText(b.tasksOther, 500);
+  return { hrs: Math.round(hrs * 100) / 100, sd: sd, cond: cond, note: note, tasks: tasks, other: other, cycles: cy.rows, issues: CORE.cleanText(b.issues, 1000) };
 }
 /** Room (location) of a team camera: the one picked in the EOD, else the camera's usual room. null = the venue has no rooms, use the check-in venue. */
 function attCamRoom_(cfg, venueId, kit, picked) {
@@ -539,7 +542,7 @@ function attCamRoom_(cfg, venueId, kit, picked) {
 }
 /** Supervisor EOD: one entry per team camera used today. Totals go to the EODs row, each camera to Camera hours. */
 function eodCamValues_(b, cfg) {
-  var kits = cfg.supKits || [], seen = {}, errs = [], cams = [];
+  var kits = cfg.supKits || [], seen = {}, errs = [], cams = [], tl = b.cameras.some(function (c) { return c && Array.isArray(c.cycles) && c.cycles.length; }) ? tkList_() : [];
   b.cameras.slice(0, 40).forEach(function (c, i) {
     var kit = CORE.clean(c && c.kit, 10).toUpperCase(), hrs = numOrNull_(c && c.filmedHours), sd = numOrNull_(c && c.sdCards), cond = String((c && c.kitCondition) || 'ok'), note = CORE.cleanText(c && c.kitNote, 300);
     if (kits.indexOf(kit) < 0 || seen[kit]) { errs.push({ field: 'cameras', index: i, code: 'kit' }); return; }
@@ -549,14 +552,17 @@ function eodCamValues_(b, cfg) {
     if (['ok', 'damaged'].indexOf(cond) < 0 || (cond === 'damaged' && !note)) errs.push({ field: 'cameras', index: i, code: 'condition' });
     var room = CORE.clean(c && c.room, 20);
     if (room && !(cfg.supRooms || []).some(function (r) { return r.id === room; })) errs.push({ field: 'cameras', index: i, code: 'room' });
-    cams.push({ kit: kit, room: room, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note });
+    var cy = TK.clean(c && c.cycles, tl); cy.errs.forEach(function (e) { errs.push({ field: 'cameras', index: i, code: 'cycles' }); });
+    cams.push({ kit: kit, room: room, hrs: Math.round((hrs || 0) * 100) / 100, sd: sd || 0, cond: cond, note: note, cycles: cy.rows });
   });
   if (!cams.length && !errs.length) errs.push({ field: 'cameras', code: 'required' });
   if (errs.length) throw new AppError('invalid', 'Please check the cameras in the EOD form', { errors: errs });
   var bad = cams.filter(function (c) { return c.cond === 'damaged'; });
-  var tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
+  var all = [].concat.apply([], cams.map(function (c) { return c.cycles; }));
+  var tasks = all.filter(function (c) { return c.task; }).map(function (c) { return c.task; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
+  if (!all.length) tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
   return { cams: cams, hrs: Math.round(cams.reduce(function (a, c) { return a + c.hrs; }, 0) * 100) / 100, sd: cams.reduce(function (a, c) { return a + c.sd; }, 0),
-    cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+    cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: all.length ? all.filter(function (c) { return c.typed; }).map(function (c) { return c.typed; }).join(' · ') : CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
 }
 function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var owner = attTbl_('DCs').find('employee_id', s.employee_id) || {};
@@ -582,6 +588,7 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   attTbl_('EODs').insert(rec);
   attTbl_('Sessions').update(s, { status: 'closed', eod_id: eodId });
   try { attCamRows_(s, rec, v, cfg); } catch (e) { attError_('cameraHours', { sub: actor, employee_id: s.employee_id }, e.code || 'server', e.message); }
+  try { tkRows_(s, rec, v, cfg); } catch (e) { attError_('taskCycles', { sub: actor, employee_id: s.employee_id }, e.code || 'server', e.message); }
   return { ok: true, session: sessOut_(s, rec) };
 }
 
@@ -691,7 +698,7 @@ function attLeadData_(b) {
   attTbl_('Sessions').filter(function (s) { return wd_(s.work_date) === today && s.status !== 'replaced'; }).forEach(function (s) { (byEmp[s.employee_id] = byEmp[s.employee_id] || []).push(sessOut_(s, eods[s.session_id])); });
   var names = {}; allUsers.forEach(function (u) { names[u.line_user_id] = u.display_name || u.nickname || ''; });
   var out = dcs.map(function (d) { var o = dcOut_(d); o.nickname = d.nickname || ''; o.line_name = d.line_user_id ? (names[d.line_user_id] || '') : ''; return o; });
-  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_(), approver: isApprover_(me) };
+  return { dcs: out, users: users, today: today, board: byEmp, venues: attVenues_(), kits: attCfg_().kits, admin: hasRole_(me, ROLES.ADMIN), intCodeSet: attCodeSet_(), approver: isApprover_(me), taskList: tkList_() };
 }
 
 /** body: { submissionId, employeeId, lineUserId?, kit?, consent?, unlink? } — link a LINE account to a DC (activates it), set kit / consent. */
