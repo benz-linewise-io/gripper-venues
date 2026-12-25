@@ -253,7 +253,7 @@
 
   // What's new: newest first. v = deploy version; tab = where to look
   const LOG = [
-    { d: '2026-12-25', v: 'v28', it: [
+    { d: '2026-12-25', v: 'v29', it: [
       ['🏭', 'Ruam Saeng Silp 1 and 2 hours now split by camera', 'แยกชั่วโมงร่วมแสงศิลป์ 1 และ 2 ตามกล้อง', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v27', it: [
       ['🧩', 'Reported hours per site moved into the table above; the separate Sites table is gone', 'รวมชั่วโมงที่รายงานต่อสถานที่ไว้ในตารางด้านบน และนำตาราง "สถานที่" ที่ซ้ำกันออก', 'sites', 'tkTitle'] ] },
@@ -629,6 +629,9 @@
       return { vid: k.split('|')[0], name: k.split('|').slice(1).join('|') || t('tkNoVenue'), org: l[0].org, h: sum(l, o => o.h), days: uniq(l.map(o => o.d)).length, cams: uniq(l.map(o => o.kit)).length, tk }; }).sort((a, b) => b.h - a.h);
     const max = Math.max(1, ...vk.map(v => v.h));
     const RP = rowsNow().filter(r => r.d >= (P.since || '')), repOf = vid => sum(RP.filter(r => r.vid === vid), r => r.h);
+    // a site with reported hours but nothing uploaded yet still gets a row (e.g. its first filming day)
+    uniq(RP.filter(r => r.vid && r.h > 0).map(r => r.vid)).filter(id => !vk.some(v => v.vid === id)).forEach(id => { const l = RP.filter(r => r.vid === id);
+      vk.push({ vid: id, name: l[0].venue, org: l[0].org, h: 0, days: uniq(l.map(r => r.d)).length, cams: uniq(l.map(r => r.kit)).length, tk: [] }); });
     const repCell = v => { const r = v.vid ? repOf(v.vid) : 0; if (!r) return '<td class="n hide-sm">—</td>'; const p = Math.round(100 * v.h / r); return `<td class="n hide-sm">${f1(r)} <span class="muted">(${p}%)</span></td>`; };
     // matched % = matched ÷ uploaded; waiting = uploaded − matched − failed (all in real filming hours)
     const pc = (l, up) => { if (!l.length) return '<td class="n">—</td><td class="n hide-sm">—</td><td class="n hide-sm">—</td><td class="n hide-sm">—</td>';
@@ -643,7 +646,7 @@
       const left = Math.max(0, CAP - used), n = pace > 0 ? Math.ceil(left / pace) : null, pct = Math.min(100, 100 * used / CAP);
       return `<div class="cap" title="${esc(t('capPace', f1(pace)))}"><span class="capbar"><span style="width:${pct.toFixed(0)}%"></span></span>${esc(t('capTxt', f1(used), CAP, n, f1(pace)))}</div>`; };
     // rooms of one building tracked as separate locations: also show the building's combined hours
-    const ROOMS = ['WH-01', 'WH-02'], bld = v => { if (!ROOMS.includes(v.vid)) return ''; const l = all.filter(o => ROOMS.includes(o.vid)); if (uniq(l.map(o => o.vid)).length < 2) return '';
+    const ROOMS = ['WH-01', 'WH-02'], bld = v => { if (!ROOMS.includes(v.vid)) return ''; const l = all.filter(o => ROOMS.includes(o.vid)); if (!ROOMS.every(id => vk.some(x => x.vid === id))) return '';
       return `<div class="muted" style="font-size:12px">1 + 2: ${esc(t('capTxt', f1(sum(l, o => o.h)), CAP, null))}</div>`; };
     const TCAP = 50, taskCap = (vk, x) => { const l = all.filter(o => o.vid + '|' + o.venue === vk && o.task === x), used = sum(l, o => o.h);
       const up = uniq(l.map(o => o.d)).sort(); if (up.length > 1 && busy.has(up[up.length - 1])) up.pop();
