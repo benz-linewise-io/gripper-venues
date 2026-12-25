@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.16 / server 0.9.9 — DCs add new platform tasks from the EOD
+- Under the task box: "เพิ่มงานใหม่จากแพลตฟอร์ม" (paste the exact platform name). Saved for everyone, put first in this location's list and picked in the empty row. Task list keeps who added it.
+- Hint under the task box: tasks created today/yesterday may not be in the location list yet → "แสดงงานทั้งหมด", else add it.
+- The add card is also in the work tab for every non-lead (leads: lead tab).
+
 ## 0.7.15 / server 0.9.8 — task list per location
 - EOD dropdown shows only that location's tasks: its uploaded footage (pull "Task videos" × Camera hours, the dashboard's join) plus tasks DCs picked there, most filmed first. Last option "▾ แสดงงานทั้งหมด" opens the full list for a brand-new task. A location with no history shows the full list.
 - Platform placeholders ("unknown") and test tasks (thtest…) are never offered.
