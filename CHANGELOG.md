@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.18 — wording
+- "เพิ่มงานใหม่": พิมพ์เนื้องานตามที่ระบุใน task code ที่คุณปริ้นสำหรับ task stand (Benz). Client only.
+
 ## 0.7.17 / server 0.9.11 — type the task code
 - "เพิ่มงานใหม่": DCs type the task code as printed (they have no platform access; copy-paste from the platform also failed for Bird). Any case, spaces or dashes are turned into the platform form (Packing pencil → packing_pencil, "A — B" → a__b) and shown before saving ("จะบันทึกเป็น: …"). Thai allowed. At least 3 characters.
 
