@@ -255,7 +255,8 @@
   // What's new: newest first. v = deploy version; tab = where to look
   const LOG = [
     { d: '2026-12-25', v: 'v31', it: [
-      ['🔟', 'Each location shows its task count against the 10-task limit', 'แสดงจำนวนงานต่อสถานที่ เทียบกับลิมิต 10 งาน', 'sites', 'tkTitle'] ] },
+      ['🔟', 'Each location shows its task count against the 10-task limit', 'แสดงจำนวนงานต่อสถานที่ เทียบกับลิมิต 10 งาน', 'sites', 'tkTitle'],
+      ['↕️', '"Task not identified yet" now sits at the bottom of each location', 'ย้าย “ยังระบุงานไม่ได้” ไปไว้ท้ายรายการงานของแต่ละสถานที่', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v29', it: [
       ['🏭', 'Ruam Saeng Silp 1 and 2 hours now split by camera', 'แยกชั่วโมงร่วมแสงศิลป์ 1 และ 2 ตามกล้อง', 'sites', 'tkTitle'] ] },
     { d: '2026-12-25', v: 'v27', it: [
@@ -628,7 +629,7 @@
     const P = S.D.plat; if (!P || !P.tasks || !P.tasks.length) return '';
     const L = taskRows(), PP = pipeRows();
     const vk = uniq(L.map(o => o.vid + '|' + o.venue)).map(k => { const l = L.filter(o => o.vid + '|' + o.venue === k);
-      const tk = uniq(l.map(o => o.task)).map(x => { const m = l.filter(o => o.task === x), pp = PP.filter(o => o.task === x && o.vid + '|' + o.venue === k); return { x, h: sum(m, o => o.h), days: uniq(m.map(o => o.d)).length, cams: uniq(m.map(o => o.kit)).length, pp }; }).sort((a, b) => b.h - a.h);
+      const tk = uniq(l.map(o => o.task)).map(x => { const m = l.filter(o => o.task === x), pp = PP.filter(o => o.task === x && o.vid + '|' + o.venue === k); return { x, h: sum(m, o => o.h), days: uniq(m.map(o => o.d)).length, cams: uniq(m.map(o => o.kit)).length, pp }; }).sort((a, b) => (taskName(a.x) === t('tkUnknown')) - (taskName(b.x) === t('tkUnknown')) || b.h - a.h);   // unidentified footage last
       return { vid: k.split('|')[0], name: k.split('|').slice(1).join('|') || t('tkNoVenue'), org: l[0].org, h: sum(l, o => o.h), days: uniq(l.map(o => o.d)).length, cams: uniq(l.map(o => o.kit)).length, tk }; }).sort((a, b) => b.h - a.h);
     const max = Math.max(1, ...vk.map(v => v.h));
     const RP = rowsNow().filter(r => r.d >= (P.since || '')), repOf = vid => sum(RP.filter(r => r.vid === vid), r => r.h);
