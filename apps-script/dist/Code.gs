@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.9';
+var APP_VERSION = '0.9.10';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -3960,6 +3960,27 @@ ATT_VER_TABS.push('Task cycles');   // a DC's last tasks are part of the cached 
 
 var TK = {
   MAX_SEC: 7200,
+  /** kit|day → [{ vid, from, to }] (HH:MM Bangkok, check-in → EOD). A camera can visit two locations in one day (25 Dec: GR19/20 Winnergem AM, NSP PM). */
+  visits: function (cams, sessions, eods) {
+    var ses = {}, eod = {}, out = {};
+    sessions.forEach(function (x) { ses[x.session_id] = x; }); eods.forEach(function (x) { eod[x.eod_id] = x; });
+    cams.forEach(function (r) {
+      var k = String(r.kit || '').toUpperCase(); if (!/^GR\d+$/.test(k) || !r.venue_id) return;
+      var s = ses[r.session_id] || {}, e = eod[r.eod_id] || {};
+      (out[k + '|' + wd_(r.work_date)] = out[k + '|' + wd_(r.work_date)] || []).push({ vid: r.venue_id, from: ATTC.hm(ATT.parseTime(s.photo_time)) || '00:00', to: ATTC.hm(ATT.parseTime(e.submit_time)) || '23:59' });
+    });
+    Object.keys(out).forEach(function (k) { out[k].sort(function (a, b) { return a.from < b.from ? -1 : 1; }); });
+    return out;
+  },
+  /** Location of a clip that starts at hm: the visit it falls in, else the last visit started before it, else the first. */
+  pick: function (list, hm) {
+    if (!list || !list.length) return '';
+    if (!hm) return list.length === 1 ? list[0].vid : '';
+    var inside = list.filter(function (v) { return v.from <= hm && hm <= v.to; });
+    if (inside.length) return inside[inside.length - 1].vid;
+    var before = list.filter(function (v) { return v.from <= hm; });
+    return (before.length ? before[before.length - 1] : list[0]).vid;
+  },
   real: function (s) { return TK.okName(s) && s !== 'unknown' && !/^thtest/.test(s); },   // platform placeholders / test tasks never offered
   okName: function (s) { return /^[a-z0-9]+(_[a-z0-9]+|__[a-z0-9]+)*$/.test(String(s || '')) && String(s).length <= 120; },
   /** body cycles → [{ task, sec, typed }] ; unknown names are kept as typed text (an offline phone may have an older list). */
@@ -4008,13 +4029,13 @@ function tkFootage_() {
     try {
       var sh = SpreadsheetApp.openById(cfg.pullId).getSheetByName('Task videos');
       if (sh && sh.getLastRow() > 1) {
-        var where = {};
-        attTbl_('Camera hours').all().forEach(function (r) { var k = String(r.kit || '').toUpperCase(); if (/^GR\d+$/.test(k) && r.venue_id) where[k + '|' + wd_(r.work_date)] = r.venue_id; });
+        var where = TK.visits(attTbl_('Camera hours').all(), attTbl_('Sessions').all(), attTbl_('EODs').all());
         var v = sh.getDataRange().getValues(), h = v[0].map(function (x) { return String(x).trim(); }), ix = function (n) { return h.indexOf(n); };
         v.slice(1).forEach(function (r) {
           var kit = String(r[ix('kit')] || '').toUpperCase(), d = r[ix('film_date')], task = String(r[ix('task')] || '').trim();
           d = d instanceof Date ? ATT.bkkDate(d.getTime()) : String(d || '').slice(0, 10);
-          var vid = where[kit + '|' + d]; if (!vid || !TK.real(task)) return;
+          var fs = r[ix('first_start')]; fs = fs instanceof Date ? ATTC.hm(fs.getTime()) : String(fs || '').slice(0, 5);
+          var vid = TK.pick(where[kit + '|' + d], fs); if (!vid || !TK.real(task)) return;
           var sec = Math.max(Number(r[ix('head_sec')]) || 0, Number(r[ix('left_sec')]) || 0, Number(r[ix('right_sec')]) || 0);
           var o = out[vid] = out[vid] || {}; o[task] = (o[task] || 0) + sec;
         });
