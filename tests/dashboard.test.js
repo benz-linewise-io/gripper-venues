@@ -137,5 +137,20 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   assert.ok(!JSON.parse(JSON.stringify(buildData_(P2, '2026-12-18'))).unassigned.includes('GR12'), 'still holds it on the last day');
 }
 
+// ---- cycle times: median of the last 5 official DC reports; latest override wins; blank override removes ----
+{
+  const P = JSON.parse(JSON.stringify(T));
+  P['Task cycles'] = [30, 32, 31, 300, 33, 99].map((sec, i) => ({ task: 'pack_pens', venue_id: 'WH-01', cycle_sec: sec, mode: 'official', created_at: '2026-12-2' + i + 'T10:00:00Z' }))
+    .concat([{ task: 'pack_pens', venue_id: 'WH-01', cycle_sec: 5, mode: 'practice', created_at: '2026-12-29T10:00:00Z' }, { task: 'box', venue_id: 'BKK-02', cycle_sec: 60, mode: 'official', created_at: '2026-12-20' }]);
+  let C = JSON.parse(JSON.stringify(buildData_(P, '2026-12-25'))).cyc;
+  assert.deepStrictEqual(C['pack_pens|WH-01'], { sec: 33, src: 'dc', n: 5 }, 'median of last 5 official (32,31,300,33,99 → 33); practice ignored');
+  P['Cycle overrides'] = [{ task: 'box', venue_id: 'BKK-02', cycle_sec: 45, by: 'nene@linewise.io', at: '2026-12-25T01:00:00Z', reason: 'timed' }];
+  C = JSON.parse(JSON.stringify(buildData_(P, '2026-12-25'))).cyc;
+  assert.strictEqual(C['box|BKK-02'].sec, 45); assert.strictEqual(C['box|BKK-02'].src, 'ovr'); assert.strictEqual(C['box|BKK-02'].by, 'nene');
+  P['Cycle overrides'].push({ task: 'box', venue_id: 'BKK-02', cycle_sec: '', by: 'benz@linewise.io', at: '2026-12-25T02:00:00Z' });
+  C = JSON.parse(JSON.stringify(buildData_(P, '2026-12-25'))).cyc;
+  assert.deepStrictEqual(C['box|BKK-02'], { sec: 60, src: 'dc', n: 1 }, 'removing the override falls back to the DC value');
+}
+
 fs.writeFileSync('/tmp/dash_sample.json', JSON.stringify(sample));
 console.log('dashboard data + slack text ok');

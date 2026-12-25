@@ -109,7 +109,7 @@ function buildData_(T, today) {
       eod: e ? { flags: String(e.flags || '').split(',').filter(Boolean), h: Number(e.filmed_hours) || 0, bad: e.kit_condition === 'damaged', note: String(e.kit_note || ''), lead: !!e.entered_by } : null };
   });
   var plat = T.Scenes ? platform_(T, cfg, dcs, name, isSup, isTest, gone) : null;
-  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), plat: plat,
+  return { today: today, orgs: orgs, holder: holder, unassigned: unassigned, sess: sessOut, rows: rows, openToday: uniq_(openToday), plat: plat, cyc: cycles_(T),
     acks: Object.keys(dec).reduce(function (m, k) { var a = Object.keys(dec[k].acks); if (a.length) m[k] = a; return m; }, {}), generatedAt: new Date().toISOString() };
 }
 // Reported hours (Camera hours tab) vs platform hours (shortest of 3 cameras), per kit per filming day,
@@ -196,7 +196,7 @@ function uniq_(a) { var o = {}; return a.filter(function (x) { if (o[x]) return 
 
 function loadData_() {
   var book = SpreadsheetApp.openById(ATT_ID), T = {};
-  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule', 'Decisions'].forEach(function (n) { T[n] = tab_(book, n); });
+  ['Settings', 'DCs', 'Sessions', 'EODs', 'Camera hours', 'Work schedule', 'Decisions', 'Task cycles', 'Cycle overrides'].forEach(function (n) { T[n] = tab_(book, n); });
   try { var pull = SpreadsheetApp.openById(PULL_ID); T.Scenes = tab_(pull, 'Scenes');
     var ab = pull.getSheetByName('About'); T.About = ab ? ab.getDataRange().getDisplayValues().map(function (r) { return { k: r[0], v: r[1] }; }) : [];
     T.Videos = tab_(pull, 'Videos'); T.TaskVideos = tab_(pull, 'Task videos'); T.Pipeline = tab_(pull, 'Task pipeline');
@@ -220,6 +220,38 @@ function resolveItems(req) {
     var rows = items.map(function (it) { var r = { ts: new Date().toISOString(), actor: who || 'dashboard', actor_name: 'Dashboard' + (who ? ' · ' + who : ''), employee_id: emp, work_date: d, item: String(it), decision: dn, reason: req.undo ? 'reopened in dashboard' : 'resolved in dashboard', decision_id: Utilities.getUuid() };
       return head.map(function (h) { return h in r ? r[h] : ''; }); });
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, head.length).setValues(rows);
+  } finally { lock.releaseLock(); }
+  return getData();
+}
+/**
+ * Seconds per cycle for each task × location (key "task|venue_id"):
+ * the latest Cycle overrides row (blank seconds = override removed), else the median of the last 5 official DC reports in Task cycles.
+ */
+function cycles_(T) {
+  var out = {}, dc = {}, ov = {};
+  (T['Task cycles'] || []).forEach(function (r) { var task = String(r.task || ''), vid = String(r.venue_id || ''), sec = Number(r.cycle_sec) || 0;
+    if (!task || !vid || sec <= 0 || String(r.mode || 'official') !== 'official') return;
+    (dc[task + '|' + vid] = dc[task + '|' + vid] || []).push({ sec: sec, at: String(r.created_at || r.work_date || '') }); });
+  Object.keys(dc).forEach(function (k) { var l = dc[k].sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 5).map(function (o) { return o.sec; }).sort(function (a, b) { return a - b; });
+    var m = l.length % 2 ? l[(l.length - 1) / 2] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2;
+    out[k] = { sec: Math.round(m * 10) / 10, src: 'dc', n: l.length }; });
+  (T['Cycle overrides'] || []).forEach(function (r) { var k = String(r.task || '') + '|' + String(r.venue_id || ''), at = String(r.at || '');
+    if (!ov[k] || at >= ov[k].at) ov[k] = { at: at, sec: Number(r.cycle_sec) || 0, by: String(r.by || ''), reason: String(r.reason || '') }; });
+  Object.keys(ov).forEach(function (k) { var o = ov[k]; if (o.sec > 0) out[k] = { sec: o.sec, src: 'ovr', by: o.by.split('@')[0], at: o.at.slice(0, 10), reason: o.reason, dc: out[k] && out[k].src === 'dc' ? out[k].sec : null }; });
+  return out;
+}
+/** Nene / Benz set or remove a cycle time from the dashboard (blank seconds = remove). Never touches Task cycles. */
+function saveCycleOverride(req) {
+  var pass = PropertiesService.getScriptProperties().getProperty('RESOLVE_PASSWORD');
+  if (!pass || String(req && req.pass || '') !== pass) throw new Error('WRONG_PASSWORD');
+  var task = String(req.task || ''), vid = String(req.vid || ''), sec = req.sec === '' || req.sec == null ? '' : Number(req.sec);
+  if (!task || !vid || (sec !== '' && !(sec > 0 && sec < 86400))) throw new Error('bad request');
+  var who = ''; try { who = Session.getActiveUser().getEmail(); } catch (e) {}
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var book = SpreadsheetApp.openById(ATT_ID), sh = book.getSheetByName('Cycle overrides');
+    if (!sh) { sh = book.insertSheet('Cycle overrides'); sh.getRange(1, 1, 1, 6).setValues([['task', 'venue_id', 'cycle_sec', 'by', 'at', 'reason']]); sh.setFrozenRows(1); }
+    sh.appendRow([task, vid, sec, who || 'dashboard', new Date().toISOString(), String(req.reason || '').slice(0, 200)]);
   } finally { lock.releaseLock(); }
   return getData();
 }
