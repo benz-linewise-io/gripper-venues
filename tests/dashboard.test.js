@@ -84,6 +84,16 @@ sample.sess.push({ d: '2026-12-17', mode: 'official', emp: 'b', who: 'Bank', org
   P3.Sessions.push({ session_id: 's7', employee_id: 'VN-TH-091', kit: 'GR11', venue_name: 'Choice Mart', venue_id: 'BKK-02', work_date: '2026-12-17', status: 'closed', mode: 'official', seq: 2, photo_time: '2026-12-17T13:00:00.000+07:00' });
   const TK = JSON.parse(JSON.stringify(buildData_(P3, '2026-12-19'))).plat.tasks;
   assert.deepStrictEqual(TK.map(o => [o.task, o.h, o.vid]), [['pack_spoons', 0.99, 'BKK-15'], ['box_pack', 0.48, 'BKK-02']], 'kit-day shortest camera split by task share; location = last check-in before the first clip');
+  const P4 = JSON.parse(JSON.stringify(P3));
+  P4.Pipeline = [{ task: 'pack_spoons', upload_date: '2026-12-17', raw_sec: 10800, matched_sec: 7200, matching_sec: 0, match_failed_sec: 3600, ready_sec: 1800 },
+    { task: 'pack_spoons', upload_date: '2026-12-18', raw_sec: 0, matched_sec: 0, matching_sec: 0, match_failed_sec: 0, ready_sec: 900 },
+    { task: 'box_pack', upload_date: '2026-12-18', raw_sec: 0, matched_sec: 0, matching_sec: 0, match_failed_sec: 0, ready_sec: 0 }];
+  const PP = JSON.parse(JSON.stringify(buildData_(P4, '2026-12-19'))).plat.pipe;
+  assert.strictEqual(PP.length, 2, 'a day with ready hours but no uploads is kept; an all-zero row is dropped');
+  const r0 = PP.find(o => o.d === '2026-12-18');
+  assert.deepStrictEqual([r0.raw, r0.ok, r0.fail, r0.ing, r0.ready], [0, 0, 0, 0, 0.25], 'raw 0 + ready > 0 row adds only ready hours');
+  assert.strictEqual(PP.reduce((a, o) => a + o.ready, 0), 0.75, 'ready total includes the no-upload day');
+  assert.deepStrictEqual([PP.reduce((a, o) => a + o.raw, 0), PP.reduce((a, o) => a + o.ok, 0), PP.reduce((a, o) => a + o.fail, 0)], [3, 2, 1], 'raw, matched and failed totals unchanged');
   assert.strictEqual(g11.up, Math.round(7000 / 36) / 100, 'uploaded = shortest of the 3 cameras');
   assert.strictEqual(g11.wait, Math.round((g11.up - g11.ph) * 100) / 100, 'waiting = uploaded minus in scenes');
   assert.deepStrictEqual(g11.miss, [], 'all 3 cameras uploaded');
