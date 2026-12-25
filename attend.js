@@ -186,19 +186,27 @@
     L.push(`Ref: ${String((srv && srv.session_id) || body.sessionId).slice(0, 8)}`);
     return L.join('\n');
   }
-  function msgEod(body, op, srv) {
+  // 0.7.14: task lines with time per cycle; compared with the last EOD at the same location (and camera): 🔄 changed, 🆕 new there
+  const thCy = sec => { const m = Math.floor(sec / 60), x = sec % 60; return m && x ? `${m} นาที ${x} วินาที` : m ? `${m} นาที` : `${x} วินาที`; };
+  function cyLines(cy, prev, ind) {
+    return (cy || []).map(c => { const p = (prev || []).find(x => x.task === c.task);
+      const rm = !prev || !prev.length ? '' : !p ? ' 🆕 งานใหม่ที่นี่' : p.sec !== c.sec ? ` 🔄 เดิม ${thCy(p.sec)}` : '';
+      return `${ind}${tkPretty(c.task)} · ${thCy(c.sec)}/รอบ${rm}`; });
+  }
+  function msgEod(body, op, srv, prev) {
+    prev = prev || {};
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || { name: op.venue_name };
     const e = srv && srv.eod, flags = (e && e.flags) || [], radius = v.radiusM || A.data.cfg.gpsRadiusM || 200;
     const onSite = Date.parse(body.submitTime) - Date.parse(op.photo_time), leeway = ((A.data.cfg.filmedLeewayMin == null) ? 15 : A.data.cfg.filmedLeewayMin) * 60000;
     const L = [`🏁 เลิกงาน · ${thDate(op.photo_time)}`, dcLine(), venueLine(v),
       `🕘 ${hm(op.photo_time)}–${hm(body.submitTime)} (อยู่หน้างาน ${thSpan(onSite)})`,
     ].concat(op.kit === 'NONE' ? (body.cameras && body.cameras.length
-      ? [`🎥 กล้องทีม ${body.cameras.length} ตัว · รวม ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`].concat(body.cameras.map(c => `• ${c.kit} ${thHM(c.filmedHours)} · SD ${c.sdCards}${c.kitCondition === 'damaged' ? ' · ชำรุด – ' + c.kitNote : ''}`))
+      ? [`🎥 กล้องทีม ${body.cameras.length} ตัว · รวม ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`].concat(...body.cameras.map(c => [`• ${c.kit} ${thHM(c.filmedHours)} · SD ${c.sdCards}${c.kitCondition === 'damaged' ? ' · ชำรุด – ' + c.kitNote : ''}`].concat(cyLines(c.cycles, prev[c.kit], '   ↳ '))))
       : ['📷 ไม่มีกล้อง (หัวหน้างาน)']) : [
       `🎥 ถ่ายได้ ${thHM(body.filmedHours)} · SD ${body.sdCards} การ์ด`,
       `📷 ${op.kit || ''} · ${body.kitCondition === 'ok' ? 'สภาพปกติ' : 'ชำรุด – ' + body.kitNote}`]);
-    const tasks = (body.tasks || []).map(tkPretty).concat(body.tasksOther ? [body.tasksOther] : []);
-    if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x));
+    if (body.cycles && body.cycles.length) L.push('✅ งานที่ทำ', ...cyLines(body.cycles, prev.me, '• '));
+    else { const tasks = (body.tasks || []).map(tkPretty).concat(body.tasksOther ? [body.tasksOther] : []); if (tasks.length) L.push('✅ งานที่ทำ', ...tasks.map(x => '• ' + x)); }
     if (body.kpi) L.push(`📊 ยอดถ่ายสัปดาห์นี้: ${body.kpi.week} / ${WEEK_H} ชม.`);
     if (body.issueDesc != null ? body.issueDesc : body.issues) L.push(`📝 ปัญหาที่พบ: ${body.issueDesc != null ? body.issueDesc : body.issues}`);
     if (body.shortWhy) L.push(`⏳ สาเหตุที่ถ่ายไม่ถึง 5 ชม.: ${body.shortWhy}`);
@@ -690,6 +698,7 @@
   function openEod(op) {
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || {};
     const vid = v.id || op.venue_id || '';
+    const prev = { me: tkLast(vid, '') }; ((A.data.cfg && A.data.cfg.supKits) || []).forEach(k => { const rs = roomsAt(v.id); prev[k] = tkLast(rs.length ? roomOf(rs, k).id : v.id, k); });
     const E = { cond: 'ok', sd: 0 }, nk = op.kit === 'NONE', nc = nk && isInt() && !isSup();   // no camera: no hours / SD / kit questions; supervisor reports team cameras, internal staff nothing
     sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
@@ -753,7 +762,7 @@
       if (cams) Object.assign(body, { cameras: cams, filmedHours: Math.round(cams.reduce((a, c) => a + c.filmedHours, 0) * 100) / 100, sdCards: cams.reduce((a, c) => a + c.sdCards, 0),
         kitCondition: cams.some(c => c.kitCondition === 'damaged') ? 'damaged' : 'ok', kitNote: cams.filter(c => c.kitCondition === 'damaged').map(c => c.kit + ': ' + c.kitNote).join(' · ') });
       $('eX').disabled = true;
-      submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv));
+      submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv, prev));
     };
   }
 

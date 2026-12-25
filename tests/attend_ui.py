@@ -129,7 +129,7 @@ with sync_playwright() as p:
         last = posted[-1] if posted else ''
         cy = pg.evaluate("(JSON.parse(sessionStorage.getItem('mock_lastEod') || '{}').cycles) || []")
         check(len(cy) == 1 and cy[0] == {'task': 'pack_towels_into_bags', 'sec': 45}, f'{tag}: cycles sent {cy}')
-        check('Pack towels into bags' in last, f'{tag}: post shows the task name readable')
+        check('• Pack towels into bags · 45 วินาที/รอบ' in last and '🔄' not in last and '🆕' not in last, f'{tag}: post shows task + time per cycle, no remarks without history')
         check('ธ.ค.' in last or '256' in last, f'{tag}: EOD message has the date')
         check('GRA-TH' in last and 'Ref:' in last, f'{tag}: EOD message has DC ID and Ref')
         check('⚠️ ต้องตรวจ' in last and 'มากกว่าเวลาที่อยู่หน้างาน' in last, f'{tag}: EOD message warns filmed hours > time on site')
@@ -167,6 +167,7 @@ with sync_playwright() as p:
     check('เข้างานสาย' in m1 and 'ร้านที่' not in m1, f'2nd venue: 1st venue still judged late ({m1.splitlines()[3] if len(m1.splitlines()) > 3 else m1!r})')
     pg.click('#attEodBtn'); pg.wait_for_selector('#eGo'); pg.select_option('#eHH', '3'); pg.wait_for_timeout(100)
     check(pg.locator('#attSheet .tkbox .infobox').count() == 1 and pg.locator('#attSheet .tkrow').count() == 2 and pg.eval_on_selector('#attSheet [data-tsel]', 'e => e.value') == 'pack_towels_into_bags' and pg.eval_on_selector('#attSheet [data-tmin]', 'e => e.value') == '1' and pg.eval_on_selector('#attSheet [data-tsec]', 'e => e.value') == '20', 'smart fill: same location → last tasks and times filled in')
+    pg.locator('#attSheet [data-tsec]').first.fill('30'); pg.click('#attSheet [data-tadd]'); pg.locator('#attSheet [data-tsel]').nth(2).select_option('product_bubble_wrapping'); pg.locator('#attSheet [data-tmin]').nth(2).fill('2')
     check(pg.is_visible('#eShort') and not pg.is_visible('#eWhy') and not pg.is_visible('#eNoIss'), 'short day: asks "another place?", no "no problems" button')
     check('ยอดถ่ายสัปดาห์นี้' in pg.inner_text('#eWeek') and '/ 30' in pg.inner_text('#eWeek'), 'short day: week progress shown in the form')
     pg.fill('#eIssues', 'รอลูกค้าเปิดร้าน ช่วงเช้าคนน้อยมาก'); eod_go(pg); pg.wait_for_timeout(150)
@@ -175,6 +176,7 @@ with sync_playwright() as p:
     check(not pg.is_visible('#eWhy') and not pg.is_visible('#eStreak'), 'short day + another place: no reason needed')
     eod_go(pg); pg.wait_for_selector('#attShoot', timeout=8000); pg.wait_for_timeout(700)
     p1 = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+    check('• Pack towels into bags · 1 นาที 30 วินาที/รอบ 🔄 เดิม 1 นาที 20 วินาที' in p1 and '• Packing pencil · 45 วินาที/รอบ\n' in p1 and '• Product bubble wrapping · 2 นาที/รอบ 🆕 งานใหม่ที่นี่' in p1, 'post remarks changes vs last EOD here: ' + ' | '.join(l for l in p1.splitlines() if '/รอบ' in l))
     check('📊 ยอดถ่ายสัปดาห์นี้: 3 / 30 ชม.' in p1 and '⏳' not in p1 and '🔥' not in p1, 'short day + another place: post has week total, no reason line')
     # 0.7.12: slow photo upload (9 s) — the post must still carry the picture
     check('[image ' in m1, '1st check-in post carries the photo')
@@ -473,6 +475,7 @@ with sync_playwright() as p:
     msg = posted[-1] if posted else ''
     check('กล้องทีม 3 ตัว' in msg and '• GR01 7 ชม. 30 นาที · SD 2' in msg and 'กล้องชำรุด: GR02' in msg, 'supervisor: EOD post lists each camera: ' + msg[:200])
     cams = pg.evaluate("(JSON.parse(sessionStorage.getItem('mock_lastEod') || '{}').cameras) || []")
+    check('   ↳ Packing pencil · 2 นาที/รอบ' in msg, 'supervisor: task + time under each camera')
     check(len(cams) == 3 and all(len(c['cycles']) >= 1 for c in cams) and cams[0]['cycles'][0] == {'task': 'packing_pencil', 'sec': 120}, f'supervisor: cycles sent per camera {[c["cycles"] for c in cams]}')
     c.close()
 
