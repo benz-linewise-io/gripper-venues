@@ -259,11 +259,15 @@ function sessOut_(s, eod) {
     eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: attEodHrs_(eod), sd_cards: attEodSd_(eod), fixed: eod.fixed_hours !== '' && eod.fixed_hours != null, kit_condition: eod.kit_condition, distance_m: eod.distance_m === '' ? null : Number(eod.distance_m), flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
 }
 function mySessions_(empId, days) {
-  var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5);
+  var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5), today = ATT.bkkDate(Date.now()), cfg = null;
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { if (e.employee_id === empId) eods[e.session_id] = e; });
   return attTbl_('Sessions').filter(function (s) { return s.employee_id === empId && wd_(s.work_date) >= since && s.status !== 'replaced'; })
     .sort(function (a, b) { return String(b.photo_time).localeCompare(String(a.photo_time)); })
-    .map(function (s) { return sessOut_(s, eods[s.session_id]); });
+    .map(function (s) {
+      var o = sessOut_(s, eods[s.session_id]), e = eods[s.session_id];
+      if (e && wd_(s.work_date) === today) { cfg = cfg || attCfg_(); o.eod = Object.assign(o.eod, eeDetail_(e, cfg)); }   // 0.9.12: today's EOD can still be fixed by the DC
+      return o;
+    });
 }
 
 /** 0.9.2: dates a lead excused as a short day (not the DC's fault) → skipped in the phone's streak count. */

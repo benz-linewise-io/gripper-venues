@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.19 / server 0.9.12 — DCs fix their own EOD
+- History row of today's sent EOD: "✏️ แก้ไข EOD (แก้ไขได้ถึง 23:59 น. ของวันนี้)" + fixes left. Form opens filled (hours, SD, kit, tasks + time per cycle, problems; Bank per camera). No short-day questions again.
+- Up to 3 fixes, until 23:59 Bangkok of the EOD's day (Settings eodEditMax / eodEditUntil). Not after a lead fix. Server enforces.
+- EOD row updated in place; first values kept in orig_json, edit_count / edited_at; Audit eod.self_edit. Camera hours and Task cycles rows of that EOD rewritten.
+- Group: "✏️ แจ้งการแก้ไข EOD" with fix number, time and only what changed.
+
 ## 0.7.18 — wording
 - "เพิ่มงานใหม่": พิมพ์เนื้องานตามที่ระบุใน task code ที่คุณปริ้นสำหรับ task stand (Benz). Client only.
 

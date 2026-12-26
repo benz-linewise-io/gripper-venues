@@ -152,6 +152,18 @@ with sync_playwright() as p:
         overflow(pg, f'{tag} check-in again prompt'); pg.click('#agX'); pg.wait_for_timeout(200)
         check(pg.locator('#attCam').count() == 0, f'{tag}: cancel keeps the camera closed')
         check('6.5' in pg.inner_text('#attBody'), f'{tag}: history shows hours (practice list open on practice day)')
+        # 0.7.19 DC fixes own EOD
+        check(pg.locator('[data-ee]').count() >= 1 and 'แก้ไขได้อีก 3 ครั้ง' in pg.inner_text('#attBody'), f'{tag}: fix-EOD button with fixes left')
+        pg.locator('[data-ee]').first.click(); pg.wait_for_selector('#eGo', timeout=3000)
+        check('✏️ แก้ไข EOD' in pg.inner_text('#attSheet') and pg.input_value('#eHH') == '6' and pg.input_value('#eHM') == '30' and pg.inner_text('#eGo') == 'บันทึกการแก้ไข', f'{tag}: edit form filled with the sent EOD')
+        check(pg.locator('#attSheet .tkrow').count() == 2 and pg.locator('#eShort').is_hidden(), f'{tag}: tasks filled, no short-day questions')
+        pg.click('#eGo'); pg.wait_for_timeout(150)
+        check('ยังไม่มีการเปลี่ยนแปลง' in pg.inner_text('#eErr'), f'{tag}: nothing changed → not sent')
+        pg.select_option('#eHH', '5'); pg.locator('#attSheet [data-tsec]').first.fill('50'); pg.click('#eGo'); pg.wait_for_timeout(900)
+        ed = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+        check(ed.startswith('✏️ แจ้งการแก้ไข EOD') and 'แก้ไขครั้งที่ 1/3' in ed and '• ชั่วโมงที่รายงาน: 6 ชม. 30 นาที → 5 ชม. 30 นาที' in ed and '• Pack towels into bags: 45 → 50 วินาที/รอบ' in ed and 'SD' not in ed, f'{tag}: correction post shows only changes: ' + ed.replace(chr(10), ' | '))
+        pg.wait_for_timeout(1500)
+        check('แก้ไขได้อีก 2 ครั้ง' in pg.inner_text('#attBody') and '5.5' in pg.inner_text('#attBody'), f'{tag}: history updated, 2 fixes left')
         check(pg.locator('.tabs a[data-v=map].on').count() == 0, f'{tag}: never fell back to the map')
         shot(pg, f'{tag}_06_after_eod'); overflow(pg, f'{tag} after EOD')
         # second open from cache (warm)
@@ -488,6 +500,14 @@ with sync_playwright() as p:
     cams = pg.evaluate("(JSON.parse(sessionStorage.getItem('mock_lastEod') || '{}').cameras) || []")
     check('   ↳ Packing pencil · 2 นาที/รอบ' in msg, 'supervisor: task + time under each camera')
     check(len(cams) == 3 and all(len(c['cycles']) >= 1 for c in cams) and cams[0]['cycles'][0] == {'task': 'packing_pencil', 'sec': 120}, f'supervisor: cycles sent per camera {[c["cycles"] for c in cams]}')
+    # supervisor fixes own EOD
+    if pg.locator('[data-ee]').count() == 0: pg.wait_for_timeout(1500)
+    pg.locator('[data-ee]').first.click(); pg.wait_for_selector('#eGo', timeout=3000)
+    check(pg.locator('.camrow [data-cuse]:checked').count() == 3 and pg.input_value('#cGR01H') == '7' and pg.input_value('#cGR01M') == '30', 'supervisor fix: cameras filled')
+    check(pg.eval_on_selector('.camrow[data-kit=GR01] [data-tsel]', 'e => e.value') == 'packing_pencil' and pg.input_value('.camrow[data-kit=GR02] [data-cnote]') == 'เลนส์มีรอย', 'supervisor fix: tasks and damage note filled')
+    pg.select_option('#cGR01H', '6'); pg.locator('.camrow[data-kit=GR03] [data-cuse]').uncheck(); pg.click('#eGo'); pg.wait_for_timeout(900)
+    ed = pg.evaluate("JSON.parse(sessionStorage.getItem('mock_posted') || '[]')")[-1]
+    check('• GR01 ชั่วโมงที่รายงาน: 7 ชม. 30 นาที → 6 ชม. 30 นาที' in ed and '• ➖ GR03' in ed and 'GR02' not in ed, 'supervisor fix post: ' + ed.replace(chr(10), ' | '))
     c.close()
 
     # ---- Guava link: no attendance tab for plain staff ----
