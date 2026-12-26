@@ -341,3 +341,4 @@ body:has(.savebar:not(.hide)) #main, body:has(.bulkbar) #main { padding-bottom: 
 /* 0.7.4: iOS draws date / time inputs at a fixed native width that can run past the card; keep them inside like other fields */
 input.in[type=date], input.in[type=datetime-local], input.in[type=time] { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; text-align: left; }
 input.in[type=date]::-webkit-date-and-time-value, input.in[type=datetime-local]::-webkit-date-and-time-value { text-align: left; }
+.att-eebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 10px;border-bottom:1px solid var(--line,#eee)}

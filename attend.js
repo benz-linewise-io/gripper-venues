@@ -47,6 +47,7 @@
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
       linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้',
+      eeBtn: '✏️ แก้ไข EOD (แก้ไขได้ถึง 23:59 น. ของวันนี้)', eeTitle: '✏️ แก้ไข EOD', eeLeft: n => `แก้ไขได้อีก ${n} ครั้ง`, eeSave: 'บันทึกการแก้ไข', eeDone: 'บันทึกการแก้ไขเรียบร้อยแล้ว', eeLate: 'หมดเวลาแก้ไข EOD ของวันนี้แล้ว กรุณาติดต่อหัวหน้างาน', eeSame: 'ยังไม่มีการเปลี่ยนแปลง',
       tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkShowAll: '▾ แสดงงานทั้งหมด', tkHint: 'งานที่เพิ่งสร้างวันนี้หรือเมื่อวาน อาจยังไม่อยู่ในรายการของสถานที่นี้ ให้เลือก "แสดงงานทั้งหมด" ที่ท้ายรายการ ถ้ายังไม่เจอ กด "เพิ่มงานใหม่" แล้วพิมพ์เนื้องานตาม task code', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
       tkFill: 'ระบบกรอกข้อมูลจากครั้งก่อนให้แล้ว หากงานและระยะเวลาต่อรอบเหมือนเดิม สามารถกดส่งได้เลย หากมีการเปลี่ยนแปลง กรุณาแก้ไขก่อนส่ง', tkNeed: 'กรุณาเลือกงานอย่างน้อย 1 งาน', tkNeedSec: 'กรุณาระบุระยะเวลาต่อรอบ',
       tkNewT: 'เพิ่มงานใหม่', tkNewPh: 'พิมพ์เนื้องานตามที่ระบุใน task code ที่คุณปริ้นสำหรับ task stand (ตัวอย่าง: packing_pencil)', tkNewGo: 'เพิ่มงาน', tkNewBad: 'กรุณาพิมพ์เนื้องานอย่างน้อย 3 ตัวอักษร', tkWill: v => `จะบันทึกเป็น: ${v}`, tkNewOk: 'เพิ่มแล้ว · DC จะเห็นในรายการเมื่อเปิดแอปครั้งถัดไป', tkNewDup: 'มีงานนี้ในรายการแล้ว'
@@ -90,6 +91,7 @@
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
       linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today',
+      eeBtn: '✏️ Fix EOD (until 23:59 today)', eeTitle: '✏️ Fix EOD', eeLeft: n => `${n} fix${n === 1 ? '' : 'es'} left`, eeSave: 'Save changes', eeDone: 'Changes saved', eeLate: 'Too late to fix today\'s EOD. Please contact your lead.', eeSame: 'Nothing changed yet',
       tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkShowAll: '▾ Show all tasks', tkHint: 'Tasks created today or yesterday may not be in this location\'s list yet. Pick "Show all tasks" at the end of the list. Still not there? Tap "Add a new task" and type the task as written on the task code.', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
       tkFill: 'Filled in from last time. If the tasks and times are the same, just send. If anything changed, fix it before sending.', tkNeed: 'Pick at least 1 task', tkNeedSec: 'Enter the time per cycle',
       tkNewT: 'Add a new task', tkNewPh: 'Type the task as written on the task code you printed for the task stand (e.g. packing_pencil)', tkNewGo: 'Add task', tkNewBad: 'Type at least 3 characters of the task', tkWill: v => `Saved as: ${v}`, tkNewOk: 'Added · DCs see it next time they open the app', tkNewDup: 'Already in the list'
@@ -380,6 +382,7 @@
     if (!d.lead) html += `<details class="card"><summary class="small"><b>${esc(t('tkNewT'))}</b></summary><div id="attTkAdd" style="margin-top:6px"></div></details>`;   // leads have it in the lead tab
     box.innerHTML = html;
     bindOb(); drawTaskAdd($('attTkAdd'));
+    box.querySelectorAll('[data-ee]').forEach(b => b.onclick = () => { const s = (A.data.sessions || []).find(x => x.session_id === b.dataset.ee); if (!s) return; if (!eeCan(s)) { APP().banner(t('eeLate'), 'warn'); render(); return; } openEod(s, s.eod); });
     if (op) { $('attEodBtn').onclick = () => openEod(op); $('attFix').onclick = () => { A.fixing = op; A.venuePick = ''; openFix(); }; }
     else { drawLoc(); $('attShoot').onclick = () => confirmAgain(); }
   }
@@ -440,10 +443,16 @@
     document.querySelectorAll('[data-obdel]').forEach(b => b.onclick = () => { if (!confirm(t('discardQ'))) return; const id = b.dataset.obdel, l = outbox(), it = l.find(x => x.id === id); let rest = l.filter(x => x.id !== id); if (it && it.kind === 'checkin') rest = rest.filter(x => !(x.kind === 'eod' && x.body.sessionId === it.body.sessionId)); obSet(rest); render(); });
   }
 
+  /** 0.7.19: own EOD can be fixed until 23:59 of its day, 3 times (server decides; this only hides the button). */
+  function eeCan(s) {
+    const e = s && s.eod; if (!e || s._ob || s._eodOb || e.edits_left == null || s.entered_by) return false;
+    return !e.edit_why && e.edits_left > 0 && s.work_date === bkkDate(Date.now()) && hmNowBkk() <= ((A.data.cfg && A.data.cfg.eodEditUntil) || '23:59');
+  }
+  const hmNowBkk = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16);
   function historyHtml() {
     const all = merged(), off = all.filter(s => s.mode !== 'practice'), pr = all.filter(s => s.mode === 'practice');
     const row = s => `<div class="att-hrow"><div><b>${esc(s.venue_name)}</b>${s.seq > 1 ? ` <span class="small muted">#${s.seq}</span>` : ''}${s.entered_by ? ` <span class="small muted">· ${esc(t('byLead'))}</span>` : ''}<div class="small muted">${esc(t('inAt'))} ${esc(hm(s.photo_time))} · ${s.eod ? esc(t('outAt')) + ' ' + esc(hm(s.eod.submit_time)) + ' · ' + esc(s.eod.filmed_hours) + ' ' + esc(t('hrs')) : esc(t('noEod'))}</div></div>
-      <div>${s._ob || s._eodOb ? `<span class="stchip pend">${esc(t('stSaved'))}</span>` : `<span class="stchip ok">${esc(t('stSent'))}</span>`}</div></div>`;
+      <div>${s._ob || s._eodOb ? `<span class="stchip pend">${esc(t('stSaved'))}</span>` : `<span class="stchip ok">${esc(t('stSent'))}</span>`}</div></div>${eeCan(s) ? `<div class="att-eebar"><button type="button" class="btn att-sm" data-ee="${esc(s.session_id)}">${esc(t('eeBtn'))}</button> <span class="small muted">${esc(t('eeLeft', s.eod.edits_left))}</span></div>` : ''}`;
     const group = list => { const by = {}; list.forEach(s => (by[s.work_date] = by[s.work_date] || []).push(s)); return Object.keys(by).sort().reverse().slice(0, 14).map(dt => `<div class="small att-day">${esc(dLabel(dt))}</div>${by[dt].map(row).join('')}`).join(''); };
     const pd = !!(A.data && A.data.practiceToday);
     const offHtml = off.length || !pd ? `<div class="card">${off.length ? group(off) : `<div class="muted small">${esc(t('noHist'))}</div>`}</div>` : '';
@@ -587,8 +596,8 @@
     const d = rows[0][0];
     return rows.filter(r => r[0] === d).map(r => ({ task: r[3], sec: r[4] }));   // same order as entered
   }
-  const tkHtml = (key, vid, kit) => { const fill = tkLast(vid, kit);
-    return `<div class="tkbox" data-tkbox="${esc(key)}" data-vid="${esc(vid || '')}"><label class="f">${esc(t('tkLbl'))}</label>${fill.length ? `<div class="infobox small">ℹ️ ${esc(t('tkFill'))}</div>` : ''}
+  const tkHtml = (key, vid, kit, rows) => { const fill = rows || tkLast(vid, kit);   // rows: editing a sent EOD (no "filled from last time" note)
+    return `<div class="tkbox" data-tkbox="${esc(key)}" data-vid="${esc(vid || '')}"><label class="f">${esc(t('tkLbl'))}</label>${fill.length && !rows ? `<div class="infobox small">ℹ️ ${esc(t('tkFill'))}</div>` : ''}
       <div data-trows>${(fill.length ? fill : [null]).map(r => tkRowHtml(vid, r)).join('')}</div>
       <div class="small muted${(tkData().byVenue[vid] || []).length ? '' : ' hide'}" data-thint style="margin-top:4px">💡 ${esc(t('tkHint'))}</div>
       <div class="row" style="gap:14px;margin-top:6px"><button type="button" class="linkbtn" data-tadd>${esc(t('tkAdd'))}</button><button type="button" class="linkbtn" data-tnew>${esc(t('tkNewT'))}</button></div>
@@ -727,27 +736,29 @@
     if (!out.length || bad) { const f = document.querySelector('.camrow .err, .camrow .errtxt:not(.hide), #camErr:not(.hide)'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return null; }
     return out;
   }
-  function openEod(op) {
+  function openEod(op, ed) {   // ed: the sent EOD being fixed (0.7.19)
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || {};
+    const edIss = ed ? String(ed.issues || '').split('\n⏳') : null, edShort = edIss && edIss.length > 1 ? '\n⏳' + edIss.slice(1).join('\n⏳') : '';
     const vid = v.id || op.venue_id || '';
     const prev = { me: tkLast(vid, '') }; ((A.data.cfg && A.data.cfg.supKits) || []).forEach(k => { const rs = roomsAt(v.id); prev[k] = tkLast(rs.length ? roomOf(rs, k).id : v.id, k); });
     const E = { cond: 'ok', sd: 0 }, nk = op.kit === 'NONE', nc = nk && isInt() && !isSup();   // no camera: no hours / SD / kit questions; supervisor reports team cameras, internal staff nothing
-    sheet(`<h3>${esc(t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>
-      <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', null)}</div>
+    sheet(`<h3>${esc(ed ? t('eeTitle') : t('eodTitle'))} · ${esc(v.name || op.venue_name)}</h3>${ed ? `<div class="infobox small">${esc(t('eeLeft', ed.edits_left))} · ${esc(t('eeBtn').replace(/^✏️ \S+ \S+ /, ''))}</div>` : ''}
+      <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('hours'))}</label>${hmPicker('eH', ed && !nk ? ed.filmed_hours : null)}</div>
       <div id="eWeek" class="small muted hide" style="margin-top:4px"></div>
       <div id="eShort" class="hide"><div class="badbox hide" id="eStreak"></div>
         <label class="f">${esc(t('nextQ'))}</label><div class="seg" id="eNext"><button type="button" data-n="yes">${esc(t('nextYes'))}</button><button type="button" data-n="no">${esc(t('nextNo'))}</button></div><div class="errtxt hide" id="eNextErr">${esc(t('pickOne'))}</div>
         <div id="eWhy" class="hide"><label class="f">${esc(t('whyChips'))}</label><div class="row" id="eChips" style="flex-wrap:wrap;gap:6px">${T.th.chips.map((c, i) => `<button type="button" class="pill" data-ch="${esc(c)}">${esc(t('chips')[i])}</button>`).join('')}</div><div class="errtxt hide" id="eChipErr">${esc(t('whyChipErr'))}</div>
           <label class="f">${esc(t('whyTxt'))}</label><textarea class="in" id="eWhyTxt" maxlength="400" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eWhyErr">${esc(t('min20'))}</div></div></div>
       ${nk && !nc ? camBlock(v.id) : ''}
-      ${nk ? '' : `<div id="eTk">${tkHtml('me', vid, '')}</div>`}
+      ${nk ? '' : `<div id="eTk">${tkHtml('me', vid, '', ed ? (ed.cycles || []).map(c => ({ task: c.task, sec: c.sec })) : null)}</div>`}
       <div class="${nk ? 'hide' : ''}"><label class="f">${esc(t('sd'))}</label><div class="stepper"><button type="button" data-sd="-1">−</button><input class="in" id="eSd" inputmode="numeric" value="0"><button type="button" data-sd="1">+</button></div>
       <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><button type="button" class="pill hide" id="eNoIss" style="margin-bottom:6px">${esc(t('noIss'))}</button><textarea class="in" id="eIssues" maxlength="500" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eIssErr">${esc(t('min20'))}</div>
-      <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`, { tapOut: false });
+      <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(ed ? t('eeSave') : t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`, { tapOut: false });
     hmBind('eH'); if (nk && !nc) camBind(); if (!nk) tkBind($('eTk').firstElementChild);
-    const kOn = !nk && !isInt() && op.mode !== 'practice';   // target / streak / week: DCs with their own camera only
+    if (ed) eeFill(ed, nk && !nc, E, edIss[0]);
+    const kOn = !nk && !isInt() && op.mode !== 'practice' && !ed;   // editing: no short-day questions again (the first answer stays)   // target / streak / week: DCs with their own camera only
     const kNow = () => kpi(op, nk ? null : hmRead('eH', true));
     const refresh = () => {
       const h = nk ? null : hmRead('eH', true), k = kNow(), short = kOn && h != null && k.total < DAY_H;
@@ -793,9 +804,70 @@
         issueDesc: desc, shortWhy, kpi: kOn ? { week: r1(k.week), fire: k.fire } : null };
       if (cams) Object.assign(body, { cameras: cams, filmedHours: Math.round(cams.reduce((a, c) => a + c.filmedHours, 0) * 100) / 100, sdCards: cams.reduce((a, c) => a + c.sdCards, 0),
         kitCondition: cams.some(c => c.kitCondition === 'damaged') ? 'damaged' : 'ok', kitNote: cams.filter(c => c.kitCondition === 'damaged').map(c => c.kit + ': ' + c.kitNote).join(' · ') });
+      if (ed) { body.issues = desc + edShort; eeSend(op, ed, body); return; }
       $('eX').disabled = true;
       submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv, prev));
     };
+  }
+
+  // ---------------- 0.7.19 fix own EOD ----------------
+  function eeFill(ed, sup, E, desc) {
+    $('eSd').value = ed.sd_cards || 0;
+    if (ed.kit_condition === 'damaged') { E.cond = 'damaged'; document.querySelectorAll('#eCond button').forEach(x => x.classList.toggle('on', x.dataset.c === 'damaged')); $('eNoteBox').classList.remove('hide'); $('eNote').value = ed.kit_note || ''; }
+    if (desc === T.th.noIss) { E.noIss = true; $('eNoIss').classList.add('on'); $('eIssues').value = T.th.noIss; $('eIssues').disabled = true; } else $('eIssues').value = desc || '';
+    if (!sup) return;
+    (ed.cams || []).forEach(c => {
+      const r = document.querySelector(`.camrow[data-kit="${c.kit}"]`); if (!r) return;
+      const use = r.querySelector('[data-cuse]'); if (!use.checked) use.click();
+      const id = camId(c.kit), hh = Math.floor(c.hrs + 1e-9), mm = Math.round((c.hrs - hh) * 60 / 5) * 5;
+      $(id + 'H').value = String(hh); $(id + 'M').value = String(Math.min(55, mm)); $(id + 'H').dispatchEvent(new Event('change'));
+      r.querySelector('[data-csdv]').value = c.sd;
+      const rb = r.querySelector(`[data-croom] button[data-r="${c.venue_id}"]`); if (rb && !rb.classList.contains('on')) rb.click();
+      if (c.cond === 'damaged') { const b = r.querySelector('[data-ccond] [data-c="damaged"]'); if (b) b.click(); r.querySelector('[data-cnote]').value = c.note || ''; }
+      const box = r.querySelector('.tkbox'), rows = (ed.cycles || []).filter(x => x.kit === c.kit);
+      if (rows.length) { box.querySelector('[data-trows]').innerHTML = rows.map(x => tkRowHtml(box.dataset.vid, { task: x.task, sec: x.sec })).join(''); box.querySelectorAll('.infobox').forEach(x => x.remove()); tkBind(box); }
+    });
+    camTotal();
+  }
+  /** Lines for the group: only what changed. */
+  function eeDiff(ed, body, kitOf) {
+    const L = [], cyTxt = (a, b) => a < 60 && b < 60 ? `${a} → ${b} วินาที/รอบ` : `${thCy(a)} → ${thCy(b)}/รอบ`;
+    const cyDiff = (pre, olds, news) => {
+      news.forEach(c => { const o = olds.find(x => x.task === c.task); if (!o) L.push(`• ${pre}➕ ${tkPretty(c.task)} · ${thCy(c.sec)}/รอบ`); else if (o.sec !== c.sec) L.push(`• ${pre}${tkPretty(c.task)}: ${cyTxt(o.sec, c.sec)}`); });
+      olds.forEach(o => { if (!news.find(c => c.task === o.task)) L.push(`• ${pre}➖ ${tkPretty(o.task)}`); });
+    };
+    const one = (pre, a, b) => {
+      if (Math.abs((a.hrs || 0) - (b.hrs || 0)) > 0.001) L.push(`• ${pre}ชั่วโมงที่รายงาน: ${thHM(a.hrs || 0)} → ${thHM(b.hrs || 0)}`);
+      if ((a.sd || 0) !== (b.sd || 0)) L.push(`• ${pre}จำนวน SD Card: ${a.sd || 0} → ${b.sd || 0} ใบ`);
+      if ((a.cond || 'ok') !== (b.cond || 'ok') || (b.cond === 'damaged' && (a.note || '') !== (b.note || ''))) L.push(`• ${pre}สภาพอุปกรณ์: ${b.cond === 'damaged' ? 'ชำรุด – ' + b.note : 'ปกติ'}`);
+    };
+    if (body.cameras) {
+      const olds = ed.cams || [];
+      body.cameras.forEach(c => { const o = olds.find(x => x.kit === c.kit), cy = c.cycles || [], ocy = (ed.cycles || []).filter(x => x.kit === c.kit);
+        if (!o) { L.push(`• ➕ ${c.kit} ${thHM(c.filmedHours)} · SD ${c.sdCards}`); cy.forEach(x => L.push(`   ↳ ${tkPretty(x.task)} · ${thCy(x.sec)}/รอบ`)); return; }
+        one(c.kit + ' ', o, { hrs: c.filmedHours, sd: c.sdCards, cond: c.kitCondition, note: c.kitNote }); cyDiff(c.kit + ' ', ocy, cy); });
+      olds.forEach(o => { if (!body.cameras.find(c => c.kit === o.kit)) L.push(`• ➖ ${o.kit}`); });
+    } else {
+      one('', { hrs: Number(ed.filmed_hours) || 0, sd: Number(ed.sd_cards) || 0, cond: ed.kit_condition, note: ed.kit_note }, { hrs: body.filmedHours, sd: body.sdCards, cond: body.kitCondition, note: body.kitNote });
+      cyDiff('', (ed.cycles || []).map(c => ({ task: c.task, sec: c.sec })), body.cycles || []);
+    }
+    if (String(ed.issues || '') !== String(body.issues || '')) L.push(`• 📝 ปัญหาที่พบ: ${body.issueDesc}`);
+    return L;
+  }
+  async function eeSend(op, ed, body) {
+    const lines = eeDiff(ed, body);
+    if (!lines.length) { $('eErr').textContent = t('eeSame'); $('eErr').classList.remove('hide'); return; }
+    busyBtn($('eGo'), true); $('eX').disabled = true;
+    const r = await APP().api('attEodEdit', Object.assign({}, body, { eodId: ed.eod_id, clientVersion: APP().version }));
+    busyBtn($('eGo'), false); $('eX').disabled = false;
+    if (!r.ok) { $('eErr').textContent = APP().errText(r); $('eErr').classList.remove('hide'); return; }
+    A.data.sessions = (A.data.sessions || []).map(s => s.session_id === r.session.session_id ? r.session : s); ls.set(dataKey(), A.data);
+    const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || { name: op.venue_name };
+    const text = isInt() && !isSup() ? null : [`✏️ แจ้งการแก้ไข EOD · ${(A.data.dc && A.data.dc.name) || ''} · ${v.name || op.venue_name}`, `🕒 แก้ไขครั้งที่ ${r.edit}/${r.edit + r.edits_left} · ${hm(r.edited_at)} น.`].concat(lines).join('\n');
+    closeSheet();
+    const posted = text ? await postOnly(text, null) : false;
+    showDone(t('eeDone') + (text && !posted ? ' · ' + t('sentNoPost') : ''), !!(text && !posted));
+    setTimeout(() => { const x = $('attDone'); if (x) x.remove(); render(); }, 1800);
   }
 
   // ---------------- outbox ----------------

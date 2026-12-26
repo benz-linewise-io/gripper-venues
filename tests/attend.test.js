@@ -27,7 +27,7 @@ env.props.EMP_ID = emp.id;
 
 const ctx = vm.createContext(Object.assign({}, env, { console: env.console, JSON, Math, Date, Object, Array, String, Number, RegExp, Error, parseInt, parseFloat, isFinite, encodeURIComponent, decodeURIComponent }));
 ctx.Buffer = Buffer;
-for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs', 'Tasks.gs']) {
+for (const f of ['Core.gs', 'Db.gs', 'Auth.gs', 'Main.gs', 'Venues.gs', 'Master.gs', 'Approvals.gs', 'Sync.gs', 'Maps.gs', 'Admin.gs', 'Setup.gs', 'Attend.gs', 'AttCalc.gs', 'Bot.gs', 'Verified.gs', 'Tasks.gs', 'EodEdit.gs']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8'), ctx, { filename: f });
 }
 const call = body => { const s = JSON.stringify(body); return JSON.parse(ctx.doPost({ postData: { contents: s, length: s.length } }).s); };
@@ -803,6 +803,39 @@ t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per ta
   assert.deepStrictEqual(JSON.parse(JSON.stringify(pub2.byVenue['BKK-20'])), ['box_pack', 'packing_pencil'], 'footage first (10 min), then DC picks; unknown skipped');
   assert.ok(pub2.byVenue['WH-02'].includes('towel_folding') && !pub2.byVenue['BKK-20'].includes('towel_folding'), 'no overlap between locations');
   assert.ok(pub2.list.includes('box_pack') && !pub2.list.includes('unknown'));
+});
+
+t('0.9.12 DC fixes own EOD: until 23:59 same day, max 3 times, not after a lead fix; camera + task rows follow', () => {
+  const d = ctx.attTbl_('DCs').find('line_user_id', 'Udc2'); assert.ok(d, 'DC2 linked');
+  const kit = d.kit && d.kit !== 'NONE' ? d.kit : 'GR11', today = ctx.ATT.bkkDate(Date.now());
+  const S2 = new ctx.Tbl('ATT', 'Sessions'), sid = 'ee-' + uuid();
+  S2.insert({ session_id: sid, employee_id: d.employee_id, line_user_id: 'Udc2', work_date: today, mode: 'official', venue_id: 'BKK-20', venue_name: 'ร้าน A', kit, photo_time: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  const cfg = ctx.attCfg_(), list = ctx.tkList_();
+  const v0 = ctx.eodValues_({ filmedHours: 4.17, sdCards: 3, kitCondition: 'ok', issues: 'วันนี้ไม่มีปัญหา ทุกอย่างเรียบร้อยดี', cycles: [{ task: list[0], sec: 45 }] }, cfg);
+  const b0 = { submissionId: uuid(), sessionId: sid, submitTime: new Date().toISOString() };
+  const w = ctx.writeEod_(S2.find('session_id', sid), v0, b0, cfg, Date.now(), 'Udc2', '', '');
+  const eodId = w.session.eod.eod_id;
+  const mine = ctx.mySessions_(d.employee_id, 3).find(x => x.session_id === sid);
+  assert.ok(mine.eod.edits_left === 3 && mine.eod.edit_why === '' && mine.eod.cycles.length === 1 && mine.eod.cams.length === 1, 'phone gets edit details: ' + JSON.stringify(mine.eod));
+  const edit = extra => call(Object.assign({ action: 'attEodEdit', idToken: DC2, submissionId: uuid(), eodId, filmedHours: 2.5, sdCards: 2, kitCondition: 'ok', kitNote: '', issues: 'วันนี้ไม่มีปัญหา ทุกอย่างเรียบร้อยดี', cycles: [{ task: list[0], sec: 50 }, { task: list[1], sec: 90 }] }, extra || {}));
+  assert.strictEqual(call({ action: 'attEodEdit', idToken: DC1, submissionId: uuid(), eodId, filmedHours: 1, sdCards: 1, kitCondition: 'ok', issues: 'x' }).code, 'not_found', 'only the owner');
+  const r1 = edit();
+  assert.ok(r1.ok && r1.edit === 1 && r1.edits_left === 2, JSON.stringify(r1));
+  const e1 = ctx.attTbl_('EODs').find('eod_id', eodId);
+  assert.ok(Number(e1.filmed_hours) === 2.5 && Number(e1.sd_cards) === 2 && JSON.parse(e1.orig_json).filmed_hours === 4.17, 'original kept');
+  const cams = ctx.attTbl_('Camera hours').filter(c => c.eod_id === eodId), cy = ctx.attTbl_('Task cycles').filter(c => c.eod_id === eodId);
+  assert.ok(cams.length === 1 && Number(cams[0].filmed_hours) === 2.5 && cy.length === 2 && cy.map(c => Number(c.cycle_sec)).join() === '50,90', 'rows rewritten');
+  assert.ok(edit().ok && edit().ok, '2nd, 3rd');
+  const r4 = edit(); assert.ok(r4.code === 'invalid' && /3 ครั้ง/.test(r4.message), 'max 3: ' + JSON.stringify(r4));
+  assert.strictEqual(JSON.parse(ctx.attTbl_('EODs').find('eod_id', eodId).orig_json).filmed_hours, 4.17, 'orig_json stays the very first values');
+  // too late (next day) and lead-fixed
+  const E = ctx.attTbl_('EODs'); E.update(E.find('eod_id', eodId), { edit_count: 0 });
+  const real = Date.now; Date.now = () => real() + 864e5;
+  try { const late = edit(); assert.ok(late.code === 'invalid' && /หมดเวลา/.test(late.message), 'too late: ' + JSON.stringify(late)); } finally { Date.now = real; }
+  E.update(E.find('eod_id', eodId), { fixed_hours: 3, fixed_by: 'Nene' });
+  const lf = edit(); assert.ok(lf.code === 'invalid' && /หัวหน้าแก้ไข/.test(lf.message), 'lead fixed: ' + JSON.stringify(lf));
+  assert.strictEqual(ctx.EE.why({ fixed_hours: '', edit_count: 0, work_date: today }, cfg, Date.parse(today + 'T23:58:00+07:00')), '');
+  assert.strictEqual(ctx.EE.why({ fixed_hours: '', edit_count: 0, work_date: today }, cfg, Date.parse(today + 'T23:59:30+07:00')), '', '23:59 still ok (minute)');
 });
 
 console.log('\n' + n + ' attendance tests passed');
