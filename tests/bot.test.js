@@ -93,9 +93,9 @@ t('build: reminder, staff summary + full weekly leaderboard, leads list', () => 
   const L = m.staff.split('\n');
   assert.strictEqual(L[0], '📊 สรุปยอดถ่าย ศ. 18 ธ.ค.');
   assert.strictEqual(L[1], 'วันนี้ทีม Grape ถ่ายได้ 28.5 ชม. จาก 4 คน', 'today incl. supervisor team cams');
-  assert.strictEqual(L[2], 'เข้างาน 4/5 · ส่ง EOD 3/4');
-  assert.strictEqual(L[4], '🏆 อันดับสัปดาห์นี้ (จ. 14 ธ.ค. – ศ. 18 ธ.ค.)');
-  assert.deepStrictEqual(L.slice(5, 8), ['🥇 นัท 10.0 ชม.', '🥈 ปกป้อง 8.5 ชม.', 'รวม 41.0 ชม. จาก 4 คน'], 'full list; supervisor and left DC (X) not ranked, their hours in the total');
+  assert.strictEqual(L[2], '✅ เข้างาน 4/5 คน · ส่ง EOD 3/4 คน');
+  assert.strictEqual(L[4], '🏆 อันดับยอดถ่ายสะสมประจำสัปดาห์ (14–18 ธ.ค.)');
+  assert.deepStrictEqual(L.slice(5, 9), ['🥇 นัท 10.0 ชม. · วันนี้ 4.0 ชม.', '🥈 ปกป้อง 8.5 ชม. · วันนี้ 4.5 ชม.', '📈 ยอดสะสมสัปดาห์นี้ 41.0 ชม. จาก 4 คน', 'ขอบคุณทุกคนมากครับ 🙏'], 'full list; supervisor and left DC (X) not ranked, their hours in the total');
   assert.ok(!/ไกล|สาย|ก้อง/.test(m.staff), 'no problem names in the staff group');
   const ld = m.leads.split('\n');
   assert.strictEqual(ld[0], '🔔 Grape · ศ. 18 ธ.ค. · เรื่องที่ต้องตรวจ');
@@ -152,8 +152,9 @@ t('Sunday OT: post today; board = Mon–Sat just finished (Sunday hours in today
   const L = ctx.vlBuild_().staff.split('\n');
   assert.strictEqual(L[0], '📊 สรุปยอดถ่าย อา. 20 ธ.ค.');
   assert.strictEqual(L[1], 'วันนี้ทีม Grape ถ่ายได้ 5.0 ชม. จาก 1 คน');
-  assert.strictEqual(L[4], '🏆 อันดับสัปดาห์นี้ (จ. 14 ธ.ค. – ส. 19 ธ.ค.)');
-  assert.ok(L.includes('🥇 นัท 10.0 ชม.'), L.join('|'));
+  assert.strictEqual(L[4], '🏆 อันดับยอดถ่ายสะสมประจำสัปดาห์ (14–19 ธ.ค.)');
+  assert.ok(L.includes('🥇 นัท 10.0 ชม. · วันนี้ 5.0 ชม.'), L.join('|'));
+  assert.strictEqual(L[L.length - 1], 'วันนี้ทุกคนถ่ายได้ตามเป้าหมาย 5 ชม. ครบทุกคน ขอบคุณทุกคนมากครับ', 'all met target');
 });
 
 t('0.9.3 verified hours: 08:30 recap of the day before yesterday once the pull is ready; team total in group; phones get their own', () => {

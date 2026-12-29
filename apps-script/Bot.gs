@@ -144,12 +144,20 @@ function vlBuild_(date) {
   });
   var rank = Object.keys(week).sort(function (a, b) { return week[b] - week[a] || name(a).localeCompare(name(b)); });
   var medal = ['🥇', '🥈', '🥉'];
+  // 0.9.15: Benz's wording (29 Dec) — each person's hours today next to the week; "–" = no EOD today
+  var wEnd = date < weekEnd ? date : weekEnd, dNum = function (x) { return Number(x.slice(8, 10)); };
+  var range = monday === wEnd ? vlDay_(monday) : monday.slice(0, 7) === wEnd.slice(0, 7) ? dNum(monday) + '–' + vlDay_(wEnd) : vlDay_(monday) + ' – ' + vlDay_(wEnd);
+  var tgt = Number(cfg.vlTargetH) || 5, doneN = Object.keys(today.done).filter(function (id) { return !today.open[id]; }).length;
+  var dcIn = inIds.filter(function (id) { return !attIsSup_(dcs[id]) && !attIsInternal_(dcs[id]); });
+  var allMet = dcIn.length && dcIn.every(function (id) { return today.done[id] && !today.open[id] && (hrs[id + '|' + date] || 0) >= tgt - 0.01; });
+  var todayH = function (id) { return today.done[id] && !today.open[id] ? vlH_(hrs[id + '|' + date] || 0) : '–'; };
   var staff = inIds.length ? ['📊 สรุปยอดถ่าย ' + vlDay_(date, true),
     'วันนี้ทีม Grape ถ่ายได้ ' + vlH_(dayTotal) + ' จาก ' + inIds.length + ' คน',
-    'เข้างาน ' + inIds.length + '/' + Math.max(expected, inIds.length) + ' · ส่ง EOD ' + Object.keys(today.done).filter(function (id) { return !today.open[id]; }).length + '/' + inIds.length,
-    '', '🏆 อันดับสัปดาห์นี้ (' + vlDay_(monday, true) + ' – ' + vlDay_(date < weekEnd ? date : weekEnd, true) + ')']
-    .concat(rank.map(function (id, i) { return (medal[i] || (i + 1) + '.') + ' ' + name(id) + ' ' + vlH_(week[id]); }))
-    .concat(['รวม ' + vlH_(weekTotal) + ' จาก ' + Object.keys(weekPeople).length + ' คน', 'ขอบคุณทุกคนค่ะ 🙏']).join('\n') : '';
+    '✅ เข้างาน ' + inIds.length + '/' + Math.max(expected, inIds.length) + ' คน · ส่ง EOD ' + doneN + '/' + inIds.length + ' คน',
+    '', '🏆 อันดับยอดถ่ายสะสมประจำสัปดาห์ (' + range + ')']
+    .concat(rank.map(function (id, i) { return (medal[i] || (i + 1) + '.') + ' ' + name(id) + ' ' + vlH_(week[id]) + ' · วันนี้ ' + todayH(id); }))
+    .concat(['📈 ยอดสะสมสัปดาห์นี้ ' + vlH_(weekTotal) + ' จาก ' + Object.keys(weekPeople).length + ' คน',
+      allMet ? 'วันนี้ทุกคนถ่ายได้ตามเป้าหมาย ' + tgt + ' ชม. ครบทุกคน ขอบคุณทุกคนมากครับ' : 'ขอบคุณทุกคนมากครับ 🙏']).join('\n') : '';
   // ③ leads
   var absent = [], noEod = [], late = [], far = [];
   rowsToday.forEach(function (x) {
