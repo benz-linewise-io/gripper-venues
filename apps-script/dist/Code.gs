@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.13';
+var APP_VERSION = '0.9.14';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2550,7 +2550,13 @@ function attEod_(b) {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
     var S = attTbl_('Sessions'), s = S.find('session_id', String(b.sessionId || '').toLowerCase());
     if (!s || s.employee_id !== d.employee_id) throw new AppError('not_found', 'Check-in not found (it may still be sending)');
-    if (s.status !== 'open') throw new AppError('invalid', 'EOD already sent for this venue');
+    if (s.status !== 'open') {
+      // 0.9.14: a lead already entered this EOD from the DC's group post (29 Dec outage). The phone's late copy is accepted
+      // quietly so the DC sees nothing; the entered EOD stays.
+      var ex = s.eod_id ? attTbl_('EODs').find('eod_id', s.eod_id) : null;
+      if (ex && /^recover:/.test(String(ex.entered_by || ''))) { var ok = { ok: true, session: sessOut_(s, ex), recovered: true }; idemPut_(b.submissionId, me.sub, 'attEod', ok); return ok; }
+      throw new AppError('invalid', 'EOD already sent for this venue');
+    }
     var out = writeEod_(s, v, b, cfg, serverMs, me.sub, '', '');
     idemPut_(b.submissionId, me.sub, 'attEod', out);
     return out;

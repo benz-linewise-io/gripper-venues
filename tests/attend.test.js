@@ -863,4 +863,19 @@ t('schema order matches the live sheets (29 Dec: posted column inserted on the s
   assert.strictEqual(js(S.EODs.slice(-6)), js(['fixed_at', 'fixed_reason', 'posted', 'edit_count', 'edited_at', 'orig_json']), 'live EODs AD:AI');
 });
 
+t('0.9.14 EOD entered by a lead from the group post: the phone\'s late copy is accepted quietly', () => {
+  const d = ctx.attTbl_('DCs').find('line_user_id', 'Udc2'), S2 = new ctx.Tbl('ATT', 'Sessions'), sid = 'rc-' + uuid(), today = ctx.ATT.bkkDate(Date.now());
+  S2.insert({ session_id: sid, employee_id: d.employee_id, line_user_id: 'Udc2', work_date: today, mode: 'official', venue_id: 'BKK-20', venue_name: 'ร้าน A', kit: d.kit || 'GR11', photo_time: new Date(Date.now() - 6 * 3600e3).toISOString(), status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  const cfg = ctx.attCfg_();
+  ctx.writeEod_(S2.find('session_id', sid), ctx.eodValues_({ filmedHours: 5, sdCards: 3, kitCondition: 'ok', issues: 'วันนี้ไม่มีปัญหา' }, cfg), { submissionId: uuid(), sessionId: sid, submitTime: new Date().toISOString() }, cfg, Date.now(), 'Ulead', 'recover:Benz', 'จากโพสต์ในกลุ่ม');
+  const late = call({ action: 'attEod', idToken: DC2, submissionId: uuid(), sessionId: sid, submitTime: new Date(Date.now() - 3600e3).toISOString(), filmedHours: 5, sdCards: 3, kitCondition: 'ok', issues: 'วันนี้ไม่มีปัญหา' });
+  assert.ok(late.ok && late.recovered, 'quiet ok: ' + JSON.stringify(late));
+  assert.strictEqual(ctx.attTbl_('EODs').filter(e => e.session_id === sid).length, 1, 'no second EOD');
+  // a normal second EOD is still refused
+  const sid2 = 'rc2-' + uuid();
+  S2.insert({ session_id: sid2, employee_id: d.employee_id, line_user_id: 'Udc2', work_date: today, mode: 'official', venue_id: 'BKK-20', venue_name: 'ร้าน A', kit: d.kit || 'GR11', photo_time: new Date(Date.now() - 6 * 3600e3).toISOString(), status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
+  ctx.writeEod_(S2.find('session_id', sid2), ctx.eodValues_({ filmedHours: 5, sdCards: 3, kitCondition: 'ok', issues: 'x' }, cfg), { submissionId: uuid(), sessionId: sid2, submitTime: new Date().toISOString() }, cfg, Date.now(), 'Udc2', '', '');
+  assert.strictEqual(call({ action: 'attEod', idToken: DC2, submissionId: uuid(), sessionId: sid2, submitTime: new Date().toISOString(), filmedHours: 5, sdCards: 3, kitCondition: 'ok', issues: 'x' }).code, 'invalid');
+});
+
 console.log('\n' + n + ' attendance tests passed');
