@@ -857,4 +857,10 @@ t('0.9.13 internal staff choose to post: flag stored, in the 21:00 summary only 
   } finally { Date.now = real; }
 });
 
+t('schema order matches the live sheets (29 Dec: posted column inserted on the sheets to match 0.9.13)', () => {
+  const S = ctx.ATT_SCHEMA, js = JSON.stringify;
+  assert.strictEqual(js(S.Sessions.slice(-5)), js(['entry_reason', 'created_at', 'posted', 'venue_end', 'venue_ot_end']), 'live Sessions AG:AK');
+  assert.strictEqual(js(S.EODs.slice(-6)), js(['fixed_at', 'fixed_reason', 'posted', 'edit_count', 'edited_at', 'orig_json']), 'live EODs AD:AI');
+});
+
 console.log('\n' + n + ' attendance tests passed');
