@@ -857,12 +857,10 @@ t('0.9.13 internal staff choose to post: flag stored, in the 21:00 summary only 
   } finally { Date.now = real; }
 });
 
-t('0.9.14 schema order matches the live sheets: new columns only ever at the end', () => {
-  const S = ctx.ATT_SCHEMA;
-  assert.strictEqual(JSON.stringify(S.Sessions.slice(-5)), JSON.stringify(['entry_reason', 'created_at', 'venue_end', 'venue_ot_end', 'posted']));
-  assert.strictEqual(JSON.stringify(S.EODs.slice(-9)), JSON.stringify(['fixed_hours', 'fixed_sd', 'fixed_by', 'fixed_at', 'fixed_reason', 'edit_count', 'edited_at', 'orig_json', 'posted']));
-  assert.strictEqual(S.EODs[S.EODs.length - 1], 'posted'); assert.strictEqual(S.EODs.indexOf('edit_count'), 31, 'live EODs: edit_count is column 32');
-  assert.strictEqual(S.Sessions.indexOf('venue_end'), 34, 'live Sessions: venue_end is column 35');
+t('schema order matches the live sheets (29 Dec: posted column inserted on the sheets to match 0.9.13)', () => {
+  const S = ctx.ATT_SCHEMA, js = JSON.stringify;
+  assert.strictEqual(js(S.Sessions.slice(-5)), js(['entry_reason', 'created_at', 'posted', 'venue_end', 'venue_ot_end']), 'live Sessions AG:AK');
+  assert.strictEqual(js(S.EODs.slice(-6)), js(['fixed_at', 'fixed_reason', 'posted', 'edit_count', 'edited_at', 'orig_json']), 'live EODs AD:AI');
 });
 
 console.log('\n' + n + ' attendance tests passed');

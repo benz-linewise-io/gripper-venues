@@ -5,10 +5,6 @@
  * Camera hours and Task cycles rows of that EOD are rewritten so the dashboard follows.
  */
 ['edit_count', 'edited_at', 'orig_json'].forEach(function (k) { if (ATT_SCHEMA.EODs.indexOf(k) < 0) ATT_SCHEMA.EODs.push(k); });
-// 0.9.14 hotfix: 'posted' must be the LAST column (after venue_end/venue_ot_end and edit_count/edited_at/orig_json that are already on the sheets).
-// The sheet check is strict about order; 0.9.13 put it in the middle and every EOD / supervisor check-in failed with "header mismatch" (29 Dec).
-if (ATT_SCHEMA.Sessions.indexOf('posted') < 0) ATT_SCHEMA.Sessions.push('posted');
-if (ATT_SCHEMA.EODs.indexOf('posted') < 0) ATT_SCHEMA.EODs.push('posted');
 
 var EE = {
   max: function (cfg) { return Number(cfg.eodEditMax) > 0 ? Number(cfg.eodEditMax) : 3; },
