@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.13';
+var APP_VERSION = '0.9.14';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2049,11 +2049,11 @@ var ATT_SCHEMA = {
   Sessions: ['session_id', 'submission_id', 'employee_id', 'line_user_id', 'work_date', 'mode', 'seq', 'venue_uuid', 'venue_id', 'venue_name',
     'venue_lat', 'venue_lng', 'photo_time', 'sent_time', 'server_time', 'clock_skew_s', 'offline_delay_s', 'original_photo_time',
     'lat', 'lng', 'gps_acc_m', 'distance_m', 'kit', 'photo_id', 'venue_start', 'policy_json', 'flags', 'status',
-    'replaces_session_id', 'replaced_by', 'eod_id', 'entered_by', 'entry_reason', 'created_at', 'posted'],
+    'replaces_session_id', 'replaced_by', 'eod_id', 'entered_by', 'entry_reason', 'created_at'],
   EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
     'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
     'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at',
-    'fixed_hours', 'fixed_sd', 'fixed_by', 'fixed_at', 'fixed_reason', 'posted'],   // 0.7.3: lead correction; the DC's own numbers stay in filmed_hours / sd_cards
+    'fixed_hours', 'fixed_sd', 'fixed_by', 'fixed_at', 'fixed_reason'],   // 0.7.3: lead correction; the DC's own numbers stay in filmed_hours / sd_cards
   // One row per camera per EOD (DC: their own camera; supervisor: each team camera they report). Feeds the filmed-hours dashboard.
   'Camera hours': ['eod_id', 'session_id', 'work_date', 'mode', 'org', 'employee_id', 'reporter', 'venue_id', 'venue_name', 'kit', 'filmed_hours', 'sd_cards', 'kit_condition', 'kit_note', 'entered_by', 'created_at'],
   'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes'],   // read by header name (attSchedMap_)
@@ -4117,6 +4117,10 @@ function attTaskAdd_(b) {
  * Camera hours and Task cycles rows of that EOD are rewritten so the dashboard follows.
  */
 ['edit_count', 'edited_at', 'orig_json'].forEach(function (k) { if (ATT_SCHEMA.EODs.indexOf(k) < 0) ATT_SCHEMA.EODs.push(k); });
+// 0.9.14 hotfix: 'posted' must be the LAST column (after venue_end/venue_ot_end and edit_count/edited_at/orig_json that are already on the sheets).
+// The sheet check is strict about order; 0.9.13 put it in the middle and every EOD / supervisor check-in failed with "header mismatch" (29 Dec).
+if (ATT_SCHEMA.Sessions.indexOf('posted') < 0) ATT_SCHEMA.Sessions.push('posted');
+if (ATT_SCHEMA.EODs.indexOf('posted') < 0) ATT_SCHEMA.EODs.push('posted');
 
 var EE = {
   max: function (cfg) { return Number(cfg.eodEditMax) > 0 ? Number(cfg.eodEditMax) : 3; },
