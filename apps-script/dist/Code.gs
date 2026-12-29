@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.12';
+var APP_VERSION = '0.9.13';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2049,11 +2049,11 @@ var ATT_SCHEMA = {
   Sessions: ['session_id', 'submission_id', 'employee_id', 'line_user_id', 'work_date', 'mode', 'seq', 'venue_uuid', 'venue_id', 'venue_name',
     'venue_lat', 'venue_lng', 'photo_time', 'sent_time', 'server_time', 'clock_skew_s', 'offline_delay_s', 'original_photo_time',
     'lat', 'lng', 'gps_acc_m', 'distance_m', 'kit', 'photo_id', 'venue_start', 'policy_json', 'flags', 'status',
-    'replaces_session_id', 'replaced_by', 'eod_id', 'entered_by', 'entry_reason', 'created_at'],
+    'replaces_session_id', 'replaced_by', 'eod_id', 'entered_by', 'entry_reason', 'created_at', 'posted'],
   EODs: ['eod_id', 'submission_id', 'session_id', 'employee_id', 'work_date', 'mode', 'submit_time', 'sent_time', 'server_time',
     'clock_skew_s', 'offline_delay_s', 'lat', 'lng', 'gps_acc_m', 'distance_m', 'filmed_hours', 'tasks_json', 'tasks_other',
     'sd_cards', 'kit_condition', 'kit_note', 'issues', 'flags', 'entered_by', 'entry_reason', 'created_at',
-    'fixed_hours', 'fixed_sd', 'fixed_by', 'fixed_at', 'fixed_reason'],   // 0.7.3: lead correction; the DC's own numbers stay in filmed_hours / sd_cards
+    'fixed_hours', 'fixed_sd', 'fixed_by', 'fixed_at', 'fixed_reason', 'posted'],   // 0.7.3: lead correction; the DC's own numbers stay in filmed_hours / sd_cards
   // One row per camera per EOD (DC: their own camera; supervisor: each team camera they report). Feeds the filmed-hours dashboard.
   'Camera hours': ['eod_id', 'session_id', 'work_date', 'mode', 'org', 'employee_id', 'reporter', 'venue_id', 'venue_name', 'kit', 'filmed_hours', 'sd_cards', 'kit_condition', 'kit_note', 'entered_by', 'created_at'],
   'Work schedule': ['venue_uuid', 'venue_id', 'venue_name', 'work_start', 'work_end', 'ot_end', 'updated_by', 'notes'],   // read by header name (attSchedMap_)
@@ -2091,6 +2091,9 @@ function attIsSup_(d) { return String(d && d.project_id || '').toUpperCase() ===
 function attKitOk_(cfg, d, kit) { return cfg.kits.indexOf(kit) >= 0 || (kit === ATT_NO_KIT && (attIsSup_(d) || attIsInternal_(d))); }
 /** Internal = linewise staff (leads, runners, supervisors). Same check-in/EOD, no consent, never counted in hours, allowance,
  *  absent, review or group posts. Self-enrolled by LINE account (attJoinInternal_), or type set to 'Internal' by hand. */
+/** 0.9.13: internal staff choose whether a check-in / EOD is posted to the group ('TRUE'/'FALSE'); DCs always post (''). */
+function attPosted_(d, b) { return attIsInternal_(d) ? (b && b.posted === true ? 'TRUE' : 'FALSE') : ''; }
+function attIsPosted_(x) { return String(x && x.posted || '').toUpperCase() === 'TRUE'; }
 function attIsInternal_(d) { return String(d && d.type || '').trim().toLowerCase() === 'internal'; }
 var ATT_MODES = { OFFICIAL: 'official', PRACTICE: 'practice', MANUAL: 'manual' };
 
@@ -2287,8 +2290,8 @@ function attPublicCfg_(cfg) {
 function sessOut_(s, eod) {
   return { session_id: s.session_id, work_date: wd_(s.work_date), mode: s.mode, seq: Number(s.seq) || 1, venue_uuid: s.venue_uuid, venue_name: s.venue_name,
     photo_time: s.photo_time, server_time: s.server_time, distance_m: s.distance_m === '' ? null : Number(s.distance_m), kit: s.kit, flags: String(s.flags || '').split(',').filter(Boolean),
-    status: s.status, entered_by: s.entered_by ? 'lead' : '',
-    eod: eod ? { eod_id: eod.eod_id, submit_time: eod.submit_time, filmed_hours: attEodHrs_(eod), sd_cards: attEodSd_(eod), fixed: eod.fixed_hours !== '' && eod.fixed_hours != null, kit_condition: eod.kit_condition, distance_m: eod.distance_m === '' ? null : Number(eod.distance_m), flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
+    status: s.status, entered_by: s.entered_by ? 'lead' : '', posted: attIsPosted_(s),
+    eod: eod ? { eod_id: eod.eod_id, posted: attIsPosted_(eod), submit_time: eod.submit_time, filmed_hours: attEodHrs_(eod), sd_cards: attEodSd_(eod), fixed: eod.fixed_hours !== '' && eod.fixed_hours != null, kit_condition: eod.kit_condition, distance_m: eod.distance_m === '' ? null : Number(eod.distance_m), flags: String(eod.flags || '').split(',').filter(Boolean) } : null };
 }
 function mySessions_(empId, days) {
   var since = ATT.bkkDate(Date.now() - (days || 45) * 864e5), today = ATT.bkkDate(Date.now()), cfg = null;
@@ -2518,7 +2521,7 @@ function attCheckIn_(b) {
       lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
       kit: kit, photo_id: photoId, venue_start: v.start || '', policy_json: JSON.stringify(policy), flags: f.flags.join(','), status: 'open',
       replaces_session_id: replaces ? replaces.session_id : '', replaced_by: '', eod_id: '', entered_by: '', entry_reason: '', created_at: CORE.nowIso(),
-      venue_end: v.end || '', venue_ot_end: v.otEnd || ''
+      venue_end: v.end || '', venue_ot_end: v.otEnd || '', posted: attPosted_(d, b)
     };
     S.insert(rec);
     if (replaces) {
@@ -2620,7 +2623,7 @@ function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
     clock_skew_s: f.skewS == null ? '' : f.skewS, offline_delay_s: f.delayS == null ? '' : f.delayS,
     lat: g.lat == null ? '' : g.lat, lng: g.lng == null ? '' : g.lng, gps_acc_m: g.acc == null ? '' : g.acc, distance_m: dist == null ? '' : dist,
     filmed_hours: v.hrs, tasks_json: JSON.stringify(v.tasks), tasks_other: v.other, sd_cards: v.sd, kit_condition: v.cond, kit_note: v.note, issues: v.issues,
-    flags: f.flags.join(','), entered_by: enteredBy, entry_reason: reason, created_at: CORE.nowIso() };
+    flags: f.flags.join(','), entered_by: enteredBy, entry_reason: reason, created_at: CORE.nowIso(), posted: enteredBy ? '' : attPosted_(attTbl_('DCs').find('employee_id', s.employee_id), b) };
   attTbl_('EODs').insert(rec);
   attTbl_('Sessions').update(s, { status: 'closed', eod_id: eodId });
   try { attCamRows_(s, rec, v, cfg); } catch (e) { attError_('cameraHours', { sub: actor, employee_id: s.employee_id }, e.code || 'server', e.message); }
@@ -3445,8 +3448,10 @@ function vlBuild_(date) {
   var all = attCalcAll_({ closeToday: true }), cfg = all.cfg;
   date = date || all.today;
   var dcs = {}; attTbl_('DCs').all().forEach(function (d) { dcs[d.employee_id] = d; });
-  var sess = attTbl_('Sessions').all().filter(function (s) { return s.status !== 'replaced' && s.mode !== 'practice' && !attIsInternal_(dcs[s.employee_id]) && String((dcs[s.employee_id] || {}).project_id).toUpperCase() !== 'TEST'; });
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { eods[e.session_id] = e; });
+  // 0.9.13: internal staff are in the summary only for what they chose to post in the group (Benz 29 Dec)
+  var sess = attTbl_('Sessions').all().filter(function (s) { return s.status !== 'replaced' && s.mode !== 'practice' && String((dcs[s.employee_id] || {}).project_id).toUpperCase() !== 'TEST'
+    && (!attIsInternal_(dcs[s.employee_id]) || attIsPosted_(s) || attIsPosted_(eods[s.session_id])); });
   var sById = {}; sess.forEach(function (s) { sById[s.session_id] = s; });
   var name = function (id) { return dcName_(dcs[id]) || id; };
   // filmed hours per DC per day (lead-corrected hours count)
@@ -3471,7 +3476,7 @@ function vlBuild_(date) {
     var p = k.split('|'), id = p[0], d = p[1];
     if (d < monday || d > weekEnd || d > date) return;
     weekTotal += hrs[k]; weekPeople[id] = 1;
-    if (!attIsSup_(dcs[id]) && !gone(id)) week[id] = (week[id] || 0) + hrs[k];   // supervisors (team cameras) and people who left: in totals, not ranked
+    if (!attIsSup_(dcs[id]) && !attIsInternal_(dcs[id]) && !gone(id)) week[id] = (week[id] || 0) + hrs[k];   // supervisors (team cameras) and people who left: in totals, not ranked
   });
   var rank = Object.keys(week).sort(function (a, b) { return week[b] - week[a] || name(a).localeCompare(name(b)); });
   var medal = ['🥇', '🥈', '🥉'];
@@ -4160,6 +4165,7 @@ function attEodEdit_(b) {
     var before = { filmed_hours: Number(e.filmed_hours), sd_cards: Number(e.sd_cards), kit_condition: e.kit_condition, kit_note: e.kit_note, issues: e.issues, tasks_json: e.tasks_json, tasks_other: e.tasks_other };
     var n = (Number(e.edit_count) || 0) + 1, now = CORE.nowIso();
     var patch = { filmed_hours: v.hrs, sd_cards: v.sd, kit_condition: v.cond, kit_note: v.note, issues: v.issues, tasks_json: JSON.stringify(v.tasks), tasks_other: v.other, edit_count: n, edited_at: now };
+    if (attIsInternal_(d) && b.posted === true) patch.posted = 'TRUE';   // 0.9.13: an internal fix posted to the group counts the EOD as posted
     if (!e.orig_json) patch.orig_json = JSON.stringify(before);
     E.update(e, patch);
     var rec = Object.assign({}, e, patch);

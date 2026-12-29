@@ -112,8 +112,10 @@ function vlBuild_(date) {
   var all = attCalcAll_({ closeToday: true }), cfg = all.cfg;
   date = date || all.today;
   var dcs = {}; attTbl_('DCs').all().forEach(function (d) { dcs[d.employee_id] = d; });
-  var sess = attTbl_('Sessions').all().filter(function (s) { return s.status !== 'replaced' && s.mode !== 'practice' && !attIsInternal_(dcs[s.employee_id]) && String((dcs[s.employee_id] || {}).project_id).toUpperCase() !== 'TEST'; });
   var eods = {}; attTbl_('EODs').all().forEach(function (e) { eods[e.session_id] = e; });
+  // 0.9.13: internal staff are in the summary only for what they chose to post in the group (Benz 29 Dec)
+  var sess = attTbl_('Sessions').all().filter(function (s) { return s.status !== 'replaced' && s.mode !== 'practice' && String((dcs[s.employee_id] || {}).project_id).toUpperCase() !== 'TEST'
+    && (!attIsInternal_(dcs[s.employee_id]) || attIsPosted_(s) || attIsPosted_(eods[s.session_id])); });
   var sById = {}; sess.forEach(function (s) { sById[s.session_id] = s; });
   var name = function (id) { return dcName_(dcs[id]) || id; };
   // filmed hours per DC per day (lead-corrected hours count)
@@ -138,7 +140,7 @@ function vlBuild_(date) {
     var p = k.split('|'), id = p[0], d = p[1];
     if (d < monday || d > weekEnd || d > date) return;
     weekTotal += hrs[k]; weekPeople[id] = 1;
-    if (!attIsSup_(dcs[id]) && !gone(id)) week[id] = (week[id] || 0) + hrs[k];   // supervisors (team cameras) and people who left: in totals, not ranked
+    if (!attIsSup_(dcs[id]) && !attIsInternal_(dcs[id]) && !gone(id)) week[id] = (week[id] || 0) + hrs[k];   // supervisors (team cameras) and people who left: in totals, not ranked
   });
   var rank = Object.keys(week).sort(function (a, b) { return week[b] - week[a] || name(a).localeCompare(name(b)); });
   var medal = ['🥇', '🥈', '🥉'];

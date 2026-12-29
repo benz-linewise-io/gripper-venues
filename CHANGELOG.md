@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.20 / server 0.9.13 — internal staff choose to post
+- Internal staff see "📢 โพสต์ในกลุ่ม" at check-in, EOD and EOD fix. Default off; on for supervisors (Bank). EOD follows the check-in's choice. DCs always post (no option).
+- Sessions / EODs keep `posted` (TRUE/FALSE for internal, empty for DCs).
+- 21:00 summary: internal staff count in the team total only for what they posted; never in the ranking. (Bank is internal: his posted days now count in the total.)
+- Test fix: short-day test pinned to 18 Dec (date rot).
+
 ## 0.7.19 / server 0.9.12 — DCs fix their own EOD
 - History row of today's sent EOD: "✏️ แก้ไข EOD (แก้ไขได้ถึง 23:59 น. ของวันนี้)" + fixes left. Form opens filled (hours, SD, kit, tasks + time per cycle, problems; Bank per camera). No short-day questions again.
 - Up to 3 fixes, until 23:59 Bangkok of the EOD's day (Settings eodEditMax / eodEditUntil). Not after a lead fix. Server enforces.

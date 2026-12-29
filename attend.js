@@ -47,7 +47,7 @@
       bulkWhy: (n, what) => `${what} · ${n} คน`, bulkSaving: (a, b) => b ? `กำลังบันทึก ${a}/${b}…` : 'กำลังบันทึก…', bulkDone: n => `✅ บันทึกแล้ว ${n} รายการ`, bulkSome: (a, b) => `บันทึก ${a} · ไม่สำเร็จ ${b}`,
       hideDone: n => `ซ่อนที่เลิกงานแล้ว (${n})`, showDone: n => `แสดงที่เลิกงานแล้ว (${n})`, hideLinked: n => `ซ่อนที่เชื่อมแล้ว (${n})`, showLinked: n => `แสดงที่เชื่อมแล้ว (${n})`,
       linkSel: n => `เชื่อมที่เลือก (${n})`, consentAll: 'ได้รับใบยินยอมของทุกคนที่เลือกแล้ว', linking: (a, b) => `กำลังเชื่อม ${a}/${b}…`, rosDup: 'เลือกบัญชี LINE เดียวกันให้ 2 คน', camTeam: '🎥 กล้องของทีม', camHint: 'ติ๊กกล้องที่ใช้วันนี้ แล้วใส่ชั่วโมงที่ถ่ายของแต่ละตัว', camCopy: 'ใช้ชั่วโมง/SD เดียวกันกับตัวแรก', camTot: (n, h) => `${n} ตัว · รวม ${h}`, camNone: 'ติ๊กกล้องที่ใช้อย่างน้อย 1 ตัว', room: 'ห้อง', roomHint: (k, r) => `${k} ตั้งไว้ที่ห้อง ${r} ถ้ากล้องย้ายห้อง ให้กดเปลี่ยน`, roomTot: (r, n) => `ห้อง ${r}: ${n} กล้อง`, noConsentYet: '📝 ยังไม่ได้บันทึกใบยินยอม', today2: 'วันนี้',
-      eeBtn: '✏️ แก้ไข EOD (แก้ไขได้ถึง 23:59 น. ของวันนี้)', eeTitle: '✏️ แก้ไข EOD', eeLeft: n => `แก้ไขได้อีก ${n} ครั้ง`, eeSave: 'บันทึกการแก้ไข', eeDone: 'บันทึกการแก้ไขเรียบร้อยแล้ว', eeLate: 'หมดเวลาแก้ไข EOD ของวันนี้แล้ว กรุณาติดต่อหัวหน้างาน', eeSame: 'ยังไม่มีการเปลี่ยนแปลง',
+      postGroup: '📢 โพสต์ในกลุ่ม', postGroupHint: 'ทีมภายใน: ติ๊กถ้าต้องการโพสต์ในกลุ่ม', eeBtn: '✏️ แก้ไข EOD (แก้ไขได้ถึง 23:59 น. ของวันนี้)', eeTitle: '✏️ แก้ไข EOD', eeLeft: n => `แก้ไขได้อีก ${n} ครั้ง`, eeSave: 'บันทึกการแก้ไข', eeDone: 'บันทึกการแก้ไขเรียบร้อยแล้ว', eeLate: 'หมดเวลาแก้ไข EOD ของวันนี้แล้ว กรุณาติดต่อหัวหน้างาน', eeSame: 'ยังไม่มีการเปลี่ยนแปลง',
       tkLbl: 'งานที่ทำวันนี้ *', tkPick: 'เลือกงาน', tkSec: 'ระยะเวลาต่อรอบ', tkShowAll: '▾ แสดงงานทั้งหมด', tkHint: 'งานที่เพิ่งสร้างวันนี้หรือเมื่อวาน อาจยังไม่อยู่ในรายการของสถานที่นี้ ให้เลือก "แสดงงานทั้งหมด" ที่ท้ายรายการ ถ้ายังไม่เจอ กด "เพิ่มงานใหม่" แล้วพิมพ์เนื้องานตาม task code', tkMin: 'นาที', tkS: 'วินาที', tkAdd: '+ เพิ่มงาน', tkHere: 'งานที่สถานที่นี้', tkAll: 'งานทั้งหมด',
       tkFill: 'ระบบกรอกข้อมูลจากครั้งก่อนให้แล้ว หากงานและระยะเวลาต่อรอบเหมือนเดิม สามารถกดส่งได้เลย หากมีการเปลี่ยนแปลง กรุณาแก้ไขก่อนส่ง', tkNeed: 'กรุณาเลือกงานอย่างน้อย 1 งาน', tkNeedSec: 'กรุณาระบุระยะเวลาต่อรอบ',
       tkNewT: 'เพิ่มงานใหม่', tkNewPh: 'พิมพ์เนื้องานตามที่ระบุใน task code ที่คุณปริ้นสำหรับ task stand (ตัวอย่าง: packing_pencil)', tkNewGo: 'เพิ่มงาน', tkNewBad: 'กรุณาพิมพ์เนื้องานอย่างน้อย 3 ตัวอักษร', tkWill: v => `จะบันทึกเป็น: ${v}`, tkNewOk: 'เพิ่มแล้ว · DC จะเห็นในรายการเมื่อเปิดแอปครั้งถัดไป', tkNewDup: 'มีงานนี้ในรายการแล้ว'
@@ -91,7 +91,7 @@
       bulkWhy: (n, what) => `${what} · ${n} people`, bulkSaving: (a, b) => b ? `Saving ${a}/${b}…` : 'Saving…', bulkDone: n => `✅ Saved ${n}`, bulkSome: (a, b) => `Saved ${a} · failed ${b}`,
       hideDone: n => `Hide finished (${n})`, showDone: n => `Show finished (${n})`, hideLinked: n => `Hide linked (${n})`, showLinked: n => `Show linked (${n})`,
       linkSel: n => `Link selected (${n})`, consentAll: 'Consent forms received for everyone selected', linking: (a, b) => `Linking ${a}/${b}…`, rosDup: 'The same LINE account is picked for 2 people', camTeam: '🎥 Team cameras', camHint: 'Tick the cameras used today and enter the filmed hours for each', camCopy: 'Copy hours/SD from the first one', camTot: (n, h) => `${n} cameras · total ${h}`, camNone: 'Tick at least one camera', room: 'Room', roomHint: (k, r) => `${k} start in room ${r}. If a camera moved, tap to change`, roomTot: (r, n) => `Room ${r}: ${n} cameras`, noConsentYet: '📝 Consent form not recorded yet', today2: 'Today',
-      eeBtn: '✏️ Fix EOD (until 23:59 today)', eeTitle: '✏️ Fix EOD', eeLeft: n => `${n} fix${n === 1 ? '' : 'es'} left`, eeSave: 'Save changes', eeDone: 'Changes saved', eeLate: 'Too late to fix today\'s EOD. Please contact your lead.', eeSame: 'Nothing changed yet',
+      postGroup: '📢 Post in the group', postGroupHint: 'Internal team: tick to post in the group', eeBtn: '✏️ Fix EOD (until 23:59 today)', eeTitle: '✏️ Fix EOD', eeLeft: n => `${n} fix${n === 1 ? '' : 'es'} left`, eeSave: 'Save changes', eeDone: 'Changes saved', eeLate: 'Too late to fix today\'s EOD. Please contact your lead.', eeSame: 'Nothing changed yet',
       tkLbl: 'Tasks done today *', tkPick: 'Pick a task', tkSec: 'Time per cycle', tkShowAll: '▾ Show all tasks', tkHint: 'Tasks created today or yesterday may not be in this location\'s list yet. Pick "Show all tasks" at the end of the list. Still not there? Tap "Add a new task" and type the task as written on the task code.', tkMin: 'min', tkS: 'sec', tkAdd: '+ Add task', tkHere: 'Tasks at this location', tkAll: 'All tasks',
       tkFill: 'Filled in from last time. If the tasks and times are the same, just send. If anything changed, fix it before sending.', tkNeed: 'Pick at least 1 task', tkNeedSec: 'Enter the time per cycle',
       tkNewT: 'Add a new task', tkNewPh: 'Type the task as written on the task code you printed for the task stand (e.g. packing_pencil)', tkNewGo: 'Add task', tkNewBad: 'Type at least 3 characters of the task', tkWill: v => `Saved as: ${v}`, tkNewOk: 'Added · DCs see it next time they open the app', tkNewDup: 'Already in the list'
@@ -229,7 +229,7 @@
   async function submit(kind, body, btn, sheetErr, msg) {
     busyBtn(btn, true);
     const p = enqueue(kind, body, msg);
-    const text = isInt() && !isSup() ? null : typeof msg === 'function' ? msg(null) : msg;   // internal staff: never posted; supervisors do
+    const text = isInt() && !body.posted ? null : typeof msg === 'function' ? msg(null) : msg;   // internal staff: only when they ticked post
     const photoUrl = kind === 'checkin' && body.photoId ? 'https://lh3.googleusercontent.com/d/' + body.photoId : null;
     closeSheet();
     const posted = text ? await postOnly(text, photoUrl) : false;
@@ -261,6 +261,9 @@
   ['change', 'input'].forEach(ev => document.addEventListener(ev, e => { const el = e.target; if (el && el.classList && el.classList.contains('err')) el.classList.remove('err'); }, true));
   const isInt = () => !!(A.data && A.data.dc && A.data.dc.internal);
   const isSup = () => !!(A.data && A.data.dc && String(A.data.dc.project_id || '').toUpperCase() === 'SUP');
+  // 0.7.20: internal staff choose whether to post (Benz 29 Dec). Default: supervisors on, other internal off. DCs always post.
+  const postBox = def => isInt() ? `<label class="att-postopt"><input type="checkbox" id="xPost" ${def ? 'checked' : ''}> <b>${esc(t('postGroup'))}</b></label><div class="small muted">${esc(t('postGroupHint'))}</div>` : '';
+  const postPick = () => isInt() ? !!($('xPost') && $('xPost').checked) : true;
   const noKitTxt = () => isInt() && !isSup() ? t('noKitInt') : t('noKit');
   function practiceNow(v) { const d = A.data; if (!d) return false; return !!(d.practiceToday || (v && v.practice) || (d.cfg && d.cfg.practiceForce)); }
   function venues() {
@@ -534,6 +537,7 @@
       <div class="att-kv"><span>🕘</span><b>${esc(hm(A.shot.at))}</b>${practiceNow(v) ? ` <span class="stchip pend">${esc(t('practiceTag'))}</span>` : ''}</div>
       ${v.dist != null && v.dist > (v.radiusM || A.data.cfg.gpsRadiusM || 200) ? `<div class="warnbox">${esc(t('far', v.dist))}</div>` : ''}${!A.shot.gps ? `<div class="warnbox">${esc(t('gpsOff'))}</div>` : ''}
       <label class="f">${esc(t('kit'))}</label><select class="in" id="attKit">${kits.map(k => `<option value="${esc(k)}" ${k === A.kit ? 'selected' : ''}>${esc(k === 'NONE' ? noKitTxt() : k)}</option>`).join('')}</select>
+      ${A.fixing ? '' : postBox(isSup())}
       <div class="actions"><button class="btn" id="attRetake">${esc(t('retake'))}</button><button class="btn primary" id="attGo">${esc(A.fixing ? t('save') : t('confirmIn'))}</button></div><div class="badbox hide" id="attGoErr"></div>`, { onClose: () => { A.shot = null; A.fixing = null; A.up = null; } });
     const prev = () => { $('attPrev').src = stamped(v); startUpload($('attPrev').src); };
     prev();
@@ -543,6 +547,7 @@
       if ($('attGo').disabled) return;
       const g = A.shot.gps, body = { submissionId: APP().uuid(), sessionId: APP().uuid(), venueUuid: v.uuid, photoTime: A.shot.at, lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null, kit: A.kit, photo: $('attPrev').src };
       if (A.fixing) body.replaceSessionId = A.fixing.session_id;
+      body.posted = A.fixing ? !!A.fixing.posted : postPick();
       const msg = srv => msgCheckIn(body, v, srv);
       $('attRetake').disabled = true;
       const up = A.up;
@@ -755,6 +760,7 @@
       <label class="f">${esc(t('kitCond'))}</label><div class="seg" id="eCond"><button type="button" class="on" data-c="ok">${esc(t('kitOk'))}</button><button type="button" data-c="damaged">${esc(t('kitBad'))}</button></div></div>
       <div id="eNoteBox" class="hide"><label class="f">${esc(t('kitNote'))}</label><textarea class="in" id="eNote" maxlength="400"></textarea><div class="errtxt hide" id="eNoteErr">${esc(t('req'))}</div></div>
       <label class="f">${esc(t('issues'))}</label><button type="button" class="pill hide" id="eNoIss" style="margin-bottom:6px">${esc(t('noIss'))}</button><textarea class="in" id="eIssues" maxlength="500" placeholder="${esc(t('min20Ph'))}"></textarea><div class="errtxt hide" id="eIssErr">${esc(t('min20'))}</div>
+      ${postBox(ed ? ed.posted : (op.posted || isSup()))}
       <div class="actions"><button class="btn" id="eX">${esc(t('cancel'))}</button><button class="btn primary" id="eGo">${esc(ed ? t('eeSave') : t('sendEod'))}</button></div><div class="badbox hide" id="eErr"></div>`, { tapOut: false });
     hmBind('eH'); if (nk && !nc) camBind(); if (!nk) tkBind($('eTk').firstElementChild);
     if (ed) eeFill(ed, nk && !nc, E, edIss[0]);
@@ -804,6 +810,7 @@
         issueDesc: desc, shortWhy, kpi: kOn ? { week: r1(k.week), fire: k.fire } : null };
       if (cams) Object.assign(body, { cameras: cams, filmedHours: Math.round(cams.reduce((a, c) => a + c.filmedHours, 0) * 100) / 100, sdCards: cams.reduce((a, c) => a + c.sdCards, 0),
         kitCondition: cams.some(c => c.kitCondition === 'damaged') ? 'damaged' : 'ok', kitNote: cams.filter(c => c.kitCondition === 'damaged').map(c => c.kit + ': ' + c.kitNote).join(' · ') });
+      body.posted = postPick();
       if (ed) { body.issues = desc + edShort; eeSend(op, ed, body); return; }
       $('eX').disabled = true;
       submit('eod', body, $('eGo'), $('eErr'), srv => msgEod(body, op, srv, prev));
@@ -863,7 +870,7 @@
     if (!r.ok) { $('eErr').textContent = APP().errText(r); $('eErr').classList.remove('hide'); return; }
     A.data.sessions = (A.data.sessions || []).map(s => s.session_id === r.session.session_id ? r.session : s); ls.set(dataKey(), A.data);
     const v = (A.data.venues || []).find(x => x.uuid === op.venue_uuid) || { name: op.venue_name };
-    const text = isInt() && !isSup() ? null : [`✏️ แจ้งการแก้ไข EOD · ${(A.data.dc && A.data.dc.name) || ''} · ${v.name || op.venue_name}`, `🕒 แก้ไขครั้งที่ ${r.edit}/${r.edit + r.edits_left} · ${hm(r.edited_at)} น.`].concat(lines).join('\n');
+    const text = isInt() && !body.posted ? null : [`✏️ แจ้งการแก้ไข EOD · ${(A.data.dc && A.data.dc.name) || ''} · ${v.name || op.venue_name}`, `🕒 แก้ไขครั้งที่ ${r.edit}/${r.edit + r.edits_left} · ${hm(r.edited_at)} น.`].concat(lines).join('\n');
     closeSheet();
     const posted = text ? await postOnly(text, null) : false;
     showDone(t('eeDone') + (text && !posted ? ' · ' + t('sentNoPost') : ''), !!(text && !posted));

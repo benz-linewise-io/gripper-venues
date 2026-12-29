@@ -720,7 +720,7 @@ t('OT from filmed hours (17 Dec rule): minutes over 5 h + 5 min per full 25 min;
   assert.strictEqual(r.ot15, 1);
 });
 
-t('0.9.2 short day: review item with the DC reason, excuse/count one by one, excused dates for the phone', () => {
+t('0.9.2 short day: review item with the DC reason, excuse/count one by one, excused dates for the phone', pinNow('2026-12-18T12:00:00+07:00', () => {   // dates below are 16–17 Dec
   new ctx.Tbl('ATT', 'Settings').insert({ key: 'shortDayFrom', value: JSON.stringify('2026-12-15'), notes: '' }); ctx.attCfgFlush_();
   const iso = (d, hm) => d + 'T' + hm + ':00.000+07:00';
   const Ss = new ctx.Tbl('ATT', 'Sessions'), Es = new ctx.Tbl('ATT', 'EODs');
@@ -745,7 +745,7 @@ t('0.9.2 short day: review item with the DC reason, excuse/count one by one, exc
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.attExcused_('VN-TH-092'))), ['2026-12-16']);
   assert.ok(dec('count').ok); ctx.tblReset_(true);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.attExcused_('VN-TH-092'))), [], 'counted → not excused');
-});
+}));
 
 t('0.9.7 tasks: internal staff add exact platform names, EOD cycles saved per task / per camera', () => {
   const T = new ctx.Tbl('ATT', 'Task list');
@@ -836,6 +836,25 @@ t('0.9.12 DC fixes own EOD: until 23:59 same day, max 3 times, not after a lead 
   const lf = edit(); assert.ok(lf.code === 'invalid' && /หัวหน้าแก้ไข/.test(lf.message), 'lead fixed: ' + JSON.stringify(lf));
   assert.strictEqual(ctx.EE.why({ fixed_hours: '', edit_count: 0, work_date: today }, cfg, Date.parse(today + 'T23:58:00+07:00')), '');
   assert.strictEqual(ctx.EE.why({ fixed_hours: '', edit_count: 0, work_date: today }, cfg, Date.parse(today + 'T23:59:30+07:00')), '', '23:59 still ok (minute)');
+});
+
+t('0.9.13 internal staff choose to post: flag stored, in the 21:00 summary only when posted, never ranked', () => {
+  assert.strictEqual(ctx.attPosted_({ type: 'Internal' }, { posted: true }), 'TRUE');
+  assert.strictEqual(ctx.attPosted_({ type: 'Internal' }, {}), 'FALSE');
+  assert.strictEqual(ctx.attPosted_({ type: '' }, { posted: false }), '', 'DCs always post');
+  const D = new ctx.Tbl('ATT', 'DCs'), Ss = new ctx.Tbl('ATT', 'Sessions'), Es = new ctx.Tbl('ATT', 'EODs'), date = '2026-12-30';
+  D.insert({ employee_id: 'INT-POST1', project_id: 'INT', name_th: 'เบนซ์', nickname: 'Benz', type: 'Internal', hr_status: 'Active' });
+  D.insert({ employee_id: 'INT-POST2', project_id: 'INT', name_th: 'เนเน่', nickname: 'Nene', type: 'Internal', hr_status: 'Active' });
+  const mk = (emp, hrs, posted) => { const id = uuid(); Ss.insert({ session_id: id, employee_id: emp, work_date: date, mode: 'official', seq: 1, venue_uuid: 'ven-1', venue_id: 'WH-01', venue_name: 'ร่วมแสงศิลป์ 1', photo_time: date + 'T09:00:00.000+07:00', status: 'closed', posted, created_at: date + 'T09:00:00.000+07:00' });
+    Es.insert({ eod_id: uuid(), session_id: id, employee_id: emp, work_date: date, mode: 'official', submit_time: date + 'T17:00:00.000+07:00', filmed_hours: hrs, flags: '', posted }); };
+  mk('INT-POST1', 20, 'TRUE'); mk('INT-POST2', 7, 'FALSE');
+  ctx.tblReset_(true);
+  const real = Date.now; Date.now = () => Date.parse(date + 'T21:00:00+07:00');
+  try {
+    const m = ctx.vlBuild_(date);
+    assert.ok(/ถ่ายได้ 20\.0 ชม\. จาก 1 คน/.test(m.staff), 'posted internal counted, unposted not: ' + m.staff);
+    assert.ok(!/Benz|เบนซ์/.test(m.staff.split('🏆')[1]), 'internal never in the ranking');
+  } finally { Date.now = real; }
 });
 
 console.log('\n' + n + ' attendance tests passed');

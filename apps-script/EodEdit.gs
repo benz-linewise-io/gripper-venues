@@ -53,6 +53,7 @@ function attEodEdit_(b) {
     var before = { filmed_hours: Number(e.filmed_hours), sd_cards: Number(e.sd_cards), kit_condition: e.kit_condition, kit_note: e.kit_note, issues: e.issues, tasks_json: e.tasks_json, tasks_other: e.tasks_other };
     var n = (Number(e.edit_count) || 0) + 1, now = CORE.nowIso();
     var patch = { filmed_hours: v.hrs, sd_cards: v.sd, kit_condition: v.cond, kit_note: v.note, issues: v.issues, tasks_json: JSON.stringify(v.tasks), tasks_other: v.other, edit_count: n, edited_at: now };
+    if (attIsInternal_(d) && b.posted === true) patch.posted = 'TRUE';   // 0.9.13: an internal fix posted to the group counts the EOD as posted
     if (!e.orig_json) patch.orig_json = JSON.stringify(before);
     E.update(e, patch);
     var rec = Object.assign({}, e, patch);
