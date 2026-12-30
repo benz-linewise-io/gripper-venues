@@ -842,7 +842,7 @@ t('0.9.13 internal staff choose to post: flag stored, in the 21:00 summary only 
   assert.strictEqual(ctx.attPosted_({ type: 'Internal' }, { posted: true }), 'TRUE');
   assert.strictEqual(ctx.attPosted_({ type: 'Internal' }, {}), 'FALSE');
   assert.strictEqual(ctx.attPosted_({ type: '' }, { posted: false }), '', 'DCs always post');
-  const D = new ctx.Tbl('ATT', 'DCs'), Ss = new ctx.Tbl('ATT', 'Sessions'), Es = new ctx.Tbl('ATT', 'EODs'), date = '2026-12-30';
+  const D = new ctx.Tbl('ATT', 'DCs'), Ss = new ctx.Tbl('ATT', 'Sessions'), Es = new ctx.Tbl('ATT', 'EODs'), date = '2027-03-10';   // a day no other test writes to (30 Dec became "today")
   D.insert({ employee_id: 'INT-POST1', project_id: 'INT', name_th: 'เบนซ์', nickname: 'Benz', type: 'Internal', hr_status: 'Active' });
   D.insert({ employee_id: 'INT-POST2', project_id: 'INT', name_th: 'เนเน่', nickname: 'Nene', type: 'Internal', hr_status: 'Active' });
   const mk = (emp, hrs, posted) => { const id = uuid(); Ss.insert({ session_id: id, employee_id: emp, work_date: date, mode: 'official', seq: 1, venue_uuid: 'ven-1', venue_id: 'WH-01', venue_name: 'ร่วมแสงศิลป์ 1', photo_time: date + 'T09:00:00.000+07:00', status: 'closed', posted, created_at: date + 'T09:00:00.000+07:00' });
@@ -876,6 +876,21 @@ t('0.9.14 EOD entered by a lead from the group post: the phone\'s late copy is a
   S2.insert({ session_id: sid2, employee_id: d.employee_id, line_user_id: 'Udc2', work_date: today, mode: 'official', venue_id: 'BKK-20', venue_name: 'ร้าน A', kit: d.kit || 'GR11', photo_time: new Date(Date.now() - 6 * 3600e3).toISOString(), status: 'open', policy_json: '{}', venue_lat: '', venue_lng: '' });
   ctx.writeEod_(S2.find('session_id', sid2), ctx.eodValues_({ filmedHours: 5, sdCards: 3, kitCondition: 'ok', issues: 'x' }, cfg), { submissionId: uuid(), sessionId: sid2, submitTime: new Date().toISOString() }, cfg, Date.now(), 'Udc2', '', '');
   assert.strictEqual(call({ action: 'attEod', idToken: DC2, submissionId: uuid(), sessionId: sid2, submitTime: new Date().toISOString(), filmedHours: 5, sdCards: 3, kitCondition: 'ok', issues: 'x' }).code, 'invalid');
+});
+
+t('0.9.16 whole day re-entered by a lead (Ref + -recover): the phone\'s late check-in and EOD are accepted quietly', () => {
+  const d = ctx.attTbl_('DCs').find('line_user_id', 'Udc2'), S2 = new ctx.Tbl('ATT', 'Sessions'), sid = uuid(), today = ctx.ATT.bkkDate(Date.now());
+  const rid = sid.slice(0, 8) + '-recover', eid = 'rc-eod-' + uuid();
+  S2.insert({ session_id: rid, employee_id: d.employee_id, line_user_id: 'Udc2', work_date: today, mode: 'official', venue_id: 'BKK-20', venue_name: 'ร้าน A', kit: d.kit || 'GR11', photo_time: new Date(Date.now() - 6 * 3600e3).toISOString(), status: 'closed', eod_id: eid, entered_by: 'recover:Benz', policy_json: '{}' });
+  new ctx.Tbl('ATT', 'EODs').insert({ eod_id: eid, session_id: rid, employee_id: d.employee_id, work_date: today, mode: 'official', filmed_hours: 5, sd_cards: 3, kit_condition: 'ok', entered_by: 'recover:Benz' });
+  const nS = ctx.attTbl_('Sessions').all().length, nE = ctx.attTbl_('EODs').all().length;
+  const ci = call({ action: 'attCheckIn', idToken: DC2, submissionId: uuid(), sessionId: sid, venueUuid: 'nope', photoTime: new Date(Date.now() - 5 * 864e5).toISOString(), kit: 'GR11' });
+  assert.ok(ci.ok && ci.recovered, 'check-in quiet ok: ' + JSON.stringify(ci));
+  const eo = call({ action: 'attEod', idToken: DC2, submissionId: uuid(), sessionId: sid, submitTime: new Date().toISOString(), filmedHours: 5, sdCards: 3, kitCondition: 'ok' });
+  assert.ok(eo.ok && eo.recovered, 'EOD quiet ok: ' + JSON.stringify(eo));
+  assert.strictEqual(ctx.attTbl_('Sessions').all().length, nS, 'no new session'); assert.strictEqual(ctx.attTbl_('EODs').all().length, nE, 'no new EOD');
+  // another DC with the same Ref prefix is not matched
+  assert.strictEqual(ctx.attRecovered_('OTHER', sid), null);
 });
 
 console.log('\n' + n + ' attendance tests passed');
