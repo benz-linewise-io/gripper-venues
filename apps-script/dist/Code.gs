@@ -658,7 +658,7 @@ function userProjects_(me) {
  * Access control is NOT the deployment setting: every action verifies the LINE token and the staff registry.
  */
 
-var APP_VERSION = '0.9.15';
+var APP_VERSION = '0.9.16';
 
 var ACTIONS = {
   bootstrap: function (b) { return bootstrap_(b); },
@@ -2474,6 +2474,8 @@ function attCheckIn_(b) {
   var d = myDc_(me);
   if (!d) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
   if (!attIsInternal_(d) && String(d.consent_signed) !== 'TRUE') throw new AppError('no_consent', 'ยังไม่ได้บันทึกใบยินยอม กรุณาแจ้งหัวหน้า');
+  var rc = attRecovered_(d.employee_id, sessionId);
+  if (rc) { var rco = { ok: true, session: sessOut_(rc.s, rc.e), recovered: true }; idemPut_(b.submissionId, me.sub, 'attCheckIn', rco); return rco; }
   var photoMs = ATT.parseTime(b.photoTime), sentMs = ATT.parseTime(b.sentTime);
   if (!isFinite(photoMs)) throw new AppError('invalid', 'Missing photo time');
   if (photoMs > serverMs + 864e5 || photoMs < serverMs - 3 * 864e5) throw new AppError('invalid', 'Photo time is not today. Check the phone clock.');
@@ -2545,6 +2547,8 @@ function attEod_(b) {
   var prior = idemGet_(b.submissionId, me.sub); if (prior) return prior;
   var cfg = attCfg_(), serverMs = Date.now(), d = myDc_(me);
   if (!d) throw new AppError('not_linked', 'บัญชีนี้ยังไม่ได้เชื่อมกับรายชื่อ DC กรุณาแจ้งหัวหน้า');
+  var rc = attRecovered_(d.employee_id, b.sessionId);
+  if (rc) { var rco = { ok: true, session: sessOut_(rc.s, rc.e), recovered: true }; idemPut_(b.submissionId, me.sub, 'attEod', rco); return rco; }
   var v = eodValues_(b, cfg);
   return withLock_(function () {
     var again = idemGet_(b.submissionId, me.sub); if (again) return again;
@@ -2608,6 +2612,15 @@ function eodCamValues_(b, cfg) {
   if (!all.length) tasks = (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 30).map(function (x) { return CORE.clean(x, 80); }).filter(Boolean);
   return { cams: cams, hrs: Math.round(cams.reduce(function (a, c) { return a + c.hrs; }, 0) * 100) / 100, sd: cams.reduce(function (a, c) { return a + c.sd; }, 0),
     cond: bad.length ? 'damaged' : 'ok', note: bad.map(function (c) { return c.kit + ': ' + c.note; }).join(' · '), tasks: tasks, other: all.length ? all.filter(function (c) { return c.typed; }).map(function (c) { return c.typed; }).join(' · ') : CORE.cleanText(b.tasksOther, 500), issues: CORE.cleanText(b.issues, 1000) };
+}
+/** 0.9.16: a whole day a lead re-entered from the DC's group post (check-in never reached the server, 29 Dec outage).
+ * Its session_id is the post's 8-char Ref + '-recover'. The phone's late check-in / EOD for that Ref is accepted quietly. */
+function attRecovered_(empId, sessionId) {
+  var p = String(sessionId || '').toLowerCase().slice(0, 8);
+  if (!/^[0-9a-f]{8}$/.test(p)) return null;
+  var s = attTbl_('Sessions').find('session_id', p + '-recover');
+  if (!s || s.employee_id !== empId || !/^recover:/.test(String(s.entered_by || ''))) return null;
+  return { s: s, e: s.eod_id ? attTbl_('EODs').find('eod_id', s.eod_id) : null };
 }
 function writeEod_(s, v, b, cfg, serverMs, actor, enteredBy, reason) {
   var owner = attTbl_('DCs').find('employee_id', s.employee_id) || {};
